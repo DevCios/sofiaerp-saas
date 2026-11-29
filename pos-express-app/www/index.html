@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>POS Express — SOFIA ERP</title>
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="manifest" href="manifest.json" />
@@ -10,12 +10,15 @@
 </head>
 <body>
 
+  <!-- Toast global accesible -->
+  <div id="posToast" class="pos-toast hidden" role="status" aria-live="polite"></div>
+
   <!-- VISTA 1: CONEXIÓN AL TENANT SOFIA ERP -->
   <div id="loginView" class="login-wrap">
     <div class="login-box">
       <img src="icon.png" alt="POS Express" class="login-logo-img" />
       <h2>POS Express</h2>
-      <p class="login-sub">Terminal Ultraligero conectado a <strong>SOFIA ERP + Sofia Gateway</strong></p>
+      <p class="login-sub">Terminal Ultraligero conectado a <strong>SOFIA ERP + API SUNAT</strong></p>
 
       <form id="loginForm" onsubmit="doAppLogin(event)">
         <div class="field">
@@ -30,10 +33,10 @@
           <label for="fPass">Contraseña</label>
           <input id="fPass" type="password" required placeholder="••••••••" autocomplete="current-password" />
         </div>
-        <div id="loginErr" class="alert-err hidden"></div>
-        <button id="btnLogin" type="submit" class="btn" style="width:100%;padding:11px">Conectar y Abrir Caja</button>
+        <div id="loginErr" class="alert-err hidden" role="alert"></div>
+        <button id="btnLogin" type="submit" class="btn btn-lg" style="width:100%">Conectar y Abrir Caja</button>
       </form>
-      <div class="login-foot">SOFIA ERP · SUNAT Directo / Sofia Gateway · NRUS · Yape &amp; Plin</div>
+      <div class="login-foot">SOFIA ERP · SUNAT Directo / API SUNAT · NRUS · Yape &amp; Plin</div>
     </div>
   </div>
 
@@ -49,39 +52,56 @@
       </div>
       <div class="nav-actions">
         <span id="badgeOnline" class="pill pill-ok">Online</span>
-        <button id="badgeQueue" class="pill pill-warn hidden" onclick="syncOfflineQueue()" title="Sincronizar ventas pendientes">Pendientes: 0</button>
-        <span id="badgeRegime" class="pill hidden">NRUS</span>
-        <span id="badgeSales" class="pill">Ventas: S/ 0.00</span>
-        <button class="btn btn-nav" onclick="openCashModal()">Caja In/Out</button>
-        <button class="btn btn-nav" onclick="openHistoryModal()">Historial</button>
-        <button class="btn btn-nav" onclick="openCloseModal()">Cerrar Turno</button>
-        <button class="btn btn-nav" onclick="refreshFromServer()">Sincronizar</button>
-        <button class="btn btn-nav" onclick="doLogout()">Salir</button>
+        <button type="button" id="badgeQueue" class="pill pill-warn hidden" onclick="openQueueModal()" title="Ver y sincronizar ventas pendientes">Pendientes: 0</button>
+        <span id="badgeRegime" class="pill pill-solid hidden">NRUS</span>
+        <span id="badgeSales" class="pill pill-solid">Ventas: S/ 0.00</span>
+        <button type="button" class="btn btn-nav" onclick="openCashModal()" title="Entradas y salidas de efectivo">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+          <span>Caja</span>
+        </button>
+        <button type="button" class="btn btn-nav" onclick="openHistoryModal()" title="Comprobantes del turno">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg>
+          <span>Historial</span>
+        </button>
+        <button type="button" class="btn btn-nav" onclick="openCloseModal()" title="Arqueo y cierre de turno">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Cierre</span>
+        </button>
+        <button type="button" class="btn btn-nav" onclick="refreshFromServer()" title="Sincronizar catálogo y caja" aria-label="Sincronizar con servidor">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <button type="button" class="btn btn-nav" onclick="doLogout()" title="Cerrar sesión">Salir</button>
       </div>
     </header>
 
     <div id="workspace" class="workspace">
       <div class="left-pane">
         <div class="search-bar">
-          <input id="searchInput" type="search" placeholder="Buscar producto o escanear código de barras (Enter)..." autocomplete="off" />
+          <label for="searchInput" class="sr-only">Buscar producto o escanear código de barras</label>
+          <div class="search-input-wrap">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="searchInput" type="search" autofocus placeholder="Buscar producto o escanear código de barras [F2]..." autocomplete="off" />
+          </div>
+          <span class="kbd-hint" title="Atajos: F2 Buscar · F4 Cobrar · F8 Cliente · Esc Cerrar">F2 · F4 · F8</span>
         </div>
-        <div id="catBar" class="cats"></div>
+        <div id="catBar" class="cats" role="tablist" aria-label="Categorías de productos"></div>
         <div id="prodGrid" class="prod-grid"></div>
       </div>
 
       <div class="right-pane">
         <div class="cart-top">
-          <div class="doc-switch">
-            <button id="btnDoc03" class="doc-btn active" onclick="selectDocType('03')">Boleta (03)</button>
-            <button id="btnDoc01" class="doc-btn" onclick="selectDocType('01')">Factura (01)</button>
+          <div class="doc-switch" role="group" aria-label="Tipo de comprobante SUNAT">
+            <button type="button" id="btnDoc03" class="doc-btn active" aria-pressed="true" onclick="selectDocType('03')">Boleta (03)</button>
+            <button type="button" id="btnDoc01" class="doc-btn" aria-pressed="false" onclick="selectDocType('01')">Factura (01)</button>
           </div>
           <div class="cust-row">
-            <input id="custDocInput" placeholder="DNI (8) o RUC (11) SUNAT..." />
-            <button class="btn btn-sec btn-sm" onclick="consultCustomer()">Buscar</button>
+            <label for="custDocInput" class="sr-only">DNI o RUC del cliente</label>
+            <input id="custDocInput" inputmode="numeric" maxlength="11" placeholder="DNI (8) o RUC (11) SUNAT [F8]..." />
+            <button type="button" class="btn btn-sec btn-touch-sm" onclick="consultCustomer()">Buscar</button>
           </div>
           <div class="cust-meta">
             <span>Cliente: <strong id="custName">Consumidor Final</strong></span>
-            <a href="#" onclick="resetCustomer();return false;">Restablecer</a>
+            <button type="button" class="link-btn" onclick="resetCustomer()">Restablecer</button>
           </div>
         </div>
 
@@ -92,75 +112,96 @@
             <span>TOTAL</span>
             <span id="cartTotal">S/ 0.00</span>
           </div>
-          <div id="payMethods" class="pay-grid"></div>
+          <div id="payMethods" class="pay-grid" role="group" aria-label="Método de pago"></div>
+          <label for="payRefInput" class="sr-only">Número de operación o voucher</label>
           <input id="payRefInput" class="hidden ref-input" placeholder="N° Operación Yape / Plin / Voucher (opcional)" />
           <div class="paid-row">
-            <input id="paidInput" type="number" step="0.01" placeholder="Recibido" oninput="updateChange()" />
+            <label for="paidInput" class="sr-only">Monto recibido</label>
+            <input id="paidInput" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Recibido" oninput="updateChange()" />
             <span id="changeLbl">Vuelto: S/ 0.00</span>
           </div>
-          <div class="quick-amts">
-            <button onclick="setQuickPaid('exact')">Exacto</button>
-            <button onclick="setQuickPaid(10)">S/ 10</button>
-            <button onclick="setQuickPaid(20)">S/ 20</button>
-            <button onclick="setQuickPaid(50)">S/ 50</button>
-            <button onclick="setQuickPaid(100)">S/ 100</button>
+          <div class="quick-amts" role="group" aria-label="Montos rápidos">
+            <button type="button" onclick="setQuickPaid('exact')">Exacto</button>
+            <button type="button" onclick="setQuickPaid(10)">S/ 10</button>
+            <button type="button" onclick="setQuickPaid(20)">S/ 20</button>
+            <button type="button" onclick="setQuickPaid(50)">S/ 50</button>
+            <button type="button" onclick="setQuickPaid(100)">S/ 100</button>
           </div>
-          <button id="btnPay" class="btn pay-cta" onclick="submitCheckout()">Cobrar y Emitir SUNAT</button>
+          <button type="button" id="btnPay" class="btn pay-cta" onclick="submitCheckout()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Cobrar y Emitir SUNAT [F4]</span>
+          </button>
         </div>
       </div>
     </div>
 
     <div class="mobile-bar">
-      <button class="btn btn-sec" style="flex:1" onclick="toggleMobileView(false)">Catálogo</button>
-      <button id="mobCartBtn" class="btn" style="flex:1" onclick="toggleMobileView(true)">Carrito (0)</button>
+      <button type="button" class="btn btn-sec" style="flex:1" onclick="toggleMobileView(false)">Catálogo</button>
+      <button type="button" id="mobCartBtn" class="btn" style="flex:1" onclick="toggleMobileView(true)">Carrito (0)</button>
     </div>
   </div>
 
-  <!-- MODAL TICKET -->
-  <div id="ticketModal" class="modal-bg hidden">
-    <div class="modal-card">
+  <!-- MODAL TICKET 80MM -->
+  <div id="ticketModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="ticketModalTitle">
+    <div class="modal-card ticket-modal-card">
+      <h3 id="ticketModalTitle" class="sr-only">Vista previa de comprobante 80mm</h3>
       <div id="ticketContent" class="ticket-paper"></div>
       <div class="no-print modal-actions">
-        <button class="btn" style="flex:1" onclick="window.print()">Imprimir</button>
-        <a id="btnWaShare" class="btn btn-teal" style="flex:1" target="_blank" href="#">WhatsApp</a>
-        <button class="btn btn-sec" style="flex:1" onclick="closeModal('ticketModal')">Nueva Venta</button>
+        <button type="button" class="btn" style="flex:1" onclick="window.print()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>Imprimir 80mm</span>
+        </button>
+        <a id="btnWaShare" class="btn btn-teal" style="flex:1" target="_blank" rel="noopener" href="#">WhatsApp</a>
+        <button type="button" class="btn btn-sec" style="flex:1" onclick="closeModal('ticketModal')">Nueva Venta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL COLA OFFLINE -->
+  <div id="queueModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="queueModalTitle">
+    <div class="modal-card" style="max-width:520px">
+      <h3 id="queueModalTitle">Cola Offline Pendiente de SUNAT</h3>
+      <div id="queueList" style="max-height:320px;overflow-y:auto;font-size:13px"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-sec" onclick="closeModal('queueModal')">Cerrar</button>
+        <button type="button" id="btnSyncQueueNow" class="btn btn-teal" onclick="syncOfflineQueue(true)">Sincronizar ahora</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL CAJA IN/OUT -->
-  <div id="cashModal" class="modal-bg hidden">
+  <div id="cashModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="cashModalTitle">
     <div class="modal-card">
-      <h3>Movimiento de Efectivo (Caja)</h3>
-      <div class="field"><label>Tipo</label><select id="cmType"><option value="in">Entrada de Efectivo</option><option value="out">Salida de Efectivo</option></select></div>
-      <div class="field"><label>Monto</label><input id="cmAmt" type="number" step="0.01" placeholder="0.00" /></div>
-      <div class="field"><label>Concepto</label><input id="cmNote" placeholder="Ej. Pago proveedor / Sencillo" /></div>
+      <h3 id="cashModalTitle">Movimiento de Efectivo (Caja)</h3>
+      <div class="field"><label for="cmType">Tipo</label><select id="cmType"><option value="in">Entrada de Efectivo</option><option value="out">Salida de Efectivo</option></select></div>
+      <div class="field"><label for="cmAmt">Monto</label><input id="cmAmt" type="number" step="0.01" min="0" placeholder="0.00" /></div>
+      <div class="field"><label for="cmNote">Concepto</label><input id="cmNote" placeholder="Ej. Pago proveedor / Sencillo" /></div>
       <div class="modal-actions">
-        <button class="btn btn-sec" onclick="closeModal('cashModal')">Cancelar</button>
-        <button class="btn" onclick="saveCashMove()">Guardar</button>
+        <button type="button" class="btn btn-sec" onclick="closeModal('cashModal')">Cancelar</button>
+        <button type="button" class="btn" onclick="saveCashMove()">Guardar</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL HISTORIAL -->
-  <div id="historyModal" class="modal-bg hidden">
+  <div id="historyModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
     <div class="modal-card" style="max-width:560px">
-      <h3>Comprobantes del Turno</h3>
+      <h3 id="historyModalTitle">Comprobantes del Turno</h3>
       <div id="historyList" style="max-height:360px;overflow-y:auto;font-size:13px"></div>
-      <div class="modal-actions"><button class="btn btn-sec" onclick="closeModal('historyModal')">Cerrar</button></div>
+      <div class="modal-actions"><button type="button" class="btn btn-sec" onclick="closeModal('historyModal')">Cerrar</button></div>
     </div>
   </div>
 
   <!-- MODAL CIERRE -->
-  <div id="closeModal" class="modal-bg hidden">
+  <div id="closeModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="closeModalTitle">
     <div class="modal-card">
-      <h3>Arqueo y Cierre de Turno</h3>
+      <h3 id="closeModalTitle">Arqueo y Cierre de Turno</h3>
       <div id="closeSummary" class="summary-box"></div>
-      <div class="field"><label>Efectivo Contado Real</label><input id="clCounted" type="number" step="0.01" /></div>
-      <div class="field"><label>Notas de Cierre</label><input id="clNote" placeholder="Opcional" /></div>
+      <div class="field"><label for="clCounted">Efectivo Contado Real</label><input id="clCounted" type="number" step="0.01" min="0" /></div>
+      <div class="field"><label for="clNote">Notas de Cierre</label><input id="clNote" placeholder="Opcional" /></div>
       <div class="modal-actions">
-        <button class="btn btn-sec" onclick="closeModal('closeModal')">Cancelar</button>
-        <button class="btn btn-err" onclick="confirmCloseSession()">Cerrar Turno</button>
+        <button type="button" class="btn btn-sec" onclick="closeModal('closeModal')">Cancelar</button>
+        <button type="button" class="btn btn-err" onclick="confirmCloseSession()">Cerrar Turno</button>
       </div>
     </div>
   </div>

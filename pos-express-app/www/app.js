@@ -10,6 +10,34 @@ let ACTIVE_CAT = 0;
 let DOC_TYPE = '03';
 let PAY_JOURNAL_ID = null;
 let CUSTOMER = null;
+let SYNCING_QUEUE = false;
+let toastTimer = null;
+
+function escapeHtml(val) {
+  return String(val == null ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function showToast(msg, tone = 'info') {
+  const el = document.getElementById('posToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'pos-toast' + (tone === 'ok' ? ' toast-ok' : tone === 'warn' ? ' toast-warn' : tone === 'err' ? ' toast-err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+function focusBarcodeInput() {
+  if (window.innerWidth <= 900) return;
+  const inp = document.getElementById('searchInput');
+  if (inp && !document.querySelector('.modal-bg:not(.hidden)')) {
+    inp.focus();
+  }
+}
 
 function getQueue() {
   return JSON.parse(localStorage.getItem(STORAGE_QUEUE) || '[]');
@@ -37,7 +65,7 @@ function updateOnlineBadge() {
   if (navigator.onLine) {
     b.className = 'pill pill-ok';
     b.textContent = 'Online';
-    syncOfflineQueue();
+    syncOfflineQueue(false);
   } else {
     b.className = 'pill pill-warn';
     b.textContent = 'Offline (Cola Local)';
@@ -60,7 +88,13 @@ async function postApi(ep, payload) {
     doLogout();
     throw new Error('Sesión expirada. Inicia sesión nuevamente.');
   }
-  return await r.json();
+  const data = await r.json().catch(() => ({ error: `Error HTTP ${r.status}` }));
+  if (!r.ok) {
+    const err = new Error(data.error || `Error HTTP ${r.status}`);
+    err.isServerError = true;
+    throw err;
+  }
+  return data;
 }
 
 async function doAppLogin(e) {
@@ -115,6 +149,7 @@ async function refreshFromServer() {
       POS = fresh;
       localStorage.setItem(STORAGE_DATA, JSON.stringify(POS));
       renderTerminalState();
+      showToast('Catálogo y caja sincronizados', 'ok');
     }
   } catch (e) {}
 }
@@ -126,6 +161,7 @@ function bootTerminal() {
   updateOnlineBadge();
   renderQueueBadge();
   refreshFromServer();
+  setTimeout(focusBarcodeInput, 120);
 }
 
 function renderTerminalState() {
@@ -159,23 +195,33 @@ function resetCustomer() {
   CUSTOMER = POS ? POS.default_partner : null;
   document.getElementById('custDocInput').value = '';
   renderCustomer();
+  focusBarcodeInput();
 }
 function selectDocType(t) {
   if (POS && POS.company_info.is_nrus && t === '01') return;
   DOC_TYPE = t;
-  document.getElementById('btnDoc03').classList.toggle('active', t === '03');
-  document.getElementById('btnDoc01').classList.toggle('active', t === '01');
+  const b03 = document.getElementById('btnDoc03');
+  const b01 = document.getElementById('btnDoc01');
+  b03.classList.toggle('active', t === '03');
+  b03.setAttribute('aria-pressed', String(t === '03'));
+  b01.classList.toggle('active', t === '01');
+  b01.setAttribute('aria-pressed', String(t === '01'));
 }
 
 function renderCategories() {
   const bar = document.getElementById('catBar');
-  let html = `<button class="cat-btn ${ACTIVE_CAT === 0 ? 'active' : ''}" onclick="setCat(0)">Todos (${POS.catalog.length})</button>`;
+  let html = `<button type="button" role="tab" aria-selected="${ACTIVE_CAT === 0}" class="cat-btn ${ACTIVE_CAT === 0 ? 'active' : ''}" onclick="setCat(0)">Todos (${POS.catalog.length})</button>`;
   (POS.product_categories || []).forEach(c => {
-    html += `<button class="cat-btn ${ACTIVE_CAT === c.id ? 'active' : ''}" onclick="setCat(${c.id})">${c.name}</button>`;
+    html += `<button type="button" role="tab" aria-selected="${ACTIVE_CAT === c.id}" class="cat-btn ${ACTIVE_CAT === c.id ? 'active' : ''}" onclick="setCat(${c.id})">${escapeHtml(c.name)}</button>`;
   });
   bar.innerHTML = html;
 }
-function setCat(id) { ACTIVE_CAT = id; renderCategories(); renderProducts(); }
+function setCat(id) {
+  ACTIVE_CAT = id;
+  renderCategories();
+  renderProducts();
+  focusBarcodeInput();
+}
 
 function renderProducts() {
   if (!POS) return;
@@ -189,15 +235,20 @@ function renderProducts() {
       || (p.barcode || '').toLowerCase().includes(q);
   }).slice(0, 120);
 
-  document.getElementById('prodGrid').innerHTML = list.map(p => `
-    <div class="prod-card" onclick="addToCart(${p.id})">
-      <div class="prod-name">${p.name}</div>
-      <div class="prod-meta">
-        <span class="prod-price">${sym} ${Number(p.list_price || 0).toFixed(2)}</span>
-        <span class="prod-stock">Stock: ${Number(p.qty_available || 0)}</span>
-      </div>
-    </div>
-  `).join('') || '<div style="color:var(--muted);padding:20px">Sin productos encontrados.</div>';
+  document.getElementById('prodGrid').innerHTML = list.map(p => {
+    const qty = Number(p.qty_available || 0);
+    const stockCls = qty <= 0 ? 'stock-zero' : qty <= 5 ? 'stock-low' : 'stock-ok';
+    const stockTxt = qty <= 0 ? 'Sin stock' : `Stock: ${qty}`;
+    return `
+      <button type="button" class="prod-card ${qty <= 0 ? 'prod-zero' : ''}" onclick="addToCart(${p.id})">
+        <div class="prod-name">${escapeHtml(p.name)}</div>
+        <div class="prod-meta">
+          <span class="prod-price">${escapeHtml(sym)} ${Number(p.list_price || 0).toFixed(2)}</span>
+          <span class="prod-stock ${stockCls}">${stockTxt}</span>
+        </div>
+      </button>
+    `;
+  }).join('') || '<div style="color:var(--muted);padding:20px">Sin productos encontrados.</div>';
 }
 
 document.getElementById('searchInput').addEventListener('input', renderProducts);
@@ -205,22 +256,78 @@ document.getElementById('searchInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && POS) {
     const q = e.target.value.trim().toLowerCase();
     const exact = POS.catalog.find(p => (p.barcode || '').toLowerCase() === q || (p.default_code || '').toLowerCase() === q);
-    if (exact) { addToCart(exact.id); e.target.value = ''; renderProducts(); }
+    if (exact) {
+      e.preventDefault();
+      addToCart(exact.id);
+      e.target.value = '';
+      renderProducts();
+    }
+  }
+});
+
+document.getElementById('custDocInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    consultCustomer();
+  }
+});
+
+// Atajos globales de cajero: F2 Buscar, F4 Cobrar, F8 Cliente, Esc Cerrar/Limpiar
+document.addEventListener('keydown', (e) => {
+  if (document.getElementById('appView').classList.contains('hidden')) return;
+  if (e.key === 'Escape') {
+    const openModal = document.querySelector('.modal-bg:not(.hidden)');
+    if (openModal) {
+      e.preventDefault();
+      closeModal(openModal.id);
+    } else {
+      const inp = document.getElementById('searchInput');
+      if (inp && inp.value) {
+        inp.value = '';
+        renderProducts();
+      }
+      focusBarcodeInput();
+    }
+    return;
+  }
+  if (document.querySelector('.modal-bg:not(.hidden)')) return;
+  if (e.key === 'F2') {
+    e.preventDefault();
+    const inp = document.getElementById('searchInput');
+    if (inp) { inp.focus(); inp.select(); }
+  } else if (e.key === 'F4') {
+    e.preventDefault();
+    submitCheckout();
+  } else if (e.key === 'F8') {
+    e.preventDefault();
+    const c = document.getElementById('custDocInput');
+    if (c) { c.focus(); c.select(); }
   }
 });
 
 function addToCart(prodId) {
   const prod = POS.catalog.find(p => p.id === prodId);
   if (!prod) return;
+  if (Number(prod.qty_available || 0) <= 0) {
+    showToast(`Aviso: "${prod.name}" figura sin stock`, 'warn');
+  }
   const ex = CART.find(i => i.product_id === prodId);
   if (ex) ex.qty += 1;
   else CART.push({ product_id: prod.id, name: prod.name, price: Number(prod.list_price || 0), qty: 1, discount: 0 });
   renderCart();
+  focusBarcodeInput();
 }
 function chQty(idx, delta) {
+  if (!CART[idx]) return;
   CART[idx].qty += delta;
   if (CART[idx].qty <= 0) CART.splice(idx, 1);
   renderCart();
+}
+function removeCartItem(idx) {
+  if (!CART[idx]) return;
+  const removed = CART.splice(idx, 1)[0];
+  renderCart();
+  showToast(`Quitado: ${removed.name}`, 'info');
 }
 function cartTotalAmount() {
   return CART.reduce((s, i) => s + (i.qty * i.price * (1 - (i.discount || 0) / 100)), 0);
@@ -231,18 +338,21 @@ function renderCart() {
   const sym = POS.company_info.currency_symbol || 'S/';
   document.getElementById('cartLines').innerHTML = CART.map((item, idx) => `
     <div class="cart-item">
-      <div style="flex:1">
-        <div style="font-size:13px;font-weight:600">${item.name}</div>
-        <div style="font-size:11.5px;color:var(--muted)">${sym} ${item.price.toFixed(2)} c/u</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13.5px;font-weight:600;word-break:break-word">${escapeHtml(item.name)}</div>
+        <div style="font-size:12px;color:var(--muted)">${escapeHtml(sym)} ${item.price.toFixed(2)} c/u</div>
       </div>
       <div class="qty-ctrl">
-        <button class="qty-btn" onclick="chQty(${idx}, -1)">-</button>
-        <span style="min-width:22px;text-align:center;font-weight:700">${item.qty}</span>
-        <button class="qty-btn" onclick="chQty(${idx}, 1)">+</button>
+        <button type="button" class="qty-btn" aria-label="Disminuir cantidad" onclick="chQty(${idx}, -1)">−</button>
+        <span style="min-width:24px;text-align:center;font-weight:800;font-size:14px">${item.qty}</span>
+        <button type="button" class="qty-btn" aria-label="Aumentar cantidad" onclick="chQty(${idx}, 1)">+</button>
+        <button type="button" class="del-btn" aria-label="Quitar ${escapeHtml(item.name)}" onclick="removeCartItem(${idx})">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        </button>
       </div>
-      <div style="min-width:66px;text-align:right;font-weight:700;font-size:13px">${sym} ${(item.qty * item.price).toFixed(2)}</div>
+      <div style="min-width:68px;text-align:right;font-weight:800;font-size:13.5px">${escapeHtml(sym)} ${(item.qty * item.price).toFixed(2)}</div>
     </div>
-  `).join('') || '<div style="text-align:center;color:var(--muted);padding:36px 10px;font-size:13px">Agrega productos desde el catálogo</div>';
+  `).join('') || '<div style="text-align:center;color:var(--muted);padding:36px 10px;font-size:13.5px">Agrega productos desde el catálogo o escanea con lector [F2]</div>';
 
   const tot = cartTotalAmount();
   document.getElementById('cartTotal').textContent = `${sym} ${tot.toFixed(2)}`;
@@ -250,17 +360,26 @@ function renderCart() {
   updateChange();
 }
 
+function getActivePayMethod() {
+  if (!POS || !POS.payment_methods) return null;
+  return POS.payment_methods.find(m => m.id === PAY_JOURNAL_ID) || POS.payment_methods[0] || null;
+}
+
 function renderPayMethods() {
   if (!POS) return;
   if (POS.payment_methods.length && !PAY_JOURNAL_ID) PAY_JOURNAL_ID = POS.payment_methods[0].id;
   document.getElementById('payMethods').innerHTML = POS.payment_methods.map(m => `
-    <button class="pay-btn pay-${m.code} ${PAY_JOURNAL_ID === m.id ? 'active' : ''}" onclick="setPayMethod(${m.id})">${m.name}</button>
+    <button type="button" class="pay-btn pay-${escapeHtml(m.code)} ${PAY_JOURNAL_ID === m.id ? 'active' : ''}" aria-pressed="${PAY_JOURNAL_ID === m.id}" onclick="setPayMethod(${m.id})">${escapeHtml(m.name)}</button>
   `).join('');
-  const activeMethod = POS.payment_methods.find(m => m.id === PAY_JOURNAL_ID);
+  const activeMethod = getActivePayMethod();
   const refEl = document.getElementById('payRefInput');
   if (refEl) refEl.classList.toggle('hidden', !activeMethod || activeMethod.code === 'cash');
 }
-function setPayMethod(id) { PAY_JOURNAL_ID = id; renderPayMethods(); }
+function setPayMethod(id) {
+  PAY_JOURNAL_ID = id;
+  renderPayMethods();
+  updateChange();
+}
 function setQuickPaid(v) {
   const tot = cartTotalAmount();
   document.getElementById('paidInput').value = (v === 'exact' ? tot : v).toFixed(2);
@@ -270,8 +389,21 @@ function updateChange() {
   if (!POS) return;
   const sym = POS.company_info.currency_symbol || 'S/';
   const tot = cartTotalAmount();
-  const paid = parseFloat(document.getElementById('paidInput').value || '0') || 0;
-  document.getElementById('changeLbl').textContent = `Vuelto: ${sym} ${Math.max(0, paid - tot).toFixed(2)}`;
+  const raw = document.getElementById('paidInput').value.trim();
+  const lbl = document.getElementById('changeLbl');
+  if (!raw) {
+    lbl.classList.remove('change-short');
+    lbl.textContent = `Vuelto: ${sym} 0.00`;
+    return;
+  }
+  const paid = parseFloat(raw) || 0;
+  if (paid + 0.001 < tot) {
+    lbl.classList.add('change-short');
+    lbl.textContent = `Falta: ${sym} ${(tot - paid).toFixed(2)}`;
+  } else {
+    lbl.classList.remove('change-short');
+    lbl.textContent = `Vuelto: ${sym} ${(paid - tot).toFixed(2)}`;
+  }
 }
 
 async function consultCustomer() {
@@ -279,23 +411,35 @@ async function consultCustomer() {
   if (!doc) return;
   try {
     const res = await postApi('consult_doc', { doc_number: doc });
-    if (res.error) { alert(res.error); return; }
+    if (res.error) { showToast(res.error, 'err'); return; }
     CUSTOMER = res;
     if (doc.length === 11 && !POS.company_info.is_nrus) selectDocType('01');
     renderCustomer();
+    showToast(`Cliente: ${res.name}`, 'ok');
   } catch (e) {
-    alert('Sin conexión para consultar SUNAT. Puedes emitir a Consumidor Final en modo offline.');
+    showToast('Sin conexión para consultar SUNAT. Puedes emitir a Consumidor Final.', 'warn');
   }
 }
 
 async function submitCheckout() {
-  if (!CART.length) { alert('Agrega al menos un producto.'); return; }
+  if (!CART.length) { showToast('Agrega al menos un producto al carrito.', 'warn'); return; }
+  const tot = cartTotalAmount();
+  const rawPaid = document.getElementById('paidInput').value.trim();
+  const activePay = getActivePayMethod();
+  if (rawPaid && activePay && activePay.code === 'cash') {
+    const entered = parseFloat(rawPaid) || 0;
+    if (entered + 0.001 < tot) {
+      showToast(`Efectivo insuficiente: faltan S/ ${(tot - entered).toFixed(2)}`, 'err');
+      document.getElementById('paidInput').focus();
+      return;
+    }
+  }
+
   const btn = document.getElementById('btnPay');
   btn.disabled = true;
-  btn.textContent = 'Procesando...';
+  btn.querySelector('span').textContent = 'Procesando...';
   const sj = POS.sales_journals.find(j => j.code_type === DOC_TYPE) || POS.sales_journals[0];
-  const tot = cartTotalAmount();
-  const paid = parseFloat(document.getElementById('paidInput').value || '0') || tot;
+  const paid = rawPaid ? (parseFloat(rawPaid) || tot) : tot;
   const payload = {
     session_id: AUTH.sessionId,
     partner_id: CUSTOMER ? CUSTOMER.id : null,
@@ -310,7 +454,7 @@ async function submitCheckout() {
   try {
     if (!navigator.onLine) throw new Error('OFFLINE_MODE');
     const res = await postApi('checkout', payload);
-    if (res.error) { alert(res.error); return; }
+    if (res.error) { showToast(res.error, 'err'); return; }
     CART = [];
     document.getElementById('paidInput').value = '';
     document.getElementById('payRefInput').value = '';
@@ -319,9 +463,14 @@ async function submitCheckout() {
     showTicket(res.ticket);
     refreshFromServer();
   } catch (err) {
-    // Modo Offline: guardar en cola local e imprimir ticket provisional sin detener la caja
+    // Solo encolar offline en errores reales de red (no en errores de validación del servidor)
+    const isNetworkErr = !navigator.onLine || err.message === 'OFFLINE_MODE' || (!err.isServerError && err.name === 'TypeError');
+    if (!isNetworkErr) {
+      showToast(err.message || 'Error del servidor al emitir comprobante.', 'err');
+      return;
+    }
     const q = getQueue();
-    q.push({ id: Date.now(), created_at: new Date().toISOString(), payload });
+    q.push({ id: Date.now(), created_at: new Date().toISOString(), total: tot, doc_type: DOC_TYPE, payload, last_error: null });
     saveQueue(q);
 
     const offlineTicket = {
@@ -352,89 +501,150 @@ async function submitCheckout() {
     resetCustomer();
     renderCart();
     showTicket(offlineTicket);
+    showToast('Guardado en cola offline (se enviará al volver Internet)', 'warn');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Cobrar y Emitir SUNAT';
+    btn.querySelector('span').textContent = 'Cobrar y Emitir SUNAT [F4]';
   }
 }
 
-async function syncOfflineQueue() {
-  if (!AUTH || !navigator.onLine) return;
+function openQueueModal() {
+  const q = getQueue();
+  const sym = (POS && POS.company_info && POS.company_info.currency_symbol) || 'S/';
+  document.getElementById('queueList').innerHTML = q.map((item, i) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #EEF0F4;gap:8px">
+      <div>
+        <strong>#${i + 1} · ${item.doc_type === '01' ? 'Factura' : 'Boleta'} · ${escapeHtml(sym)} ${Number(item.total || 0).toFixed(2)}</strong>
+        <div style="font-size:11.5px;color:var(--muted)">${escapeHtml(item.created_at || '')}</div>
+        ${item.last_error ? `<div style="font-size:11.5px;color:var(--err)">Error: ${escapeHtml(item.last_error)}</div>` : ''}
+      </div>
+      <span class="pill pill-warn">Pendiente</span>
+    </div>
+  `).join('') || '<div style="color:var(--muted);padding:16px">No hay ventas pendientes en cola local.</div>';
+  document.getElementById('queueModal').classList.remove('hidden');
+}
+
+async function syncOfflineQueue(manual = false) {
+  if (SYNCING_QUEUE || !AUTH || !navigator.onLine) return;
   const q = getQueue();
   if (!q.length) return;
-  const remaining = [];
-  for (const item of q) {
-    try {
-      const res = await postApi('checkout', item.payload);
-      if (res.error) remaining.push(item);
-    } catch (e) {
-      remaining.push(item);
+  SYNCING_QUEUE = true;
+  const syncBtn = document.getElementById('btnSyncQueueNow');
+  if (syncBtn) { syncBtn.disabled = true; syncBtn.textContent = 'Sincronizando...'; }
+  try {
+    const remaining = [];
+    for (const item of q) {
+      try {
+        const res = await postApi('checkout', item.payload);
+        if (res.error) {
+          item.last_error = res.error;
+          remaining.push(item);
+        }
+      } catch (e) {
+        item.last_error = e.message || 'Sin conexión';
+        remaining.push(item);
+      }
     }
+    saveQueue(remaining);
+    if (remaining.length < q.length) {
+      showToast(`Sincronizadas ${q.length - remaining.length} venta(s) con SUNAT`, 'ok');
+      refreshFromServer();
+    } else if (manual) {
+      showToast('No se pudieron sincronizar los pendientes; revisa el detalle.', 'warn');
+    }
+    if (!document.getElementById('queueModal').classList.contains('hidden')) {
+      openQueueModal();
+    }
+  } finally {
+    SYNCING_QUEUE = false;
+    if (syncBtn) { syncBtn.disabled = false; syncBtn.textContent = 'Sincronizar ahora'; }
   }
-  saveQueue(remaining);
-  if (remaining.length < q.length) refreshFromServer();
 }
-setInterval(syncOfflineQueue, 30000);
+setInterval(() => syncOfflineQueue(false), 30000);
 
 function showTicket(t) {
   const sym = t.currency_symbol || 'S/';
-  const rows = (t.lines || []).map(l => `<div>${l.qty}x ${l.name} — <strong>${sym} ${Number(l.subtotal).toFixed(2)}</strong></div>`).join('');
+  const rows = (t.lines || []).map(l => `
+    <tr>
+      <td>${Number(l.qty || 0)}</td>
+      <td>${escapeHtml(l.name)}</td>
+      <td class="num">${escapeHtml(sym)} ${Number(l.subtotal || 0).toFixed(2)}</td>
+    </tr>
+  `).join('');
   const taxHtml = t.is_nrus
-    ? `<div>Op. Inafecta (NRUS): ${sym} ${Number(t.amount_total).toFixed(2)}</div>`
-    : `<div>Op. Gravada: ${sym} ${Number(t.amount_untaxed).toFixed(2)}</div><div>IGV 18%: ${sym} ${Number(t.amount_tax).toFixed(2)}</div>`;
+    ? `<div>Op. Inafecta (NRUS): ${escapeHtml(sym)} ${Number(t.amount_total).toFixed(2)}</div>`
+    : `<div>Op. Gravada: ${escapeHtml(sym)} ${Number(t.amount_untaxed).toFixed(2)}</div><div>IGV 18%: ${escapeHtml(sym)} ${Number(t.amount_tax).toFixed(2)}</div>`;
+  const cpeUrl = t.cpe_url || 'https://apisunat.pro/consulta';
+  const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(cpeUrl)}`;
   document.getElementById('ticketContent').innerHTML = `
     <div class="center">
-      <strong>${t.company_name}</strong><br/>
-      RUC: ${t.company_vat}<br/>
-      ${t.company_address || ''}<br/>
+      <strong>${escapeHtml(t.company_name)}</strong><br/>
+      RUC: ${escapeHtml(t.company_vat)}<br/>
+      ${escapeHtml(t.company_address || '')}<br/>
       <hr/>
-      <strong>${t.doc_badge}</strong><br/>
-      <strong>${t.name}</strong><br/>
-      <span style="font-size:11px">SUNAT: ${t.sunat_status}</span>
+      <strong>${escapeHtml(t.doc_badge)}</strong><br/>
+      <strong>${escapeHtml(t.name)}</strong><br/>
+      <span style="font-size:11px">SUNAT: ${escapeHtml(t.sunat_status)}</span>
     </div>
     <hr/>
-    <div>Fecha: ${t.date} ${t.time}</div>
-    <div>Cliente: ${t.partner} (${t.vat || 'S/D'})</div>
+    <div>Fecha: ${escapeHtml(t.date)} ${escapeHtml(t.time)}</div>
+    <div>Cliente: ${escapeHtml(t.partner)} (${escapeHtml(t.vat || 'S/D')})</div>
     <hr/>
-    ${rows}
+    <table class="tk-table">
+      <thead><tr><th>Cant</th><th>Descripción</th><th class="num">Total</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
     <hr/>
     ${taxHtml}
-    <div style="font-size:14px;margin-top:4px"><strong>TOTAL: ${sym} ${Number(t.amount_total).toFixed(2)}</strong></div>
-    <div>Pagado: ${sym} ${Number(t.amount_paid).toFixed(2)} | Vuelto: ${sym} ${Number(t.change).toFixed(2)}</div>
+    <div style="font-size:14px;margin-top:4px"><strong>TOTAL: ${escapeHtml(sym)} ${Number(t.amount_total).toFixed(2)}</strong></div>
+    <div>Pagado: ${escapeHtml(sym)} ${Number(t.amount_paid).toFixed(2)} | Vuelto: ${escapeHtml(sym)} ${Number(t.change).toFixed(2)}</div>
     <hr/>
-    <div class="center" style="font-size:11px">${t.ticket_footer || ''}<br/>Consulta: ${t.cpe_url}</div>
+    <div class="center" style="font-size:10.5px">
+      <img class="tk-qr" src="${qrSrc}" alt="QR Consulta SUNAT" onerror="this.style.display='none'" />
+      ${escapeHtml(t.ticket_footer || '')}<br/>
+      Consulta: ${escapeHtml(cpeUrl)}
+    </div>
   `;
-  const waText = encodeURIComponent(`Hola ${t.partner}, aquí tienes tu ${t.doc_badge} ${t.name} por ${sym} ${Number(t.amount_total).toFixed(2)} de ${t.company_name}: ${t.cpe_url}`);
+  const waText = encodeURIComponent(`Hola ${t.partner}, aquí tienes tu ${t.doc_badge} ${t.name} por ${sym} ${Number(t.amount_total).toFixed(2)} de ${t.company_name}: ${cpeUrl}`);
   document.getElementById('btnWaShare').href = `https://wa.me/${(t.partner_phone || '').replace(/\D/g, '')}?text=${waText}`;
   document.getElementById('ticketModal').classList.remove('hidden');
 }
 
 function openCashModal() { document.getElementById('cashModal').classList.remove('hidden'); }
 async function saveCashMove() {
-  const res = await postApi('cash_move', {
-    session_id: AUTH.sessionId,
-    move_type: document.getElementById('cmType').value,
-    amount: parseFloat(document.getElementById('cmAmt').value || '0'),
-    note: document.getElementById('cmNote').value
-  });
-  if (res.error) { alert(res.error); return; }
-  closeModal('cashModal');
-  refreshFromServer();
+  try {
+    const res = await postApi('cash_move', {
+      session_id: AUTH.sessionId,
+      move_type: document.getElementById('cmType').value,
+      amount: parseFloat(document.getElementById('cmAmt').value || '0'),
+      note: document.getElementById('cmNote').value
+    });
+    if (res.error) { showToast(res.error, 'err'); return; }
+    closeModal('cashModal');
+    showToast('Movimiento de caja registrado', 'ok');
+    refreshFromServer();
+  } catch (e) {
+    showToast(e.message || 'Error al registrar movimiento', 'err');
+  }
 }
 
 async function openHistoryModal() {
-  const res = await postApi('tickets', { session_id: AUTH.sessionId });
-  const sym = POS.company_info.currency_symbol || 'S/';
-  document.getElementById('historyList').innerHTML = (res.tickets || []).map(tk => `
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #EEF0F4">
-      <div><strong>${tk.name}</strong> · ${tk.partner}<br/><span style="font-size:11.5px;color:var(--muted)">${tk.date} · ${sym} ${tk.amount.toFixed(2)}</span></div>
-      <div style="display:flex;gap:6px">
-        <button class="btn btn-sec btn-sm" onclick="reprint(${tk.id})">Ver</button>
-        ${tk.payment_state !== 'reversed' ? `<button class="btn btn-err btn-sm" onclick="voidDoc(${tk.id}, '${tk.name}')">NC</button>` : '<span style="font-size:11px;color:var(--err)">Anulado</span>'}
+  try {
+    const res = await postApi('tickets', { session_id: AUTH.sessionId });
+    const sym = POS.company_info.currency_symbol || 'S/';
+    document.getElementById('historyList').innerHTML = (res.tickets || []).map(tk => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #EEF0F4;gap:8px">
+        <div><strong>${escapeHtml(tk.name)}</strong> · ${escapeHtml(tk.partner)}<br/><span style="font-size:12px;color:var(--muted)">${escapeHtml(tk.date)} · ${escapeHtml(sym)} ${Number(tk.amount || 0).toFixed(2)}</span></div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${tk.id})">Ver</button>
+          ${tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" onclick="voidDoc(${tk.id}, '${escapeHtml(tk.name)}')">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
+        </div>
       </div>
-    </div>
-  `).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
-  document.getElementById('historyModal').classList.remove('hidden');
+    `).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
+    document.getElementById('historyModal').classList.remove('hidden');
+  } catch (e) {
+    showToast(e.message || 'No se pudo cargar el historial', 'err');
+  }
 }
 async function reprint(id) {
   const res = await postApi('ticket_detail', { move_id: id });
@@ -442,38 +652,50 @@ async function reprint(id) {
 }
 async function voidDoc(id, name) {
   if (!confirm(`¿Emitir Nota de Crédito para anular ${name}?`)) return;
-  const res = await postApi('credit_note', { move_id: id, session_id: AUTH.sessionId, reason: 'Anulación desde POS Express App' });
-  if (res.error) { alert(res.error); return; }
-  alert(`Nota de Crédito emitida: ${res.credit_note_name}`);
-  openHistoryModal();
-  refreshFromServer();
+  try {
+    const res = await postApi('credit_note', { move_id: id, session_id: AUTH.sessionId, reason: 'Anulación desde POS Express App' });
+    if (res.error) { showToast(res.error, 'err'); return; }
+    showToast(`Nota de Crédito emitida: ${res.credit_note_name}`, 'ok');
+    openHistoryModal();
+    refreshFromServer();
+  } catch (e) {
+    showToast(e.message || 'Error al emitir Nota de Crédito', 'err');
+  }
 }
 
 function openCloseModal() {
   const sym = POS.company_info.currency_symbol || 'S/';
   document.getElementById('closeSummary').innerHTML = `
-    <div><strong>Turno:</strong> ${POS.session_name}</div>
-    <div><strong>Fondo Inicial:</strong> ${sym} ${Number(POS.opening_balance || 0).toFixed(2)}</div>
-    <div><strong>Ventas Efectivo:</strong> ${sym} ${Number(POS.cash_total || 0).toFixed(2)}</div>
-    <div><strong>Ventas Bancos / Yape / Plin:</strong> ${sym} ${Number(POS.bank_total || 0).toFixed(2)}</div>
-    <div style="margin-top:6px;font-size:14px"><strong>Efectivo Esperado: ${sym} ${Number(POS.cash_expected || 0).toFixed(2)}</strong></div>
+    <div><strong>Turno:</strong> ${escapeHtml(POS.session_name)}</div>
+    <div><strong>Fondo Inicial:</strong> ${escapeHtml(sym)} ${Number(POS.opening_balance || 0).toFixed(2)}</div>
+    <div><strong>Ventas Efectivo:</strong> ${escapeHtml(sym)} ${Number(POS.cash_total || 0).toFixed(2)}</div>
+    <div><strong>Movimientos Caja (In/Out):</strong> ${escapeHtml(sym)} ${Number(POS.net_cash_moves || 0).toFixed(2)}</div>
+    <div><strong>Ventas Bancos / Yape / Plin:</strong> ${escapeHtml(sym)} ${Number(POS.bank_total || 0).toFixed(2)}</div>
+    <div style="margin-top:6px;font-size:15px"><strong>Efectivo Esperado: ${escapeHtml(sym)} ${Number(POS.cash_expected || 0).toFixed(2)}</strong></div>
   `;
   document.getElementById('clCounted').value = Number(POS.cash_expected || 0).toFixed(2);
   document.getElementById('closeModal').classList.remove('hidden');
 }
 async function confirmCloseSession() {
-  const res = await postApi('close_session', {
-    session_id: AUTH.sessionId,
-    counted_cash: parseFloat(document.getElementById('clCounted').value || '0'),
-    note: document.getElementById('clNote').value
-  });
-  if (res.error) { alert(res.error); return; }
-  alert(`Turno ${res.session_name} cerrado. Diferencia: S/ ${res.difference.toFixed(2)}`);
-  doLogout();
+  try {
+    const res = await postApi('close_session', {
+      session_id: AUTH.sessionId,
+      counted_cash: parseFloat(document.getElementById('clCounted').value || '0'),
+      note: document.getElementById('clNote').value
+    });
+    if (res.error) { showToast(res.error, 'err'); return; }
+    showToast(`Turno ${res.session_name} cerrado. Diferencia: S/ ${Number(res.difference || 0).toFixed(2)}`, 'ok');
+    doLogout();
+  } catch (e) {
+    showToast(e.message || 'Error al cerrar turno', 'err');
+  }
 }
 
 function toggleMobileView(showCart) { document.getElementById('workspace').classList.toggle('show-cart', showCart); }
-function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+  focusBarcodeInput();
+}
 
 if (AUTH && POS) {
   document.getElementById('fServer').value = AUTH.serverUrl;

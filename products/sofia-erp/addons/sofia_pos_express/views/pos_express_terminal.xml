@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <template id="pos_express_terminal" name="POS Express Terminal Ultraligero (Odoo 20 UI)">
-        <t t-raw="'&lt;!DOCTYPE html&gt;'"/>
         <html lang="es">
         <head>
             <meta charset="UTF-8"/>
-            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
             <title>POS Express — SOFIA ERP</title>
             <link rel="icon" type="image/png" href="/sofia_pos_express/static/description/icon.png"/>
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
-            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap"/>
+            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap"/>
             <style>
+                <![CDATA[
                 :root {
                     --o20-navbar: #66598F;
+                    --o20-navbar-dark: #4C3F73;
                     --o20-primary: #714B67;
                     --o20-primary-h: #5C3B53;
                     --o20-primary-soft: #EAE6F8;
@@ -23,123 +24,183 @@
                     --card: #FFFFFF;
                     --border: #E2E5EC;
                     --text: #1F2937;
-                    --muted: #6B7280;
+                    --muted: #4B5563;
                     --ok: #0F766E;
                     --warn: #B45309;
                     --err: #B91C1C;
                 }
                 * { box-sizing: border-box; }
-                body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+                body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; -webkit-tap-highlight-color: transparent; }
                 .hidden { display: none !important; }
+                .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+                :focus-visible { outline: 2px solid var(--o20-primary); outline-offset: 2px; }
+                button, a, input, select { touch-action: manipulation; }
 
-                /* Top Navbar Odoo 20 */
-                header { background: var(--o20-navbar); color: #FFF; padding: 0 16px; min-height: 52px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(17,24,39,.12); flex-shrink: 0; }
+                /* Toast */
+                .pos-toast { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 64px); right: 16px; z-index: 90; max-width: 340px; padding: 12px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(15, 23, 42, .18); background: #1F2937; color: #FFFFFF; }
+                .pos-toast.toast-ok { background: #0F766E; }
+                .pos-toast.toast-warn { background: #B45309; }
+                .pos-toast.toast-err { background: #B91C1C; }
+
+                /* Top Navbar Odoo 20 (Alto Contraste) */
+                header { background: var(--o20-navbar); color: #FFFFFF; padding: env(safe-area-inset-top, 0px) 16px 0 16px; min-height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(17,24,39,.12); flex-shrink: 0; }
                 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
-                .brand-mark { width: 30px; height: 30px; border-radius: 7px; background: rgba(255,255,255,.20); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+                .brand-sub { display: block; font-size: 11.5px; font-weight: 500; color: #F3F0FA; }
                 .nav-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-                .pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(255,255,255,.18); color: #FFF; }
+                .pill { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--o20-navbar-dark); color: #FFFFFF; }
                 .pill-ok { background: var(--o20-teal-soft); color: var(--ok); }
                 .pill-warn { background: #FDE8D7; color: var(--warn); }
-                .btn { background: var(--o20-primary); color: #FFF; border: none; padding: 8px 14px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 13px; transition: background .15s; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+                .btn { background: var(--o20-primary); color: #FFFFFF; border: none; padding: 10px 14px; min-height: 44px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13.5px; transition: background-color .12s ease, transform .08s ease; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
                 .btn:hover { background: var(--o20-primary-h); }
+                .btn:active { transform: scale(0.97); }
+                .btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
                 .btn-teal { background: var(--o20-teal); }
                 .btn-teal:hover { background: var(--o20-teal-h); }
-                .btn-nav { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25); padding: 6px 10px; font-size: 12px; }
-                .btn-nav:hover { background: rgba(255,255,255,.25); }
-                .btn-sec { background: #FFF; color: #374151; border: 1px solid #D1D5DB; }
+                .btn-nav { background: var(--o20-navbar-dark); color: #FFFFFF; border: 1px solid rgba(255,255,255,.28); min-height: 38px; padding: 6px 11px; font-size: 12.5px; }
+                .btn-nav:hover { background: #3E3360; }
+                .btn-sec { background: #FFFFFF; color: #1F2937; border: 1px solid #CBD5E1; }
                 .btn-sec:hover { background: #F3F4F6; }
-                .btn-err { background: #DC2626; }
+                .btn-err { background: #B91C1C; color: #FFFFFF; }
+                .btn-err:hover { background: #991B1B; }
+                .btn-touch-sm { min-height: 42px; padding: 6px 12px; font-size: 13px; }
+                .link-btn { background: none; border: none; padding: 4px 6px; color: var(--o20-teal); font-weight: 700; font-size: 12.5px; cursor: pointer; }
 
                 /* Workspace Split */
-                .workspace { flex: 1; display: grid; grid-template-columns: 1fr 410px; overflow: hidden; }
+                .workspace { flex: 1; display: grid; grid-template-columns: 1fr 425px; overflow: hidden; }
                 .left-pane { display: flex; flex-direction: column; overflow: hidden; padding: 14px 16px; gap: 10px; }
                 .right-pane { background: var(--card); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
 
                 /* Search + Categories */
-                .search-bar { display: flex; gap: 8px; }
-                .search-bar input { flex: 1; padding: 10px 14px; border: 1px solid #D1D5DB; border-radius: 10px; font-size: 14px; background: #FFF; }
-                .search-bar input:focus { outline: none; border-color: var(--o20-primary); box-shadow: 0 0 0 3px rgba(113,75,103,.12); }
+                .search-bar { display: flex; align-items: center; gap: 8px; }
+                .search-input-wrap { position: relative; flex: 1; }
+                .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+                .search-bar input { width: 100%; min-height: 46px; padding: 10px 14px 10px 38px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 15px; background: #FFFFFF; color: var(--text); }
+                .search-bar input:focus { border-color: var(--o20-primary); }
+                .kbd-hint { font-size: 11px; font-weight: 700; color: var(--muted); background: #FFFFFF; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; white-space: nowrap; }
                 .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; flex-shrink: 0; }
-                .cat-btn { background: #FFF; border: 1px solid var(--border); color: #374151; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-                .cat-btn.active { background: var(--o20-primary); color: #FFF; border-color: var(--o20-primary); }
+                .cat-btn { background: #FFFFFF; border: 1px solid var(--border); color: #1F2937; min-height: 40px; padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+                .cat-btn.active { background: var(--o20-primary); color: #FFFFFF; border-color: var(--o20-primary); }
 
                 /* Product Grid */
-                .prod-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; align-content: start; padding-bottom: 20px; }
-                .prod-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; min-height: 98px; transition: border-color .15s, box-shadow .15s; }
-                .prod-card:hover { border-color: var(--o20-primary); box-shadow: 0 3px 10px rgba(113,75,103,.10); }
-                .prod-name { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.3; margin-bottom: 6px; }
-                .prod-meta { display: flex; justify-content: space-between; align-items: flex-end; gap: 4px; }
-                .prod-price { font-size: 14px; font-weight: 700; color: var(--o20-primary); }
-                .prod-stock { font-size: 11px; color: var(--muted); }
+                .prod-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; align-content: start; padding-bottom: 20px; }
+                .prod-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 11px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; text-align: left; min-height: 104px; width: 100%; font-family: inherit; color: var(--text); transition: border-color .12s ease, box-shadow .12s ease, transform .08s ease; }
+                .prod-card:hover { border-color: var(--o20-primary); box-shadow: 0 3px 10px rgba(113,75,103,.12); }
+                .prod-card:active { transform: scale(0.97); }
+                .prod-card.prod-zero { opacity: .62; border-style: dashed; }
+                .prod-name { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.3; margin-bottom: 8px; }
+                .prod-meta { display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; width: 100%; }
+                .prod-price { font-size: 15px; font-weight: 800; color: var(--o20-primary); }
+                .prod-stock { font-size: 11.5px; font-weight: 600; padding: 2px 6px; border-radius: 6px; }
+                .stock-ok { background: var(--o20-teal-soft); color: var(--ok); }
+                .stock-low { background: #FDE8D7; color: var(--warn); }
+                .stock-zero { background: #FDE2E2; color: var(--err); }
 
                 /* Cart and Checkout */
                 .cart-top { padding: 12px 14px; border-bottom: 1px solid var(--border); background: #F9FAFB; display: flex; flex-direction: column; gap: 8px; }
                 .doc-switch { display: flex; gap: 6px; }
-                .doc-btn { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: #FFF; font-weight: 600; font-size: 12.5px; cursor: pointer; color: #374151; }
-                .doc-btn.active { background: var(--o20-primary); color: #FFF; border-color: var(--o20-primary); }
+                .doc-btn { flex: 1; min-height: 44px; padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--border); background: #FFFFFF; font-weight: 700; font-size: 13px; cursor: pointer; color: #1F2937; }
+                .doc-btn.active { background: var(--o20-primary); color: #FFFFFF; border-color: var(--o20-primary); }
                 .cust-row { display: flex; gap: 6px; align-items: center; }
-                .cust-row input { flex: 1; padding: 7px 10px; border: 1px solid #D1D5DB; border-radius: 7px; font-size: 12.5px; }
+                .cust-row input { flex: 1; min-height: 42px; padding: 8px 10px; border: 1.5px solid #CBD5E1; border-radius: 8px; font-size: 13.5px; }
 
-                .cart-lines { flex: 1; overflow-y: auto; padding: 10px 14px; }
-                .cart-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #EEF0F4; }
-                .qty-ctrl { display: flex; align-items: center; gap: 5px; }
-                .qty-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #D1D5DB; background: #FFF; cursor: pointer; font-weight: 700; }
+                .cart-lines { flex: 1; overflow-y: auto; padding: 8px 14px; }
+                .cart-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #EEF0F4; }
+                .qty-ctrl { display: flex; align-items: center; gap: 4px; }
+                .qty-btn { width: 44px; height: 44px; border-radius: 8px; border: 1.5px solid #CBD5E1; background: #FFFFFF; cursor: pointer; font-weight: 800; font-size: 17px; color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
+                .qty-btn:active { transform: scale(0.95); background: #F3F4F6; }
+                .del-btn { width: 40px; height: 44px; border-radius: 8px; border: 1px solid #FECACA; background: #FEF2F2; color: var(--err); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+                .del-btn:hover { background: #FEE2E2; }
 
                 .checkout-box { border-top: 1px solid var(--border); padding: 12px 14px; background: #F9FAFB; display: flex; flex-direction: column; gap: 8px; }
-                .total-row { display: flex; justify-content: space-between; align-items: center; font-size: 18px; font-weight: 800; color: var(--text); }
-                .pay-grid { display: flex; gap: 5px; flex-wrap: wrap; }
-                .pay-btn { padding: 6px 10px; border-radius: 7px; border: 1px solid #D1D5DB; background: #FFF; font-size: 12px; font-weight: 600; cursor: pointer; }
-                .pay-btn.active { background: var(--o20-teal); color: #FFF; border-color: var(--o20-teal); }
-                .pay-btn.pay-yape.active { background: #742284; border-color: #742284; color: #FFF; }
-                .pay-btn.pay-plin.active { background: #00A896; border-color: #00A896; color: #FFF; }
+                .total-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 21px; font-weight: 800; color: var(--text); }
+                .pay-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+                .pay-btn { min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #CBD5E1; background: #FFFFFF; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--text); }
+                .pay-btn.active { background: var(--o20-teal); color: #FFFFFF; border-color: var(--o20-teal); }
+                .pay-btn.pay-yape.active { background: #742284; border-color: #742284; color: #FFFFFF; }
+                .pay-btn.pay-plin.active { background: #007F73; border-color: #007F73; color: #FFFFFF; }
+                .ref-input { min-height: 42px; padding: 8px 10px; border: 1.5px solid #CBD5E1; border-radius: 8px; font-size: 13px; }
+                .paid-row { display: flex; gap: 8px; align-items: center; }
+                .paid-row input { flex: 1; min-height: 44px; padding: 8px 12px; border: 1.5px solid #CBD5E1; border-radius: 8px; font-weight: 700; font-size: 15px; }
+                .paid-row span { font-size: 13.5px; font-weight: 800; color: var(--ok); min-width: 126px; text-align: right; }
+                .paid-row span.change-short { color: var(--err); }
                 .quick-amts { display: flex; gap: 5px; }
-                .quick-amts button { flex: 1; padding: 5px; font-size: 11.5px; border-radius: 6px; border: 1px solid #D1D5DB; background: #FFF; cursor: pointer; font-weight: 600; }
+                .quick-amts button { flex: 1; min-height: 44px; padding: 6px 4px; font-size: 12.5px; border-radius: 8px; border: 1.5px solid #CBD5E1; background: #FFFFFF; cursor: pointer; font-weight: 700; color: var(--text); }
+                .pay-cta { width: 100%; min-height: 52px; font-size: 15.5px; font-weight: 800; }
 
                 /* Modals */
-                .modal-bg { position: fixed; inset: 0; background: rgba(17,24,39,.55); display: flex; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
-                .modal-card { background: #FFF; border-radius: 14px; max-width: 460px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px 22px; box-shadow: 0 20px 40px rgba(0,0,0,.22); }
-                .modal-card h3 { margin: 0 0 12px 0; font-size: 16px; color: var(--o20-primary); }
-                .field { margin-bottom: 10px; }
-                .field label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
-                .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid #D1D5DB; border-radius: 7px; font-size: 13px; }
+                .modal-bg { position: fixed; inset: 0; background: rgba(17,24,39,.6); display: flex; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+                .modal-card { background: #FFFFFF; border-radius: 14px; max-width: 460px; width: 100%; max-height: 90dvh; overflow-y: auto; padding: 20px 22px; box-shadow: 0 20px 40px rgba(0,0,0,.22); }
+                .ticket-modal-card { max-width: 360px; }
+                .modal-card h3 { margin: 0 0 12px 0; font-size: 16.5px; color: var(--o20-primary); }
+                .field { margin-bottom: 12px; }
+                .field label { display: block; font-size: 12.5px; font-weight: 700; color: #1F2937; margin-bottom: 4px; }
+                .field input, .field select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1.5px solid #CBD5E1; border-radius: 8px; font-size: 14px; }
 
-                /* Ticket Térmico */
-                .ticket-paper { font-family: 'Courier New', monospace; font-size: 12px; color: #111; background: #FFF; border: 1px dashed #9CA3AF; padding: 14px; border-radius: 6px; }
+                /* Ticket Térmico 80mm Real */
+                .ticket-paper { width: 80mm; max-width: 100%; margin: 0 auto; font-family: 'Courier New', monospace; font-size: 12px; color: #111111; background: #FFFFFF; border: 1px dashed #6B7280; padding: 12px; border-radius: 6px; }
                 .ticket-paper .center { text-align: center; }
-                .ticket-paper hr { border: none; border-top: 1px dashed #9CA3AF; margin: 8px 0; }
+                .ticket-paper hr { border: none; border-top: 1px dashed #6B7280; margin: 8px 0; }
+                .tk-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+                .tk-table th { text-align: left; border-bottom: 1px dashed #6B7280; padding-bottom: 4px; }
+                .tk-table td { padding: 3px 0; vertical-align: top; }
+                .tk-table .num { text-align: right; white-space: nowrap; }
+                .tk-qr { display: block; margin: 8px auto 4px auto; width: 118px; height: 118px; }
 
                 /* Mobile Tabs */
-                .mobile-bar { display: none; border-top: 1px solid var(--border); background: #FFF; padding: 6px 10px; gap: 8px; flex-shrink: 0; }
-                @media (max-width: 860px) {
+                .mobile-bar { display: none; border-top: 1px solid var(--border); background: #FFFFFF; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)) 10px; gap: 8px; flex-shrink: 0; }
+                @media (max-width: 900px) {
                     .workspace { grid-template-columns: 1fr; }
                     .right-pane { display: none; }
                     .workspace.show-cart .left-pane { display: none; }
                     .workspace.show-cart .right-pane { display: flex; }
                     .mobile-bar { display: flex; }
+                    .kbd-hint { display: none; }
+                }
+                @media (max-width: 520px) {
+                    header { padding: calc(env(safe-area-inset-top, 0px) + 6px) 10px 6px 10px; gap: 6px; }
+                    .brand-sub { display: none; }
+                    .btn-nav span { display: none; }
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    *, *::before, *::after { transition: none !important; animation: none !important; }
                 }
                 @media print {
-                    header, .workspace, .mobile-bar, .no-print { display: none !important; }
+                    @page { size: 80mm auto; margin: 2mm; }
+                    header, .workspace, .mobile-bar, .no-print, .pos-toast { display: none !important; }
+                    body { height: auto !important; overflow: visible !important; background: #FFFFFF !important; }
                     .modal-bg { position: static; background: none; padding: 0; }
-                    .modal-card { box-shadow: none; padding: 0; max-width: 80mm; }
-                    .ticket-paper { border: none; padding: 0; }
+                    .modal-card { box-shadow: none; padding: 0; max-width: 80mm; max-height: none; overflow: visible; }
+                    .ticket-paper { border: none; padding: 0; width: 76mm; }
                 }
+                ]]>
             </style>
         </head>
         <body t-att-data-session-id="session_id" t-att-data-back-url="back_url">
+            <div id="posToast" class="pos-toast hidden" role="status" aria-live="polite"></div>
+
             <header>
                 <div class="brand">
                     <img src="/sofia_pos_express/static/description/icon.png" alt="POS Express" style="width:32px;height:32px;border-radius:7px;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.2)"/>
                     <div>
                         <span id="hdrTitle">POS Express</span>
-                        <span id="hdrSub" style="display:block;font-size:11px;font-weight:400;opacity:.85">Cargando turno...</span>
+                        <span id="hdrSub" class="brand-sub">Cargando turno...</span>
                     </div>
                 </div>
                 <div class="nav-actions">
                     <span id="badgeRegime" class="pill hidden">NRUS</span>
                     <span id="badgeSales" class="pill">Ventas: S/ 0.00</span>
-                    <button class="btn btn-nav" onclick="openCashModal()">Caja In/Out</button>
-                    <button class="btn btn-nav" onclick="openHistoryModal()">Historial</button>
-                    <button class="btn btn-nav" onclick="openCloseModal()">Cerrar Turno</button>
+                    <button type="button" class="btn btn-nav" onclick="openCashModal()" title="Entradas y salidas de efectivo">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+                        <span>Caja</span>
+                    </button>
+                    <button type="button" class="btn btn-nav" onclick="openHistoryModal()" title="Comprobantes del turno">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg>
+                        <span>Historial</span>
+                    </button>
+                    <button type="button" class="btn btn-nav" onclick="openCloseModal()" title="Arqueo y cierre de turno">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <span>Cierre</span>
+                    </button>
                     <a t-att-href="back_url" class="btn btn-nav">Salir a ERP</a>
                 </div>
             </header>
@@ -148,27 +209,32 @@
                 <!-- IZQUIERDA: CATÁLOGO -->
                 <div class="left-pane">
                     <div class="search-bar">
-                        <input id="searchInput" type="search" placeholder="Buscar producto o escanear código de barras (Enter)..." autocomplete="off"/>
-                        <button id="btnScan" class="btn btn-sec" onclick="startCameraScan()">Cámara</button>
+                        <label for="searchInput" class="sr-only">Buscar producto o escanear código de barras</label>
+                        <div class="search-input-wrap">
+                            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input id="searchInput" type="search" autofocus="autofocus" placeholder="Buscar producto o escanear código de barras [F2]..." autocomplete="off"/>
+                        </div>
+                        <span class="kbd-hint" title="Atajos: F2 Buscar · F4 Cobrar · F8 Cliente · Esc Cerrar">F2 · F4 · F8</span>
                     </div>
-                    <div id="catBar" class="cats"></div>
+                    <div id="catBar" class="cats" role="tablist" aria-label="Categorías de productos"></div>
                     <div id="prodGrid" class="prod-grid"></div>
                 </div>
 
                 <!-- DERECHA: CARRITO Y COBRO -->
                 <div class="right-pane">
                     <div class="cart-top">
-                        <div class="doc-switch">
-                            <button id="btnDoc03" class="doc-btn active" onclick="selectDocType('03')">Boleta (03)</button>
-                            <button id="btnDoc01" class="doc-btn" onclick="selectDocType('01')">Factura (01)</button>
+                        <div class="doc-switch" role="group" aria-label="Tipo de comprobante SUNAT">
+                            <button type="button" id="btnDoc03" class="doc-btn active" aria-pressed="true" onclick="selectDocType('03')">Boleta (03)</button>
+                            <button type="button" id="btnDoc01" class="doc-btn" aria-pressed="false" onclick="selectDocType('01')">Factura (01)</button>
                         </div>
                         <div class="cust-row">
-                            <input id="custDocInput" placeholder="DNI (8) o RUC (11) SUNAT..."/>
-                            <button class="btn btn-sec" style="padding:7px 10px;font-size:12px" onclick="consultCustomer()">Buscar</button>
+                            <label for="custDocInput" class="sr-only">DNI o RUC del cliente</label>
+                            <input id="custDocInput" inputmode="numeric" maxlength="11" placeholder="DNI (8) o RUC (11) SUNAT [F8]..."/>
+                            <button type="button" class="btn btn-sec btn-touch-sm" onclick="consultCustomer()">Buscar</button>
                         </div>
-                        <div style="font-size:12px;color:var(--muted);display:flex;justify-content:space-between">
+                        <div style="font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center">
                             <span>Cliente: <strong id="custName" style="color:var(--text)">Consumidor Final</strong></span>
-                            <a href="#" onclick="resetCustomer();return false;" style="color:var(--o20-teal);font-weight:600;text-decoration:none">Restablecer</a>
+                            <button type="button" class="link-btn" onclick="resetCustomer()">Restablecer</button>
                         </div>
                     </div>
 
@@ -179,76 +245,82 @@
                             <span>TOTAL</span>
                             <span id="cartTotal">S/ 0.00</span>
                         </div>
-                        <div id="payMethods" class="pay-grid"></div>
-                        <input id="payRefInput" class="hidden" placeholder="N° Operación Yape / Plin / Voucher (opcional)" style="padding:7px 10px;border:1px solid #D1D5DB;border-radius:7px;font-size:12px"/>
-                        <div style="display:flex;gap:8px;align-items:center">
-                            <input id="paidInput" type="number" step="0.01" placeholder="Recibido" style="flex:1;padding:8px 10px;border:1px solid #D1D5DB;border-radius:7px;font-weight:700" oninput="updateChange()"/>
-                            <span id="changeLbl" style="font-size:12.5px;font-weight:700;color:var(--ok);min-width:110px;text-align:right">Vuelto: S/ 0.00</span>
+                        <div id="payMethods" class="pay-grid" role="group" aria-label="Método de pago"></div>
+                        <label for="payRefInput" class="sr-only">Número de operación o voucher</label>
+                        <input id="payRefInput" class="hidden ref-input" placeholder="N° Operación Yape / Plin / Voucher (opcional)"/>
+                        <div class="paid-row">
+                            <label for="paidInput" class="sr-only">Monto recibido</label>
+                            <input id="paidInput" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Recibido" oninput="updateChange()"/>
+                            <span id="changeLbl">Vuelto: S/ 0.00</span>
                         </div>
-                        <div class="quick-amts">
-                            <button onclick="setQuickPaid('exact')">Exacto</button>
-                            <button onclick="setQuickPaid(10)">S/ 10</button>
-                            <button onclick="setQuickPaid(20)">S/ 20</button>
-                            <button onclick="setQuickPaid(50)">S/ 50</button>
-                            <button onclick="setQuickPaid(100)">S/ 100</button>
+                        <div class="quick-amts" role="group" aria-label="Montos rápidos">
+                            <button type="button" onclick="setQuickPaid('exact')">Exacto</button>
+                            <button type="button" onclick="setQuickPaid(10)">S/ 10</button>
+                            <button type="button" onclick="setQuickPaid(20)">S/ 20</button>
+                            <button type="button" onclick="setQuickPaid(50)">S/ 50</button>
+                            <button type="button" onclick="setQuickPaid(100)">S/ 100</button>
                         </div>
-                        <button id="btnPay" class="btn" style="width:100%;padding:12px;font-size:15px" onclick="submitCheckout()">Cobrar y Emitir SUNAT</button>
+                        <button type="button" id="btnPay" class="btn pay-cta" onclick="submitCheckout()">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                            <span>Cobrar y Emitir SUNAT [F4]</span>
+                        </button>
                     </div>
                 </div>
             </div>
 
             <div class="mobile-bar">
-                <button class="btn btn-sec" style="flex:1" onclick="toggleMobileView(false)">Catálogo</button>
-                <button id="mobCartBtn" class="btn" style="flex:1" onclick="toggleMobileView(true)">Carrito (0)</button>
+                <button type="button" class="btn btn-sec" style="flex:1" onclick="toggleMobileView(false)">Catálogo</button>
+                <button type="button" id="mobCartBtn" class="btn" style="flex:1" onclick="toggleMobileView(true)">Carrito (0)</button>
             </div>
 
-            <!-- MODAL TICKET -->
-            <div id="ticketModal" class="modal-bg hidden">
-                <div class="modal-card">
+            <!-- MODAL TICKET 80MM -->
+            <div id="ticketModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="ticketModalTitle">
+                <div class="modal-card ticket-modal-card">
+                    <h3 id="ticketModalTitle" class="sr-only">Vista previa de comprobante 80mm</h3>
                     <div id="ticketContent" class="ticket-paper"></div>
                     <div class="no-print" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-                        <button class="btn" style="flex:1" onclick="window.print()">Imprimir</button>
-                        <a id="btnWaShare" class="btn btn-teal" style="flex:1" target="_blank" href="#">WhatsApp</a>
-                        <button class="btn btn-sec" style="flex:1" onclick="closeModal('ticketModal')">Nueva Venta</button>
+                        <button type="button" class="btn" style="flex:1" onclick="window.print()">Imprimir 80mm</button>
+                        <a id="btnWaShare" class="btn btn-teal" style="flex:1" target="_blank" rel="noopener" href="#">WhatsApp</a>
+                        <button type="button" class="btn btn-sec" style="flex:1" onclick="closeModal('ticketModal')">Nueva Venta</button>
                     </div>
                 </div>
             </div>
 
             <!-- MODAL CAJA IN/OUT -->
-            <div id="cashModal" class="modal-bg hidden">
+            <div id="cashModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="cashModalTitle">
                 <div class="modal-card">
-                    <h3>Movimiento de Efectivo (Caja)</h3>
-                    <div class="field"><label>Tipo</label><select id="cmType"><option value="in">Entrada de Efectivo</option><option value="out">Salida de Efectivo</option></select></div>
-                    <div class="field"><label>Monto</label><input id="cmAmt" type="number" step="0.01" placeholder="0.00"/></div>
-                    <div class="field"><label>Concepto</label><input id="cmNote" placeholder="Ej. Pago proveedor / Sencillo"/></div>
+                    <h3 id="cashModalTitle">Movimiento de Efectivo (Caja)</h3>
+                    <div class="field"><label for="cmType">Tipo</label><select id="cmType"><option value="in">Entrada de Efectivo</option><option value="out">Salida de Efectivo</option></select></div>
+                    <div class="field"><label for="cmAmt">Monto</label><input id="cmAmt" type="number" step="0.01" min="0" placeholder="0.00"/></div>
+                    <div class="field"><label for="cmNote">Concepto</label><input id="cmNote" placeholder="Ej. Pago proveedor / Sencillo"/></div>
                     <div style="display:flex;gap:8px;justify-content:flex-end">
-                        <button class="btn btn-sec" onclick="closeModal('cashModal')">Cancelar</button>
-                        <button class="btn" onclick="saveCashMove()">Guardar</button>
+                        <button type="button" class="btn btn-sec" onclick="closeModal('cashModal')">Cancelar</button>
+                        <button type="button" class="btn" onclick="saveCashMove()">Guardar</button>
                     </div>
                 </div>
             </div>
 
             <!-- MODAL HISTORIAL -->
-            <div id="historyModal" class="modal-bg hidden">
+            <div id="historyModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
                 <div class="modal-card" style="max-width:560px">
-                    <h3>Comprobantes del Turno</h3>
+                    <h3 id="historyModalTitle">Comprobantes del Turno</h3>
                     <div id="historyList" style="max-height:360px;overflow-y:auto;font-size:13px"></div>
                     <div style="margin-top:14px;text-align:right">
-                        <button class="btn btn-sec" onclick="closeModal('historyModal')">Cerrar</button>
+                        <button type="button" class="btn btn-sec" onclick="closeModal('historyModal')">Cerrar</button>
                     </div>
                 </div>
             </div>
 
             <!-- MODAL CIERRE TURNO -->
-            <div id="closeModal" class="modal-bg hidden">
+            <div id="closeModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="closeModalTitle">
                 <div class="modal-card">
-                    <h3>Arqueo y Cierre de Turno</h3>
-                    <div id="closeSummary" style="background:#F4F1FB;border:1px solid #DED7F2;border-radius:8px;padding:12px;font-size:13px;margin-bottom:12px"></div>
-                    <div class="field"><label>Efectivo Contado Real en Caja</label><input id="clCounted" type="number" step="0.01"/></div>
-                    <div class="field"><label>Notas de Cierre</label><input id="clNote" placeholder="Opcional"/></div>
+                    <h3 id="closeModalTitle">Arqueo y Cierre de Turno</h3>
+                    <div id="closeSummary" style="background:#F4F1FB;border:1px solid #DED7F2;border-radius:8px;padding:12px;font-size:13.5px;margin-bottom:12px;line-height:1.6"></div>
+                    <div class="field"><label for="clCounted">Efectivo Contado Real en Caja</label><input id="clCounted" type="number" step="0.01" min="0"/></div>
+                    <div class="field"><label for="clNote">Notas de Cierre</label><input id="clNote" placeholder="Opcional"/></div>
                     <div style="display:flex;gap:8px;justify-content:flex-end">
-                        <button class="btn btn-sec" onclick="closeModal('closeModal')">Cancelar</button>
-                        <button class="btn btn-err" onclick="confirmCloseSession()">Cerrar Turno Definitivamente</button>
+                        <button type="button" class="btn btn-sec" onclick="closeModal('closeModal')">Cancelar</button>
+                        <button type="button" class="btn btn-err" onclick="confirmCloseSession()">Cerrar Turno Definitivamente</button>
                     </div>
                 </div>
             </div>
@@ -263,6 +335,33 @@
                 let DOC_TYPE = '03';
                 let PAY_JOURNAL_ID = null;
                 let CUSTOMER = null;
+                let toastTimer = null;
+
+                function escapeHtml(val) {
+                    return String(val == null ? '' : val)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#39;');
+                }
+
+                function showToast(msg, tone) {
+                    const el = document.getElementById('posToast');
+                    if (!el) return;
+                    el.textContent = msg;
+                    el.className = 'pos-toast' + (tone === 'ok' ? ' toast-ok' : tone === 'warn' ? ' toast-warn' : tone === 'err' ? ' toast-err' : '');
+                    clearTimeout(toastTimer);
+                    toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+                }
+
+                function focusBarcodeInput() {
+                    if (window.innerWidth <= 900) return;
+                    const inp = document.getElementById('searchInput');
+                    if (inp && !document.querySelector('.modal-bg:not(.hidden)')) {
+                        inp.focus();
+                    }
+                }
 
                 async function postApi(ep, payload) {
                     const r = await fetch('/pos_express/api/' + ep, {
@@ -275,11 +374,11 @@
 
                 async function boot() {
                     POS = await postApi('data', { session_id: SESSION_ID });
-                    if (POS.error) { alert(POS.error); window.location.href = BACK_URL; return; }
+                    if (POS.error) { showToast(POS.error, 'err'); setTimeout(() => { window.location.href = BACK_URL; }, 1200); return; }
 
                     document.getElementById('hdrTitle').textContent = POS.header_title || 'POS Express';
                     document.getElementById('hdrSub').textContent = `${POS.session_name} · ${POS.user_name} · ${POS.company_info.provider.toUpperCase()}${POS.company_info.test_env ? ' (BETA)' : ''}`;
-                    document.getElementById('badgeSales').textContent = `Ventas: ${POS.company_info.currency_symbol} ${POS.sales_total.toFixed(2)}`;
+                    document.getElementById('badgeSales').textContent = `Ventas: ${POS.company_info.currency_symbol} ${Number(POS.sales_total || 0).toFixed(2)}`;
 
                     if (POS.company_info.is_nrus) {
                         document.getElementById('badgeRegime').classList.remove('hidden');
@@ -293,6 +392,7 @@
                     renderProducts();
                     renderPayMethods();
                     renderCart();
+                    setTimeout(focusBarcodeInput, 120);
                 }
 
                 function renderCustomer() {
@@ -303,25 +403,30 @@
                     CUSTOMER = POS.default_partner;
                     document.getElementById('custDocInput').value = '';
                     renderCustomer();
+                    focusBarcodeInput();
                 }
 
                 function selectDocType(t) {
                     if (POS.company_info.is_nrus && t === '01') return;
                     DOC_TYPE = t;
-                    document.getElementById('btnDoc03').classList.toggle('active', t === '03');
-                    document.getElementById('btnDoc01').classList.toggle('active', t === '01');
+                    const b03 = document.getElementById('btnDoc03');
+                    const b01 = document.getElementById('btnDoc01');
+                    b03.classList.toggle('active', t === '03');
+                    b03.setAttribute('aria-pressed', String(t === '03'));
+                    b01.classList.toggle('active', t === '01');
+                    b01.setAttribute('aria-pressed', String(t === '01'));
                 }
 
                 function renderCategories() {
                     const bar = document.getElementById('catBar');
-                    let html = `<button class="cat-btn ${ACTIVE_CAT === 0 ? 'active' : ''}" onclick="setCat(0)">Todos (${POS.catalog.length})</button>`;
+                    let html = `<button type="button" role="tab" aria-selected="${ACTIVE_CAT === 0}" class="cat-btn ${ACTIVE_CAT === 0 ? 'active' : ''}" onclick="setCat(0)">Todos (${POS.catalog.length})</button>`;
                     (POS.product_categories || []).forEach(c => {
-                        html += `<button class="cat-btn ${ACTIVE_CAT === c.id ? 'active' : ''}" onclick="setCat(${c.id})">${c.name}</button>`;
+                        html += `<button type="button" role="tab" aria-selected="${ACTIVE_CAT === c.id}" class="cat-btn ${ACTIVE_CAT === c.id ? 'active' : ''}" onclick="setCat(${c.id})">${escapeHtml(c.name)}</button>`;
                     });
                     bar.innerHTML = html;
                 }
 
-                function setCat(id) { ACTIVE_CAT = id; renderCategories(); renderProducts(); }
+                function setCat(id) { ACTIVE_CAT = id; renderCategories(); renderProducts(); focusBarcodeInput(); }
 
                 function renderProducts() {
                     const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
@@ -334,39 +439,74 @@
                             || (p.barcode || '').toLowerCase().includes(q);
                     }).slice(0, 120);
 
-                    document.getElementById('prodGrid').innerHTML = list.map(p => `
-                        <div class="prod-card" onclick="addToCart(${p.id})">
-                            <div class="prod-name">${p.name}</div>
-                            <div class="prod-meta">
-                                <span class="prod-price">${sym} ${Number(p.list_price || 0).toFixed(2)}</span>
-                                <span class="prod-stock">Stock: ${Number(p.qty_available || 0)}</span>
-                            </div>
-                        </div>
-                    `).join('') || '<div style="color:var(--muted);padding:20px">Sin productos encontrados.</div>';
+                    document.getElementById('prodGrid').innerHTML = list.map(p => {
+                        const qty = Number(p.qty_available || 0);
+                        const stockCls = qty <= 0 ? 'stock-zero' : qty <= 5 ? 'stock-low' : 'stock-ok';
+                        const stockTxt = qty <= 0 ? 'Sin stock' : `Stock: ${qty}`;
+                        return `
+                            <button type="button" class="prod-card ${qty <= 0 ? 'prod-zero' : ''}" onclick="addToCart(${p.id})">
+                                <div class="prod-name">${escapeHtml(p.name)}</div>
+                                <div class="prod-meta">
+                                    <span class="prod-price">${escapeHtml(sym)} ${Number(p.list_price || 0).toFixed(2)}</span>
+                                    <span class="prod-stock ${stockCls}">${stockTxt}</span>
+                                </div>
+                            </button>
+                        `;
+                    }).join('') || '<div style="color:var(--muted);padding:20px">Sin productos encontrados.</div>';
                 }
 
                 document.getElementById('searchInput').addEventListener('input', renderProducts);
                 document.getElementById('searchInput').addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && POS) {
                         const q = e.target.value.trim().toLowerCase();
                         const exact = POS.catalog.find(p => (p.barcode || '').toLowerCase() === q || (p.default_code || '').toLowerCase() === q);
-                        if (exact) { addToCart(exact.id); e.target.value = ''; renderProducts(); }
+                        if (exact) { e.preventDefault(); addToCart(exact.id); e.target.value = ''; renderProducts(); }
                     }
+                });
+                document.getElementById('custDocInput').addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); consultCustomer(); }
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        const openModal = document.querySelector('.modal-bg:not(.hidden)');
+                        if (openModal) { e.preventDefault(); closeModal(openModal.id); }
+                        else {
+                            const inp = document.getElementById('searchInput');
+                            if (inp && inp.value) { inp.value = ''; renderProducts(); }
+                            focusBarcodeInput();
+                        }
+                        return;
+                    }
+                    if (document.querySelector('.modal-bg:not(.hidden)')) return;
+                    if (e.key === 'F2') { e.preventDefault(); const inp = document.getElementById('searchInput'); if (inp) { inp.focus(); inp.select(); } }
+                    else if (e.key === 'F4') { e.preventDefault(); submitCheckout(); }
+                    else if (e.key === 'F8') { e.preventDefault(); const c = document.getElementById('custDocInput'); if (c) { c.focus(); c.select(); } }
                 });
 
                 function addToCart(prodId) {
                     const prod = POS.catalog.find(p => p.id === prodId);
                     if (!prod) return;
+                    if (Number(prod.qty_available || 0) <= 0) showToast(`Aviso: "${prod.name}" figura sin stock`, 'warn');
                     const existing = CART.find(i => i.product_id === prodId);
                     if (existing) existing.qty += 1;
                     else CART.push({ product_id: prod.id, name: prod.name, price: Number(prod.list_price || 0), qty: 1, discount: 0 });
                     renderCart();
+                    focusBarcodeInput();
                 }
 
                 function chQty(idx, delta) {
+                    if (!CART[idx]) return;
                     CART[idx].qty += delta;
                     if (CART[idx].qty <= 0) CART.splice(idx, 1);
                     renderCart();
+                }
+
+                function removeCartItem(idx) {
+                    if (!CART[idx]) return;
+                    const removed = CART.splice(idx, 1)[0];
+                    renderCart();
+                    showToast(`Quitado: ${removed.name}`, 'info');
                 }
 
                 function cartTotalAmount() {
@@ -378,18 +518,21 @@
                     const el = document.getElementById('cartLines');
                     el.innerHTML = CART.map((item, idx) => `
                         <div class="cart-item">
-                            <div style="flex:1">
-                                <div style="font-size:13px;font-weight:600">${item.name}</div>
-                                <div style="font-size:11.5px;color:var(--muted)">${sym} ${item.price.toFixed(2)} c/u</div>
+                            <div style="flex:1;min-width:0">
+                                <div style="font-size:13.5px;font-weight:600;word-break:break-word">${escapeHtml(item.name)}</div>
+                                <div style="font-size:12px;color:var(--muted)">${escapeHtml(sym)} ${item.price.toFixed(2)} c/u</div>
                             </div>
                             <div class="qty-ctrl">
-                                <button class="qty-btn" onclick="chQty(${idx}, -1)">-</button>
-                                <span style="min-width:22px;text-align:center;font-weight:700">${item.qty}</span>
-                                <button class="qty-btn" onclick="chQty(${idx}, 1)">+</button>
+                                <button type="button" class="qty-btn" aria-label="Disminuir cantidad" onclick="chQty(${idx}, -1)">−</button>
+                                <span style="min-width:24px;text-align:center;font-weight:800;font-size:14px">${item.qty}</span>
+                                <button type="button" class="qty-btn" aria-label="Aumentar cantidad" onclick="chQty(${idx}, 1)">+</button>
+                                <button type="button" class="del-btn" aria-label="Quitar ${escapeHtml(item.name)}" onclick="removeCartItem(${idx})">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                                </button>
                             </div>
-                            <div style="min-width:66px;text-align:right;font-weight:700;font-size:13px">${sym} ${(item.qty * item.price).toFixed(2)}</div>
+                            <div style="min-width:68px;text-align:right;font-weight:800;font-size:13.5px">${escapeHtml(sym)} ${(item.qty * item.price).toFixed(2)}</div>
                         </div>
-                    `).join('') || '<div style="text-align:center;color:var(--muted);padding:36px 10px;font-size:13px">Agrega productos desde el catálogo</div>';
+                    `).join('') || '<div style="text-align:center;color:var(--muted);padding:36px 10px;font-size:13.5px">Agrega productos desde el catálogo o escanea [F2]</div>';
 
                     const tot = cartTotalAmount();
                     document.getElementById('cartTotal').textContent = `${sym} ${tot.toFixed(2)}`;
@@ -397,19 +540,22 @@
                     updateChange();
                 }
 
+                function getActivePayMethod() {
+                    if (!POS || !POS.payment_methods) return null;
+                    return POS.payment_methods.find(m => m.id === PAY_JOURNAL_ID) || POS.payment_methods[0] || null;
+                }
+
                 function renderPayMethods() {
                     if (POS.payment_methods.length && !PAY_JOURNAL_ID) PAY_JOURNAL_ID = POS.payment_methods[0].id;
                     document.getElementById('payMethods').innerHTML = POS.payment_methods.map(m => `
-                        <button class="pay-btn pay-${m.code} ${PAY_JOURNAL_ID === m.id ? 'active' : ''}" onclick="setPayMethod(${m.id})">${m.name}</button>
+                        <button type="button" class="pay-btn pay-${escapeHtml(m.code)} ${PAY_JOURNAL_ID === m.id ? 'active' : ''}" aria-pressed="${PAY_JOURNAL_ID === m.id}" onclick="setPayMethod(${m.id})">${escapeHtml(m.name)}</button>
                     `).join('');
-                    const activeMethod = POS.payment_methods.find(m => m.id === PAY_JOURNAL_ID);
+                    const activeMethod = getActivePayMethod();
                     const refEl = document.getElementById('payRefInput');
-                    if (refEl) {
-                        refEl.classList.toggle('hidden', !activeMethod || activeMethod.code === 'cash');
-                    }
+                    if (refEl) refEl.classList.toggle('hidden', !activeMethod || activeMethod.code === 'cash');
                 }
 
-                function setPayMethod(id) { PAY_JOURNAL_ID = id; renderPayMethods(); }
+                function setPayMethod(id) { PAY_JOURNAL_ID = id; renderPayMethods(); updateChange(); }
                 function setQuickPaid(v) {
                     const tot = cartTotalAmount();
                     document.getElementById('paidInput').value = (v === 'exact' ? tot : v).toFixed(2);
@@ -418,28 +564,43 @@
                 function updateChange() {
                     const sym = POS.company_info.currency_symbol || 'S/';
                     const tot = cartTotalAmount();
-                    const paid = parseFloat(document.getElementById('paidInput').value || '0') || 0;
-                    const chg = Math.max(0, paid - tot);
-                    document.getElementById('changeLbl').textContent = `Vuelto: ${sym} ${chg.toFixed(2)}`;
+                    const raw = document.getElementById('paidInput').value.trim();
+                    const lbl = document.getElementById('changeLbl');
+                    if (!raw) { lbl.classList.remove('change-short'); lbl.textContent = `Vuelto: ${sym} 0.00`; return; }
+                    const paid = parseFloat(raw) || 0;
+                    if (paid + 0.001 < tot) { lbl.classList.add('change-short'); lbl.textContent = `Falta: ${sym} ${(tot - paid).toFixed(2)}`; }
+                    else { lbl.classList.remove('change-short'); lbl.textContent = `Vuelto: ${sym} ${(paid - tot).toFixed(2)}`; }
                 }
 
                 async function consultCustomer() {
                     const doc = (document.getElementById('custDocInput').value || '').trim();
                     if (!doc) return;
                     const res = await postApi('consult_doc', { doc_number: doc });
-                    if (res.error) { alert(res.error); return; }
+                    if (res.error) { showToast(res.error, 'err'); return; }
                     CUSTOMER = res;
                     if (doc.length === 11 && !POS.company_info.is_nrus) selectDocType('01');
                     renderCustomer();
+                    showToast(`Cliente: ${res.name}`, 'ok');
                 }
 
                 async function submitCheckout() {
-                    if (!CART.length) { alert('Agrega al menos un producto.'); return; }
+                    if (!CART.length) { showToast('Agrega al menos un producto al carrito.', 'warn'); return; }
+                    const tot = cartTotalAmount();
+                    const rawPaid = document.getElementById('paidInput').value.trim();
+                    const activePay = getActivePayMethod();
+                    if (rawPaid && activePay && activePay.code === 'cash') {
+                        const entered = parseFloat(rawPaid) || 0;
+                        if (entered + 0.001 < tot) {
+                            showToast(`Efectivo insuficiente: faltan S/ ${(tot - entered).toFixed(2)}`, 'err');
+                            document.getElementById('paidInput').focus();
+                            return;
+                        }
+                    }
                     const btn = document.getElementById('btnPay');
-                    btn.disabled = true; btn.textContent = 'Emitiendo comprobante...';
+                    btn.disabled = true; btn.querySelector('span').textContent = 'Emitiendo comprobante...';
                     try {
                         const sj = POS.sales_journals.find(j => j.code_type === DOC_TYPE) || POS.sales_journals[0];
-                        const paid = parseFloat(document.getElementById('paidInput').value || '0') || cartTotalAmount();
+                        const paid = rawPaid ? (parseFloat(rawPaid) || tot) : tot;
                         const res = await postApi('checkout', {
                             session_id: SESSION_ID,
                             partner_id: CUSTOMER ? CUSTOMER.id : null,
@@ -450,7 +611,7 @@
                             sales_journal_id: sj ? sj.id : null,
                             note: (document.getElementById('payRefInput').value || '').trim()
                         });
-                        if (res.error) { alert(res.error); return; }
+                        if (res.error) { showToast(res.error, 'err'); return; }
                         CART = [];
                         document.getElementById('paidInput').value = '';
                         document.getElementById('payRefInput').value = '';
@@ -459,44 +620,56 @@
                         showTicket(res.ticket);
                         boot();
                     } finally {
-                        btn.disabled = false; btn.textContent = 'Cobrar y Emitir SUNAT';
+                        btn.disabled = false; btn.querySelector('span').textContent = 'Cobrar y Emitir SUNAT [F4]';
                     }
                 }
 
                 function showTicket(t) {
                     const sym = t.currency_symbol || 'S/';
-                    const rows = (t.lines || []).map(l => `<div>${l.qty}x ${l.name} — <strong>${sym} ${Number(l.subtotal).toFixed(2)}</strong></div>`).join('');
+                    const rows = (t.lines || []).map(l => `
+                        <tr>
+                            <td>${Number(l.qty || 0)}</td>
+                            <td>${escapeHtml(l.name)}</td>
+                            <td class="num">${escapeHtml(sym)} ${Number(l.subtotal || 0).toFixed(2)}</td>
+                        </tr>
+                    `).join('');
                     const taxHtml = t.is_nrus
-                        ? `<div>Op. Inafecta (NRUS): ${sym} ${Number(t.amount_total).toFixed(2)}</div>`
-                        : `<div>Op. Gravada: ${sym} ${Number(t.amount_untaxed).toFixed(2)}</div><div>IGV 18%: ${sym} ${Number(t.amount_tax).toFixed(2)}</div>`;
+                        ? `<div>Op. Inafecta (NRUS): ${escapeHtml(sym)} ${Number(t.amount_total).toFixed(2)}</div>`
+                        : `<div>Op. Gravada: ${escapeHtml(sym)} ${Number(t.amount_untaxed).toFixed(2)}</div><div>IGV 18%: ${escapeHtml(sym)} ${Number(t.amount_tax).toFixed(2)}</div>`;
+                    const cpeUrl = t.cpe_url || 'https://apisunat.pro/consulta';
+                    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(cpeUrl)}`;
                     document.getElementById('ticketContent').innerHTML = `
                         <div class="center">
-                            <strong>${t.company_name}</strong><br/>
-                            RUC: ${t.company_vat}<br/>
-                            ${t.company_address || ''}<br/>
+                            <strong>${escapeHtml(t.company_name)}</strong><br/>
+                            RUC: ${escapeHtml(t.company_vat)}<br/>
+                            ${escapeHtml(t.company_address || '')}<br/>
                             <hr/>
-                            <strong>${t.doc_badge}</strong><br/>
-                            <strong>${t.name}</strong><br/>
-                            <span style="font-size:11px">SUNAT: ${t.sunat_status}</span>
+                            <strong>${escapeHtml(t.doc_badge)}</strong><br/>
+                            <strong>${escapeHtml(t.name)}</strong><br/>
+                            <span style="font-size:11px">SUNAT: ${escapeHtml(t.sunat_status)}</span>
                         </div>
                         <hr/>
-                        <div>Fecha: ${t.date} ${t.time}</div>
-                        <div>Cliente: ${t.partner} (${t.vat || 'S/D'})</div>
+                        <div>Fecha: ${escapeHtml(t.date)} ${escapeHtml(t.time)}</div>
+                        <div>Cliente: ${escapeHtml(t.partner)} (${escapeHtml(t.vat || 'S/D')})</div>
                         <hr/>
-                        ${rows}
+                        <table class="tk-table">
+                            <thead><tr><th>Cant</th><th>Descripción</th><th class="num">Total</th></tr></thead>
+                            <tbody>${rows}</tbody>
+                        </table>
                         <hr/>
                         ${taxHtml}
-                        <div style="font-size:14px;margin-top:4px"><strong>TOTAL: ${sym} ${Number(t.amount_total).toFixed(2)}</strong></div>
-                        <div>Pagado: ${sym} ${Number(t.amount_paid).toFixed(2)} | Vuelto: ${sym} ${Number(t.change).toFixed(2)}</div>
-                        ${t.payment_summary ? `<div>Pago: ${t.payment_summary}</div>` : ''}
+                        <div style="font-size:14px;margin-top:4px"><strong>TOTAL: ${escapeHtml(sym)} ${Number(t.amount_total).toFixed(2)}</strong></div>
+                        <div>Pagado: ${escapeHtml(sym)} ${Number(t.amount_paid).toFixed(2)} | Vuelto: ${escapeHtml(sym)} ${Number(t.change).toFixed(2)}</div>
+                        ${t.payment_summary ? `<div>Pago: ${escapeHtml(t.payment_summary)}</div>` : ''}
                         <hr/>
-                        <div class="center" style="font-size:11px">
-                            ${t.ticket_footer || ''}<br/>
-                            ${t.yape_info ? `<strong>${t.yape_info}</strong><br/>` : ''}
-                            Consulta: ${t.cpe_url}
+                        <div class="center" style="font-size:10.5px">
+                            <img class="tk-qr" src="${qrSrc}" alt="QR Consulta SUNAT" onerror="this.style.display='none'"/>
+                            ${escapeHtml(t.ticket_footer || '')}<br/>
+                            ${t.yape_info ? `<strong>${escapeHtml(t.yape_info)}</strong><br/>` : ''}
+                            Consulta: ${escapeHtml(cpeUrl)}
                         </div>
                     `;
-                    const waText = encodeURIComponent(`Hola ${t.partner}, aquí tienes tu ${t.doc_badge} ${t.name} por ${sym} ${Number(t.amount_total).toFixed(2)} de ${t.company_name}: ${t.cpe_url}`);
+                    const waText = encodeURIComponent(`Hola ${t.partner}, aquí tienes tu ${t.doc_badge} ${t.name} por ${sym} ${Number(t.amount_total).toFixed(2)} de ${t.company_name}: ${cpeUrl}`);
                     document.getElementById('btnWaShare').href = `https://wa.me/${(t.partner_phone || '').replace(/\D/g, '')}?text=${waText}`;
                     document.getElementById('ticketModal').classList.remove('hidden');
                 }
@@ -509,8 +682,9 @@
                         amount: parseFloat(document.getElementById('cmAmt').value || '0'),
                         note: document.getElementById('cmNote').value
                     });
-                    if (res.error) { alert(res.error); return; }
+                    if (res.error) { showToast(res.error, 'err'); return; }
                     closeModal('cashModal');
+                    showToast('Movimiento de caja registrado', 'ok');
                     boot();
                 }
 
@@ -518,14 +692,14 @@
                     const res = await postApi('tickets', { session_id: SESSION_ID });
                     const sym = POS.company_info.currency_symbol || 'S/';
                     document.getElementById('historyList').innerHTML = (res.tickets || []).map(tk => `
-                        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #EEF0F4">
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #EEF0F4;gap:8px">
                             <div>
-                                <strong>${tk.name}</strong> · ${tk.partner}<br/>
-                                <span style="font-size:11.5px;color:var(--muted)">${tk.date} · ${sym} ${tk.amount.toFixed(2)}</span>
+                                <strong>${escapeHtml(tk.name)}</strong> · ${escapeHtml(tk.partner)}<br/>
+                                <span style="font-size:12px;color:var(--muted)">${escapeHtml(tk.date)} · ${escapeHtml(sym)} ${Number(tk.amount || 0).toFixed(2)}</span>
                             </div>
                             <div style="display:flex;gap:6px">
-                                <button class="btn btn-sec" style="padding:4px 8px;font-size:11.5px" onclick="reprint(${tk.id})">Ver</button>
-                                ${tk.payment_state !== 'reversed' ? `<button class="btn btn-err" style="padding:4px 8px;font-size:11.5px" onclick="voidDoc(${tk.id}, '${tk.name}')">NC</button>` : '<span style="font-size:11px;color:var(--err)">Anulado</span>'}
+                                <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${tk.id})">Ver</button>
+                                ${tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" onclick="voidDoc(${tk.id}, '${escapeHtml(tk.name)}')">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
                             </div>
                         </div>
                     `).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
@@ -540,8 +714,8 @@
                 async function voidDoc(id, name) {
                     if (!confirm(`¿Emitir Nota de Crédito para anular ${name}?`)) return;
                     const res = await postApi('credit_note', { move_id: id, session_id: SESSION_ID, reason: 'Anulación desde POS Express' });
-                    if (res.error) { alert(res.error); return; }
-                    alert(`Nota de Crédito emitida: ${res.credit_note_name}`);
+                    if (res.error) { showToast(res.error, 'err'); return; }
+                    showToast(`Nota de Crédito emitida: ${res.credit_note_name}`, 'ok');
                     openHistoryModal();
                     boot();
                 }
@@ -549,14 +723,14 @@
                 function openCloseModal() {
                     const sym = POS.company_info.currency_symbol || 'S/';
                     document.getElementById('closeSummary').innerHTML = `
-                        <div><strong>Turno:</strong> ${POS.session_name}</div>
-                        <div><strong>Fondo Inicial:</strong> ${sym} ${POS.opening_balance.toFixed(2)}</div>
-                        <div><strong>Ventas Efectivo:</strong> ${sym} ${POS.cash_total.toFixed(2)}</div>
-                        <div><strong>Ventas Bancos / Yape / Tarjeta:</strong> ${sym} ${POS.bank_total.toFixed(2)}</div>
-                        <div><strong>Mov. Caja Neto:</strong> ${sym} ${POS.net_cash_moves.toFixed(2)}</div>
-                        <div style="margin-top:6px;font-size:14px"><strong>Efectivo Esperado en Caja: ${sym} ${POS.cash_expected.toFixed(2)}</strong></div>
+                        <div><strong>Turno:</strong> ${escapeHtml(POS.session_name)}</div>
+                        <div><strong>Fondo Inicial:</strong> ${escapeHtml(sym)} ${Number(POS.opening_balance || 0).toFixed(2)}</div>
+                        <div><strong>Ventas Efectivo:</strong> ${escapeHtml(sym)} ${Number(POS.cash_total || 0).toFixed(2)}</div>
+                        <div><strong>Ventas Bancos / Yape / Tarjeta:</strong> ${escapeHtml(sym)} ${Number(POS.bank_total || 0).toFixed(2)}</div>
+                        <div><strong>Mov. Caja Neto:</strong> ${escapeHtml(sym)} ${Number(POS.net_cash_moves || 0).toFixed(2)}</div>
+                        <div style="margin-top:6px;font-size:15px"><strong>Efectivo Esperado en Caja: ${escapeHtml(sym)} ${Number(POS.cash_expected || 0).toFixed(2)}</strong></div>
                     `;
-                    document.getElementById('clCounted').value = POS.cash_expected.toFixed(2);
+                    document.getElementById('clCounted').value = Number(POS.cash_expected || 0).toFixed(2);
                     document.getElementById('closeModal').classList.remove('hidden');
                 }
 
@@ -566,21 +740,19 @@
                         counted_cash: parseFloat(document.getElementById('clCounted').value || '0'),
                         note: document.getElementById('clNote').value
                     });
-                    if (res.error) { alert(res.error); return; }
-                    alert(`Turno ${res.session_name} cerrado. Diferencia: S/ ${res.difference.toFixed(2)}`);
-                    window.location.href = BACK_URL;
-                }
-
-                async function startCameraScan() {
-                    if (!('BarcodeDetector' in window)) { alert('Tu navegador no soporta BarcodeDetector nativo. Puedes usar lector USB en el buscador.'); return; }
-                    alert('Enfoca el código de barras con la cámara o usa el lector USB en el campo de búsqueda.');
+                    if (res.error) { showToast(res.error, 'err'); return; }
+                    showToast(`Turno ${res.session_name} cerrado. Diferencia: S/ ${Number(res.difference || 0).toFixed(2)}`, 'ok');
+                    setTimeout(() => { window.location.href = BACK_URL; }, 1000);
                 }
 
                 function toggleMobileView(showCart) {
                     document.getElementById('workspace').classList.toggle('show-cart', showCart);
                 }
 
-                function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+                function closeModal(id) {
+                    document.getElementById(id).classList.add('hidden');
+                    focusBarcodeInput();
+                }
 
                 boot();
             //]]>
