@@ -377,17 +377,37 @@
                 }
 
                 async function postApi(ep, payload) {
-                    const r = await fetch('/pos_express/api/' + ep, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload || {})
-                    });
-                    return await r.json();
+                    let r;
+                    try {
+                        r = await fetch('/pos_express/api/' + ep, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload || {})
+                        });
+                    } catch (e) {
+                        return { error: 'Sin conexión con el servidor. Revisa tu Internet e inténtalo de nuevo.', httpStatus: 0 };
+                    }
+                    // Un 500 de Odoo devuelve HTML: nunca dejar la pantalla colgada por un JSON inválido
+                    const data = await r.json().catch(() => null);
+                    if (!data) {
+                        return { error: `Error del servidor (HTTP ${r.status}). Avisa al administrador.`, httpStatus: r.status };
+                    }
+                    if (!r.ok && !data.error) data.error = `Error del servidor (HTTP ${r.status}).`;
+                    if (!r.ok) data.httpStatus = r.status;
+                    return data;
                 }
 
                 async function boot() {
-                    POS = await postApi('data', { session_id: SESSION_ID });
-                    if (POS.error) { showToast(POS.error, 'err'); setTimeout(() => { window.location.href = BACK_URL; }, 1200); return; }
+                    const data = await postApi('data', { session_id: SESSION_ID });
+                    if (data.error) {
+                        showToast(data.error, 'err');
+                        document.getElementById('hdrSub').textContent = data.error;
+                        // Error del servidor (5xx/red): quedarse en pantalla para poder reintentar; turno cerrado/sin permiso: volver al ERP
+                        const st = data.httpStatus;
+                        if (st === undefined || (st >= 400 && st < 500)) setTimeout(() => { window.location.href = BACK_URL; }, 2500);
+                        return;
+                    }
+                    POS = data;
 
                     document.getElementById('hdrTitle').textContent = POS.header_title || 'POS Express';
                     document.getElementById('hdrSub').textContent = `${POS.session_name} · ${POS.user_name} · ${POS.company_info.provider.toUpperCase()}${POS.company_info.test_env ? ' (BETA)' : ''}`;
