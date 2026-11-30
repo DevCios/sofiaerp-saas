@@ -102,6 +102,10 @@
             <label for="custDocInput" class="sr-only">DNI o RUC del cliente</label>
             <input id="custDocInput" inputmode="numeric" maxlength="11" placeholder="DNI (8) o RUC (11) SUNAT [F8]..." />
             <button type="button" class="btn btn-sec btn-touch-sm" onclick="consultCustomer()">Buscar</button>
+            <button type="button" class="btn btn-sec btn-touch-sm cust-open-btn" onclick="openCustomerModal()" aria-label="Clientes: buscar o crear" title="Clientes (F8)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              <span class="cust-open-label">Clientes</span>
+            </button>
           </div>
           <div class="cust-meta">
             <span>Cliente: <strong id="custName">Consumidor Final</strong></span>
@@ -168,6 +172,50 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           <span>Nueva venta</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CLIENTES: buscar existentes o crear (estilo Odoo POS, responsive) -->
+  <div id="customerModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle">
+    <div class="modal-card cust-modal-card">
+      <div class="ticket-modal-head">
+        <h3 id="customerModalTitle">Clientes</h3>
+        <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('customerModal')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="cust-tabs" role="tablist">
+        <button type="button" id="custTabSearch" class="cust-tab active" role="tab" aria-selected="true" onclick="custShowTab('search')">Buscar</button>
+        <button type="button" id="custTabNew" class="cust-tab" role="tab" aria-selected="false" onclick="custNew('')">+ Nuevo cliente</button>
+      </div>
+      <div id="custPaneSearch" class="cust-pane" role="tabpanel" aria-labelledby="custTabSearch">
+        <label for="custSearchInput" class="sr-only">Buscar cliente por nombre, DNI o RUC</label>
+        <input id="custSearchInput" type="search" autocomplete="off" placeholder="Nombre, DNI o RUC..."/>
+        <div id="custResults" class="cust-results" role="listbox" aria-label="Clientes encontrados"></div>
+      </div>
+      <div id="custPaneNew" class="cust-pane hidden" role="tabpanel" aria-labelledby="custTabNew">
+        <div class="cust-form">
+          <label class="cust-field"><span>Tipo de documento</span>
+            <select id="cfDocType"><option value="1">DNI</option><option value="6">RUC</option><option value="0">Sin documento</option></select>
+          </label>
+          <div id="cfDocWrap" class="cust-field">
+            <label for="cfDocNumber">Número de documento</label>
+            <div class="cust-inline">
+              <input id="cfDocNumber" inputmode="numeric" maxlength="8" autocomplete="off"/>
+              <button type="button" id="cfLookupBtn" class="btn btn-teal" onclick="custLookup()">Consultar</button>
+            </div>
+          </div>
+          <label class="cust-field cust-span"><span>Nombre o razón social *</span><input id="cfName" autocomplete="off"/></label>
+          <label class="cust-field"><span>Teléfono / WhatsApp</span><input id="cfPhone" type="tel" inputmode="tel" autocomplete="off"/></label>
+          <label class="cust-field"><span>Correo</span><input id="cfEmail" type="email" inputmode="email" autocomplete="off"/></label>
+          <label class="cust-field cust-span"><span>Dirección</span><input id="cfStreet" autocomplete="off"/></label>
+        </div>
+        <div id="cfMsg" class="cust-msg" role="status" aria-live="polite"></div>
+      </div>
+      <div class="cust-actions">
+        <button type="button" class="btn btn-sec" onclick="closeModal('customerModal')">Cancelar</button>
+        <button type="button" id="cfSaveBtn" class="btn hidden" onclick="custSave()">Guardar y usar</button>
       </div>
     </div>
   </div>

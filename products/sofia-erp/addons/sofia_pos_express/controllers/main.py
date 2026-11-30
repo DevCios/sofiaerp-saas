@@ -400,6 +400,17 @@ class PosExpressController(http.Controller):
             'customers': env['pos.express.session'].search_customers(body.get('query', '')),
         })
 
+    @http.route('/pos_express/api/save_customer', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_save_customer(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].save_customer(
+            partner_id=body.get('id'),
+            doc_number=body.get('doc_number', ''),
+            name=body.get('name', ''),
+            phone=body.get('phone', ''),
+            email=body.get('email', ''),
+            street=body.get('street', ''),
+        ))
+
     @http.route('/pos_express/api/consult_doc', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_consult_doc(self, **kw):
         return self._api(lambda env, body: env['pos.express.session'].consult_and_create_customer(

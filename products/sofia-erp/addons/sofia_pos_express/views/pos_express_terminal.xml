@@ -200,6 +200,43 @@
                 .modal-close { width: 40px; height: 40px; flex-shrink: 0; border: none; border-radius: 50%; background: #F1F2F6; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer; }
                 .modal-close:hover { background: #E4E6EE; }
                 .modal-close:focus-visible { outline: 3px solid var(--o20-primary); outline-offset: 2px; }
+                /* Modal Clientes (buscar / crear), responsive: pantalla completa en celular */
+                .cust-modal-card { max-width: 560px; display: flex; flex-direction: column; overflow: hidden; padding: 16px; max-height: calc(100dvh - 32px); }
+                .cust-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #F1F2F6; padding: 4px; border-radius: 10px; margin-bottom: 12px; flex-shrink: 0; }
+                .cust-tab { min-height: 42px; border: none; border-radius: 8px; background: transparent; font-weight: 700; font-size: 14px; color: var(--muted); cursor: pointer; }
+                .cust-tab.active { background: #FFFFFF; color: var(--o20-primary); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+                .cust-pane { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+                #custSearchInput { width: 100%; min-height: 46px; padding: 10px 12px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 15px; margin-bottom: 10px; flex-shrink: 0; }
+                .cust-results { overflow-y: auto; min-height: 140px; max-height: 50dvh; display: flex; flex-direction: column; gap: 6px; overscroll-behavior: contain; }
+                .cust-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 54px; padding: 9px 12px; border: 1.5px solid #E5E7EB; border-radius: 10px; background: #FFFFFF; cursor: pointer; text-align: left; flex-shrink: 0; }
+                .cust-item:hover, .cust-item:focus-visible { border-color: var(--o20-primary); background: #FAF7FB; outline: none; }
+                .cust-item-name { font-weight: 700; font-size: 14.5px; color: var(--text); }
+                .cust-item-meta { font-size: 12.5px; color: var(--muted); }
+                .cust-empty { padding: 14px 4px; color: var(--muted); font-size: 13.5px; text-align: center; }
+                .cust-wide { width: 100%; min-height: 46px; margin-top: 4px; flex-shrink: 0; }
+                .cust-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; overflow-y: auto; }
+                .cust-field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); min-width: 0; }
+                .cust-span { grid-column: 1 / -1; }
+                .cust-field input, .cust-field select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1.5px solid #CBD5E1; border-radius: 9px; font-size: 15px; font-weight: 400; color: var(--text); background: #FFFFFF; }
+                .cust-inline { display: flex; gap: 6px; }
+                .cust-inline input { flex: 1; min-width: 0; }
+                .cust-inline .btn { min-height: 44px; padding: 0 12px; white-space: nowrap; }
+                .cust-msg { min-height: 20px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+                .cust-msg-ok { color: var(--o20-teal); font-weight: 700; }
+                .cust-msg-err { color: #B91C1C; font-weight: 700; }
+                .cust-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-shrink: 0; }
+                .cust-actions .btn { min-height: 46px; padding: 0 18px; }
+                .cust-open-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; white-space: nowrap; }
+                @media (max-width: 520px) {
+                  #customerModal { padding: 0; align-items: stretch; }
+                  .cust-modal-card { max-width: none; width: 100%; max-height: none; height: 100dvh; border-radius: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+                  .cust-results { max-height: none; flex: 1 1 auto; }
+                  .cust-form { grid-template-columns: 1fr; }
+                  .cust-actions .btn { flex: 1; }
+                  .cust-open-label { display: none; }
+                  /* 16px evita el zoom automático de iOS al enfocar */
+                  #custSearchInput, .cust-field input, .cust-field select { font-size: 16px; }
+                }
                 ]]>
             </style>
         </head>
@@ -259,6 +296,10 @@
                             <label for="custDocInput" class="sr-only">DNI o RUC del cliente</label>
                             <input id="custDocInput" inputmode="numeric" maxlength="11" placeholder="DNI (8) o RUC (11) SUNAT [F8]..."/>
                             <button type="button" class="btn btn-sec btn-touch-sm" onclick="consultCustomer()">Buscar</button>
+                            <button type="button" class="btn btn-sec btn-touch-sm cust-open-btn" onclick="openCustomerModal()" aria-label="Clientes: buscar o crear" title="Clientes (F8)">
+                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                              <span class="cust-open-label">Clientes</span>
+                            </button>
                         </div>
                         <div style="font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center">
                             <span>Cliente: <strong id="custName" style="color:var(--text)">Consumidor Final</strong></span>
@@ -326,6 +367,50 @@
                       </button>
                     </div>
                 </div>
+            </div>
+
+            <!-- MODAL CLIENTES: buscar existentes o crear (estilo Odoo POS, responsive) -->
+            <div id="customerModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle">
+              <div class="modal-card cust-modal-card">
+                <div class="ticket-modal-head">
+                  <h3 id="customerModalTitle">Clientes</h3>
+                  <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('customerModal')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+                <div class="cust-tabs" role="tablist">
+                  <button type="button" id="custTabSearch" class="cust-tab active" role="tab" aria-selected="true" onclick="custShowTab('search')">Buscar</button>
+                  <button type="button" id="custTabNew" class="cust-tab" role="tab" aria-selected="false" onclick="custNew('')">+ Nuevo cliente</button>
+                </div>
+                <div id="custPaneSearch" class="cust-pane" role="tabpanel" aria-labelledby="custTabSearch">
+                  <label for="custSearchInput" class="sr-only">Buscar cliente por nombre, DNI o RUC</label>
+                  <input id="custSearchInput" type="search" autocomplete="off" placeholder="Nombre, DNI o RUC..."/>
+                  <div id="custResults" class="cust-results" role="listbox" aria-label="Clientes encontrados"></div>
+                </div>
+                <div id="custPaneNew" class="cust-pane hidden" role="tabpanel" aria-labelledby="custTabNew">
+                  <div class="cust-form">
+                    <label class="cust-field"><span>Tipo de documento</span>
+                      <select id="cfDocType"><option value="1">DNI</option><option value="6">RUC</option><option value="0">Sin documento</option></select>
+                    </label>
+                    <div id="cfDocWrap" class="cust-field">
+                      <label for="cfDocNumber">Número de documento</label>
+                      <div class="cust-inline">
+                        <input id="cfDocNumber" inputmode="numeric" maxlength="8" autocomplete="off"/>
+                        <button type="button" id="cfLookupBtn" class="btn btn-teal" onclick="custLookup()">Consultar</button>
+                      </div>
+                    </div>
+                    <label class="cust-field cust-span"><span>Nombre o razón social *</span><input id="cfName" autocomplete="off"/></label>
+                    <label class="cust-field"><span>Teléfono / WhatsApp</span><input id="cfPhone" type="tel" inputmode="tel" autocomplete="off"/></label>
+                    <label class="cust-field"><span>Correo</span><input id="cfEmail" type="email" inputmode="email" autocomplete="off"/></label>
+                    <label class="cust-field cust-span"><span>Dirección</span><input id="cfStreet" autocomplete="off"/></label>
+                  </div>
+                  <div id="cfMsg" class="cust-msg" role="status" aria-live="polite"></div>
+                </div>
+                <div class="cust-actions">
+                  <button type="button" class="btn btn-sec" onclick="closeModal('customerModal')">Cancelar</button>
+                  <button type="button" id="cfSaveBtn" class="btn hidden" onclick="custSave()">Guardar y usar</button>
+                </div>
+              </div>
             </div>
 
             <!-- MODAL CAJA IN/OUT -->
@@ -565,7 +650,7 @@
                     if (document.querySelector('.modal-bg:not(.hidden)')) return;
                     if (e.key === 'F2') { e.preventDefault(); const inp = document.getElementById('searchInput'); if (inp) { inp.focus(); inp.select(); } }
                     else if (e.key === 'F4') { e.preventDefault(); if (!e.repeat) submitCheckout(); }
-                    else if (e.key === 'F8') { e.preventDefault(); const c = document.getElementById('custDocInput'); if (c) { c.focus(); c.select(); } }
+                    else if (e.key === 'F8') { e.preventDefault(); openCustomerModal(); }
                 });
 
                 function addToCart(prodId) {
@@ -877,6 +962,181 @@
                 }
 
                 boot();
+                // El terminal web ya devuelve {error} en fallos de red/servidor
+                async function custApi(ep, payload) { return postApi(ep, payload); }
+
+                // ---------------------------------------------------------------------------
+                // Clientes: buscar existentes o crear (modal estilo Odoo POS, navegador y celular)
+                // ---------------------------------------------------------------------------
+                let CUST_TIMER = null;
+                let CUST_SEQ = 0;
+                let CUST_FORM_ID = null;
+                let CUST_RESULTS = [];
+
+                function openCustomerModal(tab) {
+                  document.getElementById('customerModal').classList.remove('hidden');
+                  custShowTab(tab || 'search');
+                }
+
+                function custShowTab(tab) {
+                  const isNew = tab === 'new';
+                  document.getElementById('custPaneSearch').classList.toggle('hidden', isNew);
+                  document.getElementById('custPaneNew').classList.toggle('hidden', !isNew);
+                  ['custTabSearch', 'custTabNew'].forEach((id) => {
+                    const active = (id === 'custTabNew') === isNew;
+                    const el = document.getElementById(id);
+                    el.classList.toggle('active', active);
+                    el.setAttribute('aria-selected', String(active));
+                  });
+                  document.getElementById('cfSaveBtn').classList.toggle('hidden', !isNew);
+                  if (isNew) {
+                    const first = document.getElementById('cfDocType').value === '0' ? 'cfName' : 'cfDocNumber';
+                    setTimeout(() => document.getElementById(first).focus(), 60);
+                  } else {
+                    const inp = document.getElementById('custSearchInput');
+                    custSearch(inp.value.trim());
+                    setTimeout(() => { inp.focus(); inp.select(); }, 60);
+                  }
+                }
+
+                function custSetMsg(msg, tone) {
+                  const el = document.getElementById('cfMsg');
+                  el.textContent = msg || '';
+                  el.className = 'cust-msg' + (tone ? ' cust-msg-' + tone : '');
+                }
+
+                function custSyncDocType() {
+                  const t = document.getElementById('cfDocType').value;
+                  const num = document.getElementById('cfDocNumber');
+                  document.getElementById('cfDocWrap').classList.toggle('hidden', t === '0');
+                  num.maxLength = t === '6' ? 11 : 8;
+                  num.placeholder = t === '6' ? 'RUC de 11 dígitos' : 'DNI de 8 dígitos';
+                }
+
+                // Abre el formulario "Nuevo cliente"; si se buscó un número o un nombre, lo usa como punto de partida
+                function custNew(prefill) {
+                  const p = (prefill || '').trim();
+                  const digits = /^\d+$/.test(p);
+                  CUST_FORM_ID = null;
+                  document.getElementById('cfDocType').value = digits && p.length === 11 ? '6' : (digits || !p ? '1' : '0');
+                  document.getElementById('cfDocNumber').value = digits ? p : '';
+                  document.getElementById('cfName').value = digits ? '' : p;
+                  ['cfPhone', 'cfEmail', 'cfStreet'].forEach((id) => { document.getElementById(id).value = ''; });
+                  custSetMsg('');
+                  custSyncDocType();
+                  custShowTab('new');
+                }
+
+                async function custSearch(q) {
+                  const seq = ++CUST_SEQ;
+                  const box = document.getElementById('custResults');
+                  box.innerHTML = '<div class="cust-empty">Buscando…</div>';
+                  const res = await custApi('customers', { query: q });
+                  if (seq !== CUST_SEQ) return; // llegó una búsqueda más reciente
+                  if (res.error) { box.innerHTML = `<div class="cust-empty">${escapeHtml(res.error)}</div>`; return; }
+                  CUST_RESULTS = res.customers || [];
+                  let html = CUST_RESULTS.map((c, i) => `
+                    <button type="button" class="cust-item" role="option" onclick="custSelectIdx(${i})">
+                      <span class="cust-item-name">${escapeHtml(c.name)}</span>
+                      <span class="cust-item-meta">${c.vat ? (c.doc_type === '6' ? 'RUC ' : 'DNI ') + escapeHtml(c.vat) : 'Sin documento'}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</span>
+                    </button>`).join('');
+                  if (!CUST_RESULTS.length) {
+                    html = `<div class="cust-empty">${q ? 'No se encontraron clientes.' : 'Aún no hay clientes recientes. Escribe un nombre, DNI o RUC.'}</div>`;
+                  }
+                  if (/^(\d{8}|\d{11})$/.test(q) && !CUST_RESULTS.some((c) => c.vat === q)) {
+                    html += `<button type="button" class="btn btn-teal cust-wide" data-q="${q}" onclick="custQuickLookup(this.dataset.q)">Consultar ${q.length === 11 ? 'SUNAT' : 'RENIEC'} y usar ${q}</button>`;
+                  }
+                  if (q) {
+                    html += `<button type="button" class="btn btn-sec cust-wide" data-q="${escapeHtml(q)}" onclick="custNew(this.dataset.q)">+ Crear cliente "${escapeHtml(q)}"</button>`;
+                  }
+                  box.innerHTML = html;
+                }
+
+                function custSelectIdx(i) {
+                  if (CUST_RESULTS[i]) custApply(CUST_RESULTS[i]);
+                }
+
+                function custApply(c) {
+                  CUSTOMER = { id: c.id, name: c.name, vat: c.vat || '', phone: c.phone || '' };
+                  if ((c.vat || '').length === 11 && POS && !POS.company_info.is_nrus) selectDocType('01');
+                  renderCustomer();
+                  closeModal('customerModal');
+                  showToast(`Cliente: ${c.name}`, 'ok');
+                }
+
+                async function custQuickLookup(num) {
+                  document.getElementById('custResults').innerHTML = '<div class="cust-empty">Consultando…</div>';
+                  const res = await custApi('consult_doc', { doc_number: num });
+                  if (res.error) { showToast(res.error, 'err'); custSearch(num); return; }
+                  custApply(res);
+                }
+
+                async function custLookup() {
+                  const t = document.getElementById('cfDocType').value;
+                  const num = document.getElementById('cfDocNumber').value.replace(/\D/g, '');
+                  if (num.length !== (t === '6' ? 11 : 8)) {
+                    custSetMsg(`Ingresa un ${t === '6' ? 'RUC de 11' : 'DNI de 8'} dígitos.`, 'err');
+                    return;
+                  }
+                  const btn = document.getElementById('cfLookupBtn');
+                  btn.disabled = true;
+                  custSetMsg(`Consultando ${t === '6' ? 'SUNAT' : 'RENIEC'}…`);
+                  const res = await custApi('consult_doc', { doc_number: num });
+                  btn.disabled = false;
+                  if (res.error) { custSetMsg(res.error, 'err'); return; }
+                  CUST_FORM_ID = res.id;
+                  if (res.name && !/^Cliente \d+$/.test(res.name)) document.getElementById('cfName').value = res.name;
+                  if (res.phone) document.getElementById('cfPhone').value = res.phone;
+                  if (res.email) document.getElementById('cfEmail').value = res.email;
+                  if (res.street) document.getElementById('cfStreet').value = res.street;
+                  custSetMsg(res.exists ? 'Este cliente ya existe: puedes completar sus datos.' : 'Datos obtenidos. Completa lo que falte y guarda.', 'ok');
+                }
+
+                async function custSave() {
+                  const t = document.getElementById('cfDocType').value;
+                  const num = t === '0' ? '' : document.getElementById('cfDocNumber').value.replace(/\D/g, '');
+                  const name = document.getElementById('cfName').value.trim();
+                  if (t !== '0' && num.length !== (t === '6' ? 11 : 8)) {
+                    custSetMsg(`Ingresa un ${t === '6' ? 'RUC de 11' : 'DNI de 8'} dígitos o elige "Sin documento".`, 'err');
+                    return;
+                  }
+                  if (!name && !CUST_FORM_ID) {
+                    custSetMsg('Ingresa el nombre o razón social.', 'err');
+                    document.getElementById('cfName').focus();
+                    return;
+                  }
+                  const btn = document.getElementById('cfSaveBtn');
+                  btn.disabled = true;
+                  const res = await custApi('save_customer', {
+                    id: CUST_FORM_ID,
+                    doc_number: num,
+                    name,
+                    phone: document.getElementById('cfPhone').value.trim(),
+                    email: document.getElementById('cfEmail').value.trim(),
+                    street: document.getElementById('cfStreet').value.trim(),
+                  });
+                  btn.disabled = false;
+                  if (res.error) { custSetMsg(res.error, 'err'); return; }
+                  custApply(res);
+                }
+
+                document.getElementById('custSearchInput').addEventListener('input', (e) => {
+                  clearTimeout(CUST_TIMER);
+                  const q = e.target.value.trim();
+                  CUST_TIMER = setTimeout(() => custSearch(q), 250);
+                });
+                document.getElementById('custSearchInput').addEventListener('keydown', (e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  clearTimeout(CUST_TIMER);
+                  if (CUST_RESULTS.length === 1) custSelectIdx(0);
+                  else custSearch(e.target.value.trim());
+                });
+                document.getElementById('cfDocType').addEventListener('change', () => { CUST_FORM_ID = null; custSyncDocType(); });
+                document.getElementById('cfDocNumber').addEventListener('keydown', (e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); custLookup(); }
+                });
+
             //]]>
             </script>
         </body>

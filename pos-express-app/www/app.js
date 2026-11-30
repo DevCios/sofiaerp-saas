@@ -354,9 +354,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (!e.repeat) submitCheckout();
   } else if (e.key === 'F8') {
-    e.preventDefault();
-    const c = document.getElementById('custDocInput');
-    if (c) { c.focus(); c.select(); }
+    e.preventDefault(); openCustomerModal();
   }
 });
 
@@ -803,6 +801,183 @@ function closeModal(id) {
   document.getElementById(id).classList.add('hidden');
   focusBarcodeInput();
 }
+
+// La app lanza excepciones en errores HTTP; el modal de clientes trabaja con {error}
+async function custApi(ep, payload) {
+  try { return await postApi(ep, payload); } catch (e) { return { error: e.message || 'Sin conexión con el servidor.' }; }
+}
+
+// ---------------------------------------------------------------------------
+// Clientes: buscar existentes o crear (modal estilo Odoo POS, navegador y celular)
+// ---------------------------------------------------------------------------
+let CUST_TIMER = null;
+let CUST_SEQ = 0;
+let CUST_FORM_ID = null;
+let CUST_RESULTS = [];
+
+function openCustomerModal(tab) {
+  document.getElementById('customerModal').classList.remove('hidden');
+  custShowTab(tab || 'search');
+}
+
+function custShowTab(tab) {
+  const isNew = tab === 'new';
+  document.getElementById('custPaneSearch').classList.toggle('hidden', isNew);
+  document.getElementById('custPaneNew').classList.toggle('hidden', !isNew);
+  ['custTabSearch', 'custTabNew'].forEach((id) => {
+    const active = (id === 'custTabNew') === isNew;
+    const el = document.getElementById(id);
+    el.classList.toggle('active', active);
+    el.setAttribute('aria-selected', String(active));
+  });
+  document.getElementById('cfSaveBtn').classList.toggle('hidden', !isNew);
+  if (isNew) {
+    const first = document.getElementById('cfDocType').value === '0' ? 'cfName' : 'cfDocNumber';
+    setTimeout(() => document.getElementById(first).focus(), 60);
+  } else {
+    const inp = document.getElementById('custSearchInput');
+    custSearch(inp.value.trim());
+    setTimeout(() => { inp.focus(); inp.select(); }, 60);
+  }
+}
+
+function custSetMsg(msg, tone) {
+  const el = document.getElementById('cfMsg');
+  el.textContent = msg || '';
+  el.className = 'cust-msg' + (tone ? ' cust-msg-' + tone : '');
+}
+
+function custSyncDocType() {
+  const t = document.getElementById('cfDocType').value;
+  const num = document.getElementById('cfDocNumber');
+  document.getElementById('cfDocWrap').classList.toggle('hidden', t === '0');
+  num.maxLength = t === '6' ? 11 : 8;
+  num.placeholder = t === '6' ? 'RUC de 11 dígitos' : 'DNI de 8 dígitos';
+}
+
+// Abre el formulario "Nuevo cliente"; si se buscó un número o un nombre, lo usa como punto de partida
+function custNew(prefill) {
+  const p = (prefill || '').trim();
+  const digits = /^\d+$/.test(p);
+  CUST_FORM_ID = null;
+  document.getElementById('cfDocType').value = digits && p.length === 11 ? '6' : (digits || !p ? '1' : '0');
+  document.getElementById('cfDocNumber').value = digits ? p : '';
+  document.getElementById('cfName').value = digits ? '' : p;
+  ['cfPhone', 'cfEmail', 'cfStreet'].forEach((id) => { document.getElementById(id).value = ''; });
+  custSetMsg('');
+  custSyncDocType();
+  custShowTab('new');
+}
+
+async function custSearch(q) {
+  const seq = ++CUST_SEQ;
+  const box = document.getElementById('custResults');
+  box.innerHTML = '<div class="cust-empty">Buscando…</div>';
+  const res = await custApi('customers', { query: q });
+  if (seq !== CUST_SEQ) return; // llegó una búsqueda más reciente
+  if (res.error) { box.innerHTML = `<div class="cust-empty">${escapeHtml(res.error)}</div>`; return; }
+  CUST_RESULTS = res.customers || [];
+  let html = CUST_RESULTS.map((c, i) => `
+    <button type="button" class="cust-item" role="option" onclick="custSelectIdx(${i})">
+      <span class="cust-item-name">${escapeHtml(c.name)}</span>
+      <span class="cust-item-meta">${c.vat ? (c.doc_type === '6' ? 'RUC ' : 'DNI ') + escapeHtml(c.vat) : 'Sin documento'}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</span>
+    </button>`).join('');
+  if (!CUST_RESULTS.length) {
+    html = `<div class="cust-empty">${q ? 'No se encontraron clientes.' : 'Aún no hay clientes recientes. Escribe un nombre, DNI o RUC.'}</div>`;
+  }
+  if (/^(\d{8}|\d{11})$/.test(q) && !CUST_RESULTS.some((c) => c.vat === q)) {
+    html += `<button type="button" class="btn btn-teal cust-wide" data-q="${q}" onclick="custQuickLookup(this.dataset.q)">Consultar ${q.length === 11 ? 'SUNAT' : 'RENIEC'} y usar ${q}</button>`;
+  }
+  if (q) {
+    html += `<button type="button" class="btn btn-sec cust-wide" data-q="${escapeHtml(q)}" onclick="custNew(this.dataset.q)">+ Crear cliente "${escapeHtml(q)}"</button>`;
+  }
+  box.innerHTML = html;
+}
+
+function custSelectIdx(i) {
+  if (CUST_RESULTS[i]) custApply(CUST_RESULTS[i]);
+}
+
+function custApply(c) {
+  CUSTOMER = { id: c.id, name: c.name, vat: c.vat || '', phone: c.phone || '' };
+  if ((c.vat || '').length === 11 && POS && !POS.company_info.is_nrus) selectDocType('01');
+  renderCustomer();
+  closeModal('customerModal');
+  showToast(`Cliente: ${c.name}`, 'ok');
+}
+
+async function custQuickLookup(num) {
+  document.getElementById('custResults').innerHTML = '<div class="cust-empty">Consultando…</div>';
+  const res = await custApi('consult_doc', { doc_number: num });
+  if (res.error) { showToast(res.error, 'err'); custSearch(num); return; }
+  custApply(res);
+}
+
+async function custLookup() {
+  const t = document.getElementById('cfDocType').value;
+  const num = document.getElementById('cfDocNumber').value.replace(/\D/g, '');
+  if (num.length !== (t === '6' ? 11 : 8)) {
+    custSetMsg(`Ingresa un ${t === '6' ? 'RUC de 11' : 'DNI de 8'} dígitos.`, 'err');
+    return;
+  }
+  const btn = document.getElementById('cfLookupBtn');
+  btn.disabled = true;
+  custSetMsg(`Consultando ${t === '6' ? 'SUNAT' : 'RENIEC'}…`);
+  const res = await custApi('consult_doc', { doc_number: num });
+  btn.disabled = false;
+  if (res.error) { custSetMsg(res.error, 'err'); return; }
+  CUST_FORM_ID = res.id;
+  if (res.name && !/^Cliente \d+$/.test(res.name)) document.getElementById('cfName').value = res.name;
+  if (res.phone) document.getElementById('cfPhone').value = res.phone;
+  if (res.email) document.getElementById('cfEmail').value = res.email;
+  if (res.street) document.getElementById('cfStreet').value = res.street;
+  custSetMsg(res.exists ? 'Este cliente ya existe: puedes completar sus datos.' : 'Datos obtenidos. Completa lo que falte y guarda.', 'ok');
+}
+
+async function custSave() {
+  const t = document.getElementById('cfDocType').value;
+  const num = t === '0' ? '' : document.getElementById('cfDocNumber').value.replace(/\D/g, '');
+  const name = document.getElementById('cfName').value.trim();
+  if (t !== '0' && num.length !== (t === '6' ? 11 : 8)) {
+    custSetMsg(`Ingresa un ${t === '6' ? 'RUC de 11' : 'DNI de 8'} dígitos o elige "Sin documento".`, 'err');
+    return;
+  }
+  if (!name && !CUST_FORM_ID) {
+    custSetMsg('Ingresa el nombre o razón social.', 'err');
+    document.getElementById('cfName').focus();
+    return;
+  }
+  const btn = document.getElementById('cfSaveBtn');
+  btn.disabled = true;
+  const res = await custApi('save_customer', {
+    id: CUST_FORM_ID,
+    doc_number: num,
+    name,
+    phone: document.getElementById('cfPhone').value.trim(),
+    email: document.getElementById('cfEmail').value.trim(),
+    street: document.getElementById('cfStreet').value.trim(),
+  });
+  btn.disabled = false;
+  if (res.error) { custSetMsg(res.error, 'err'); return; }
+  custApply(res);
+}
+
+document.getElementById('custSearchInput').addEventListener('input', (e) => {
+  clearTimeout(CUST_TIMER);
+  const q = e.target.value.trim();
+  CUST_TIMER = setTimeout(() => custSearch(q), 250);
+});
+document.getElementById('custSearchInput').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  clearTimeout(CUST_TIMER);
+  if (CUST_RESULTS.length === 1) custSelectIdx(0);
+  else custSearch(e.target.value.trim());
+});
+document.getElementById('cfDocType').addEventListener('change', () => { CUST_FORM_ID = null; custSyncDocType(); });
+document.getElementById('cfDocNumber').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); custLookup(); }
+});
 
 if (AUTH && POS) {
   document.getElementById('fServer').value = AUTH.serverUrl;

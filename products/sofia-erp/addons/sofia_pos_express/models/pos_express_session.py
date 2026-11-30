@@ -946,12 +946,88 @@ class PosExpressSession(models.Model):
         }
 
     @api.model
-    def search_customers(self, query=''):
-        domain = ['|', ('company_id', '=', False), ('company_id', '=', self.env.company.id)]
-        q = (query or '').strip()
+    def search_customers(self, query='', limit=20):
+        """Busca clientes por nombre, RUC o DNI. Sin texto devuelve los últimos clientes del POS."""
+        company = self.env.company
+        Partner = self.env['res.partner'].sudo()
+        base = [('active', '=', True), '|', ('company_id', '=', False), ('company_id', '=', company.id)]
+        q = (query or '').strip()[:64]
         if q:
-            domain += ['|', ('name', 'ilike', q), ('vat', 'ilike', q)]
-        return self.env['res.partner'].sudo().search_read(domain, fields=['id', 'name', 'vat'], limit=20)
+            partners = Partner.search(base + ['|', ('name', 'ilike', q), ('vat', 'ilike', q)], limit=limit, order='name asc')
+            digits = re.sub(r'\D', '', q)
+            if len(digits) == 8 and digits == q:
+                # DNI en additional_identifiers (Odoo 20): no se encuentra con ilike sobre vat
+                by_dni = self._pos_find_partner_by_doc(digits, company)
+                if by_dni and by_dni not in partners:
+                    partners = by_dni | partners
+        else:
+            moves = self.env['account.move'].sudo().search([
+                ('company_id', '=', company.id), ('pos_express_session_id', '!=', False),
+                ('move_type', '=', 'out_invoice'),
+            ], order='id desc', limit=80)
+            partners = Partner.browse()
+            for p in moves.partner_id:
+                if p not in partners:
+                    partners |= p
+            partners = partners[:limit]
+        default = self._get_or_create_default_partner(company)
+        partners = partners.filtered(lambda p: p != default and p != company.partner_id)
+        return [self._pos_customer_dict(p) for p in partners]
+
+    @api.model
+    def _pos_customer_dict(self, partner):
+        doc_type, number = self._pos_partner_doc(partner)
+        return {
+            'id': partner.id,
+            'name': partner.name or '',
+            'vat': number,
+            'doc_type': doc_type,
+            'phone': partner.phone or '',
+            'email': partner.email or '',
+            'street': partner.street or '',
+        }
+
+    @api.model
+    def save_customer(self, partner_id=False, doc_number='', name='', phone='', email='', street=''):
+        """Crea o actualiza un cliente desde el formulario del POS (nombre, teléfono, correo, dirección)."""
+        company = self.env.company
+        clean = re.sub(r'\D', '', str(doc_number or ''))
+        name = (name or '').strip()[:128]
+        phone = (phone or '').strip()[:32]
+        email = (email or '').strip()[:120]
+        street = (street or '').strip()[:200]
+        if clean and len(clean) not in (8, 11):
+            return {'error': 'El DNI debe tener 8 dígitos y el RUC 11.'}
+        if email and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
+            return {'error': 'El correo electrónico no es válido.'}
+
+        Partner = self.env['res.partner'].sudo().with_company(company)
+        partner = Partner.browse()
+        if partner_id:
+            try:
+                partner = Partner.browse(int(partner_id))
+            except (TypeError, ValueError):
+                return {'error': 'Cliente inválido.'}
+            if not partner.exists() or (partner.company_id and partner.company_id != company):
+                return {'error': 'Cliente no encontrado.'}
+        elif clean:
+            partner = self._pos_find_partner_by_doc(clean, company)
+        if partner and partner == self._get_or_create_default_partner(company):
+            return {'error': 'No se puede modificar el cliente "Consumidor Final".'}
+
+        vals = {k: v for k, v in (('name', name), ('phone', phone), ('email', email), ('street', street)) if v}
+        if partner:
+            if vals:
+                partner.write(vals)
+        else:
+            if not name:
+                return {'error': 'Ingresa el nombre o razón social del cliente.'}
+            pe_country = self.env.ref('base.pe', raise_if_not_found=False)
+            create_vals = dict(vals, company_id=company.id, country_id=pe_country.id if pe_country else False)
+            if clean:
+                create_vals.update(self._pos_identity_vals(clean))
+            partner = Partner.create(create_vals)
+        return dict(self._pos_customer_dict(partner), success=True)
 
     @api.model
     def consult_and_create_customer(self, doc_number):
@@ -963,7 +1039,7 @@ class PosExpressSession(models.Model):
         Partner = self.env['res.partner'].sudo().with_company(company)
         existing = self._pos_find_partner_by_doc(clean, company)
         if existing:
-            return {'id': existing.id, 'name': existing.name, 'vat': clean, 'exists': True}
+            return dict(self._pos_customer_dict(existing), vat=clean, exists=True)
 
         pe_country = self.env.ref('base.pe', raise_if_not_found=False)
         new_p = Partner.create(dict(
@@ -982,7 +1058,7 @@ class PosExpressSession(models.Model):
         except Exception as exc:
             _logger.warning("POS Express: consulta RUC/DNI %s fallback: %s", clean, exc)
 
-        return {'id': new_p.id, 'name': new_p.name, 'vat': clean, 'exists': False}
+        return dict(self._pos_customer_dict(new_p), vat=clean, exists=False)
 
     @api.model
     def close_session_from_pos(self, session_id, counted_cash, note=''):

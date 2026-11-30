@@ -148,3 +148,26 @@ class TestPosExpressSecurity(TransactionCase):
         self.assertTrue(res.get('exists'))
         self.assertEqual(res['id'], dni.id)
         self.assertEqual(res['vat'], '41234567')
+
+    def test_save_and_search_customer(self):
+        model = self._model(self.cashier)
+        res = model.save_customer(doc_number='45678912', name='Cliente Formulario', phone='987654321',
+                                  email='cliente@example.com', street='Av. Perú 123')
+        self.assertTrue(res.get('success'), res)
+        self.assertEqual((res['vat'], res['doc_type'], res['phone']), ('45678912', '1', '987654321'))
+        found = model.search_customers('Formulario')
+        self.assertIn(res['id'], [c['id'] for c in found])
+        found_by_dni = model.search_customers('45678912')
+        self.assertIn(res['id'], [c['id'] for c in found_by_dni])
+        # Volver a guardar el mismo DNI actualiza el cliente, no lo duplica
+        again = model.save_customer(doc_number='45678912', street='Jr. Nuevo 456')
+        self.assertEqual(again['id'], res['id'])
+        self.assertEqual(again['street'], 'Jr. Nuevo 456')
+
+    def test_save_customer_validations(self):
+        model = self._model(self.cashier)
+        self.assertIn('error', model.save_customer(doc_number='123', name='X'))
+        self.assertIn('error', model.save_customer(name='Sin correo', email='no-es-correo'))
+        self.assertIn('error', model.save_customer(doc_number=''))  # sin nombre ni documento
+        default = model._get_or_create_default_partner(self.company)
+        self.assertIn('error', model.save_customer(partner_id=default.id, name='Hack'))
