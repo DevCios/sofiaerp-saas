@@ -856,7 +856,8 @@ class PosExpressSession(models.Model):
     def _pos_deduct_stock(self, company, config, session, partner, move, picking_type, storable_lines, inbound=False):
         """Crea y valida la salida de almacén (o el reingreso si inbound=True, para devoluciones).
         Solo usa campos existentes en la versión instalada."""
-        stock_loc = self._get_stock_location(company, config=config) or picking_type.default_location_src_id \n            or picking_type.default_location_dest_id
+        stock_loc = (self._get_stock_location(company, config=config) or picking_type.default_location_src_id
+                     or picking_type.default_location_dest_id)
         customer_loc = partner.with_company(company).property_stock_customer or self.env.ref('stock.stock_location_customers')
         src_loc, dst_loc = (customer_loc, stock_loc) if inbound else (stock_loc, customer_loc)
         Picking = self.env['stock.picking'].sudo().with_company(company)
