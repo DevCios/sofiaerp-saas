@@ -406,6 +406,14 @@ class PosExpressSession(models.Model):
         for p in products:
             # Solo los productos almacenables controlan stock (servicios/consumibles nunca están "Sin stock")
             p['track_stock'] = bool(p.get('is_storable')) if has_storable else p.get('type') == 'product'
+            # Normaliza la categoría a [id, nombre] (según versión: tupla, dict o id); en Odoo 20 es opcional
+            categ = p.get('categ_id')
+            if isinstance(categ, dict):
+                p['categ_id'] = [categ.get('id'), categ.get('display_name') or categ.get('name') or '']
+            elif isinstance(categ, int):
+                p['categ_id'] = [categ, '']
+            elif not categ:
+                p['categ_id'] = False
 
         # Solo categorías que tienen productos vendibles en este POS
         categ_ids = sorted({p['categ_id'][0] for p in products if p.get('categ_id')})
@@ -903,6 +911,13 @@ class PosExpressSession(models.Model):
         }
         if 'l10n_pe_edi_refund_reason' in self.env['account.move']._fields:
             vals['l10n_pe_edi_refund_reason'] = '01'
+        if 'l10n_latam_document_type_id' in self.env['account.move']._fields:
+            # La NC no puede heredar el tipo 01/03 de la factura (l10n_latam lo rechaza): tipo 07
+            nc_type = self.env['l10n_latam.document.type'].sudo().search([
+                ('country_id.code', '=', 'PE'), ('code', '=', '07'),
+            ], limit=1)
+            if nc_type:
+                vals['l10n_latam_document_type_id'] = nc_type.id
         move = move.sudo().with_company(move.company_id)
         paid_journal = self._pos_paid_journal(move)
         # NC estándar (sin cancel=True: una factura ya cobrada no puede conciliarse contra la NC)

@@ -49,7 +49,8 @@ try:
         assert not data.get('error'), data.get('error')
         state['data'] = data
         tracked = sum(1 for p in data['catalog'] if p.get('track_stock'))
-        return (f"{len(data['catalog'])} productos ({tracked} con stock), {len(data['product_categories'])} categorías, "
+        sin_categ = sum(1 for p in data['catalog'] if not p.get('categ_id'))
+        return (f"{len(data['catalog'])} productos ({tracked} con stock, {sin_categ} sin categoría), {len(data['product_categories'])} categorías, "
                 f"{len(data['payment_methods'])} medios de pago {[m['code'] for m in data['payment_methods']]}, "
                 f"{len(data['sales_journals'])} diarios de venta")
 
