@@ -13,10 +13,13 @@
 #   safe_update.sh "sofia_pos_express,l10n_pe_edi_sofia"        # varios módulos
 #   safe_update.sh l10n_pe_edi_sofia --all           # plantilla + todos los tenants con el módulo
 #   safe_update.sh l10n_pe_edi_sofia sofia_tenant_x  # una base concreta
+#   safe_update.sh sofia_pe_taxes --all --install    # instala el módulo donde falte (y actualiza donde ya está)
+#   safe_update.sh sofia_pe_taxes sofia_template_db,sofia_tenant_x --install   # varias bases concretas
 # =============================================================================
 set -uo pipefail
 MODULES="${1:-sofia_pos_express}"
 TARGET="${2:-sofia_tenant_sofiaerp}"
+MODE="${3:-}"   # --install: instala los módulos que falten en cada base
 REPO=/opt/sofiaerp
 TMP=/tmp/sofia_new
 cd "$REPO/infrastructure/docker" || exit 1
@@ -38,21 +41,24 @@ if [ "$TARGET" = "--all" ]; then
   DBS=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d postgres -Atc \
     "SELECT datname FROM pg_database WHERE datname = 'sofia_template_db' OR datname LIKE 'sofia_tenant_%' ORDER BY datname")
 else
-  DBS="$TARGET"
+  DBS="${TARGET//,/ }"   # una o varias bases separadas por coma
 fi
 
 echo ">> 3/4 Actualizando $MODULES con el código nuevo en contenedores de prueba ..."
 UPDATED=0
 for DB in $DBS; do
-  # Solo los módulos instalados en esa base
+  # Actualizar los módulos instalados; con --install, instalar también los que falten
   INSTALLED=""
+  TO_INSTALL=""
   for M in ${MODULES//,/ }; do
     ST=$(docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$DB" -Atc \
       "SELECT state FROM ir_module_module WHERE name = '$M'" 2>/dev/null)
-    [ "$ST" = "installed" ] && INSTALLED="${INSTALLED:+$INSTALLED,}$M"
+    if [ "$ST" = "installed" ]; then INSTALLED="${INSTALLED:+$INSTALLED,}$M"
+    elif [ "$MODE" = "--install" ]; then TO_INSTALL="${TO_INSTALL:+$TO_INSTALL,}$M"; fi
   done
-  if [ -z "$INSTALLED" ]; then echo "   - $DB: sin módulos instalados de la lista, se omite"; continue; fi
-  "${RUN[@]}" sh -c "odoo -c /etc/odoo/odoo.conf --db_host pgbouncer --db_port 5432 --db_user \"\$USER\" --db_password \"\$PASSWORD\" -d $DB -u $INSTALLED --stop-after-init --no-http" \
+  if [ -z "$INSTALLED$TO_INSTALL" ]; then echo "   - $DB: sin módulos instalados de la lista, se omite"; continue; fi
+  ARGS="${INSTALLED:+-u $INSTALLED} ${TO_INSTALL:+-i $TO_INSTALL}"
+  "${RUN[@]}" sh -c "odoo -c /etc/odoo/odoo.conf --db_host pgbouncer --db_port 5432 --db_user \"\$USER\" --db_password \"\$PASSWORD\" -d $DB $ARGS --stop-after-init --no-http" \
     >"/tmp/sofia_upgrade_$DB.log" 2>&1
   if grep -qE "Traceback|CRITICAL|Failed to load registry" "/tmp/sofia_upgrade_$DB.log" || ! grep -q "Modules loaded" "/tmp/sofia_upgrade_$DB.log"; then
     echo "!! $DB: la actualización falló. El servidor NO se tocó. Error:"
@@ -60,7 +66,7 @@ for DB in $DBS; do
     exit 1
   fi
   grep -h "SOFIA PE: impuestos SUNAT" "/tmp/sofia_upgrade_$DB.log" | sed 's/^.*SOFIA PE: /     /'
-  echo "   - $DB: OK ($INSTALLED)"
+  echo "   - $DB: OK (actualizados: ${INSTALLED:-ninguno}; instalados: ${TO_INSTALL:-ninguno})"
   UPDATED=$((UPDATED + 1))
 done
 

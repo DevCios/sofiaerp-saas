@@ -2,7 +2,7 @@
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install', 'l10n_pe_edi_sofia')
+@tagged('post_install', '-at_install', 'sofia_pe_taxes')
 class TestPeTaxes(TransactionCase):
 
     def test_ensure_pe_taxes_idempotent(self):
