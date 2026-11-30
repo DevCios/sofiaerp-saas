@@ -6,6 +6,7 @@ import re
 import urllib.parse
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
 
@@ -808,6 +809,28 @@ class PosExpressSession(models.Model):
         return session.config_id.payment_journal_ids[:1] if session else False
 
     @api.model
+    def _pos_payment_method_line(self, journal, payment_type):
+        """Método de pago del diario para entradas/salidas. Si el diario (p. ej. un "Efectivo" creado a
+        mano) no tiene ninguno, crea el método estándar "Manual", como hace Odoo al crear un diario."""
+        lines = journal.inbound_payment_method_line_ids if payment_type == 'inbound' \
+            else journal.outbound_payment_method_line_ids
+        if lines:
+            return lines[:1]
+        method = self.env['account.payment.method'].sudo().search([
+            ('code', '=', 'manual'), ('payment_type', '=', payment_type),
+        ], limit=1)
+        if not method:
+            return self.env['account.payment.method.line']
+        line = self.env['account.payment.method.line'].sudo().create({
+            'name': method.name or 'Manual',
+            'payment_method_id': method.id,
+            'journal_id': journal.id,
+        })
+        _logger.info("POS Express: creado método de pago '%s' (%s) en el diario %s",
+                     line.name, payment_type, journal.name)
+        return line
+
+    @api.model
     def _pos_register_payment(self, move, journal, amount, session, note=''):
         """Registra el cobro con el asistente estándar de Odoo (account.payment.register): enlaza el
         pago a la factura y la concilia aunque el diario no tenga cuenta de pagos pendientes."""
@@ -818,8 +841,15 @@ class PosExpressSession(models.Model):
             'amount': amount,
             'payment_date': move.invoice_date or fields.Date.context_today(self),
         }
-        pml = journal.inbound_payment_method_line_ids[:1]
-        if pml and 'payment_method_line_id' in Register._fields:
+        # Cobro de factura = entrada; devolución de una nota de crédito = salida
+        payment_type = 'outbound' if move.move_type == 'out_refund' else 'inbound'
+        pml = self._pos_payment_method_line(journal, payment_type)
+        if not pml:
+            raise UserError(
+                f'El diario "{journal.name}" no tiene un método de pago de '
+                f'{"salida" if payment_type == "outbound" else "entrada"} configurado. '
+                'Revísalo en Contabilidad > Configuración > Diarios > pestaña Pagos.')
+        if 'payment_method_line_id' in Register._fields:
             vals['payment_method_line_id'] = pml.id
         if note and 'communication' in Register._fields:
             vals['communication'] = note[:120]

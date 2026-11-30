@@ -206,3 +206,13 @@ class TestPosExpressSecurity(TransactionCase):
             'invoice_line_ids': [(0, 0, {'name': 'Item', 'quantity': 1, 'price_unit': 10})],
         })
         self.assertIn('error', self._model(self.cashier).resend_sunat(move.id))
+
+    def test_payment_method_line_created_when_missing(self):
+        journal = self.env['account.journal'].create({
+            'name': 'Efectivo POS Test', 'type': 'cash', 'code': 'EPT', 'company_id': self.company.id})
+        journal.inbound_payment_method_line_ids.unlink()
+        Session = self.env['pos.express.session']
+        line = Session._pos_payment_method_line(journal, 'inbound')
+        self.assertTrue(line)
+        self.assertEqual(line.journal_id, journal)
+        self.assertEqual(Session._pos_payment_method_line(journal, 'inbound'), line)  # no duplica
