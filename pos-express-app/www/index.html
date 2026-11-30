@@ -428,10 +428,24 @@
 
   <!-- MODAL HISTORIAL -->
   <div id="historyModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
-    <div class="modal-card" style="max-width:560px">
-      <h3 id="historyModalTitle">Comprobantes del Turno</h3>
-      <div id="historyList" style="max-height:360px;overflow-y:auto;font-size:13px"></div>
-      <div class="modal-actions"><button type="button" class="btn btn-sec" onclick="closeModal('historyModal')">Cerrar</button></div>
+    <div class="modal-card hist-card">
+      <div class="ticket-modal-head">
+        <h3 id="historyModalTitle">Comprobantes del turno</h3>
+        <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('historyModal')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="hist-tools">
+        <label for="histSearch" class="sr-only">Buscar comprobante o cliente</label>
+        <input id="histSearch" type="search" autocomplete="off" placeholder="Buscar comprobante o cliente..." oninput="renderHistory()"/>
+        <div class="hist-chips" role="group" aria-label="Filtrar por estado SUNAT">
+          <button type="button" class="hist-chip active" data-f="all" onclick="setHistoryFilter('all')">Todos</button>
+          <button type="button" class="hist-chip" data-f="pending" onclick="setHistoryFilter('pending')">Pendientes</button>
+          <button type="button" class="hist-chip" data-f="ok" onclick="setHistoryFilter('ok')">Aceptados</button>
+        </div>
+      </div>
+      <div id="historySummary" class="hist-summary"></div>
+      <div id="historyList" class="hist-list" aria-live="polite"></div>
     </div>
   </div>
 

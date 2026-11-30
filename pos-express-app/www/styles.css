@@ -446,3 +446,32 @@ header {
   #dashModal .cust-modal-card { height: 100dvh; max-height: none; border-radius: 0; }
   .dash-bar { grid-template-columns: 46px 1fr 76px; }
 }
+
+/* ===== Historial de comprobantes responsive (tarjetas) ===== */
+.hist-card { max-width: 680px; display: flex; flex-direction: column; overflow: hidden; padding: 16px; max-height: calc(100dvh - 32px); }
+.hist-tools { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+#histSearch { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 15px; }
+.hist-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.hist-chip { min-height: 34px; padding: 0 12px; border: 1.5px solid #E5E7EB; border-radius: 999px; background: #FFFFFF; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.hist-chip.active { background: var(--o20-primary); border-color: var(--o20-primary); color: #FFFFFF; }
+.hist-summary { margin: 10px 0 6px 0; font-size: 12.5px; color: var(--muted); flex-shrink: 0; }
+.hist-summary .hist-alert { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #FEF3C7; color: #92400E; font-weight: 600; }
+.hist-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 120px; overscroll-behavior: contain; padding: 2px; }
+.hist-item { border: 1.5px solid #E5E7EB; border-radius: 12px; padding: 10px 12px; background: #FFFFFF; display: flex; flex-direction: column; gap: 4px; }
+.hist-item.is-void { opacity: .65; }
+.hist-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hist-name { font-size: 14px; font-weight: 800; }
+.hist-amount { margin-left: auto; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.hist-item .hist-meta { font-size: 12.5px; color: var(--muted); }
+.hist-item .hist-err { font-size: 12px; color: #92400E; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hist-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.hist-btns .btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+.hist-btns .hist-void { align-self: center; }
+.hist-empty { color: var(--muted); padding: 18px 4px; text-align: center; font-size: 13.5px; }
+@media (max-width: 520px) {
+  #historyModal { padding: 0; align-items: stretch; }
+  .hist-card { max-width: none; width: 100%; max-height: none; height: 100dvh; border-radius: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .hist-list { flex: 1 1 auto; }
+  .hist-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+  #histSearch { font-size: 16px; }
+}

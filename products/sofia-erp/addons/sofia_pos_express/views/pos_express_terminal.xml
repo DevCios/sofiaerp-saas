@@ -354,6 +354,34 @@
                   #dashModal .cust-modal-card { height: 100dvh; max-height: none; border-radius: 0; }
                   .dash-bar { grid-template-columns: 46px 1fr 76px; }
                 }
+                /* ===== Historial de comprobantes responsive (tarjetas) ===== */
+                .hist-card { max-width: 680px; display: flex; flex-direction: column; overflow: hidden; padding: 16px; max-height: calc(100dvh - 32px); }
+                .hist-tools { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+                #histSearch { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 15px; }
+                .hist-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+                .hist-chip { min-height: 34px; padding: 0 12px; border: 1.5px solid #E5E7EB; border-radius: 999px; background: #FFFFFF; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; }
+                .hist-chip.active { background: var(--o20-primary); border-color: var(--o20-primary); color: #FFFFFF; }
+                .hist-summary { margin: 10px 0 6px 0; font-size: 12.5px; color: var(--muted); flex-shrink: 0; }
+                .hist-summary .hist-alert { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #FEF3C7; color: #92400E; font-weight: 600; }
+                .hist-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 120px; overscroll-behavior: contain; padding: 2px; }
+                .hist-item { border: 1.5px solid #E5E7EB; border-radius: 12px; padding: 10px 12px; background: #FFFFFF; display: flex; flex-direction: column; gap: 4px; }
+                .hist-item.is-void { opacity: .65; }
+                .hist-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+                .hist-name { font-size: 14px; font-weight: 800; }
+                .hist-amount { margin-left: auto; font-size: 15px; font-weight: 800; white-space: nowrap; }
+                .hist-item .hist-meta { font-size: 12.5px; color: var(--muted); }
+                .hist-item .hist-err { font-size: 12px; color: #92400E; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+                .hist-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+                .hist-btns .btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+                .hist-btns .hist-void { align-self: center; }
+                .hist-empty { color: var(--muted); padding: 18px 4px; text-align: center; font-size: 13.5px; }
+                @media (max-width: 520px) {
+                  #historyModal { padding: 0; align-items: stretch; }
+                  .hist-card { max-width: none; width: 100%; max-height: none; height: 100dvh; border-radius: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+                  .hist-list { flex: 1 1 auto; }
+                  .hist-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+                  #histSearch { font-size: 16px; }
+                }
                 ]]>
             </style>
         </head>
@@ -727,13 +755,25 @@
 
             <!-- MODAL HISTORIAL -->
             <div id="historyModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
-                <div class="modal-card" style="max-width:560px">
-                    <h3 id="historyModalTitle">Comprobantes del Turno</h3>
-                    <div id="historyList" style="max-height:360px;overflow-y:auto;font-size:13px"></div>
-                    <div style="margin-top:14px;text-align:right">
-                        <button type="button" class="btn btn-sec" onclick="closeModal('historyModal')">Cerrar</button>
-                    </div>
+              <div class="modal-card hist-card">
+                <div class="ticket-modal-head">
+                  <h3 id="historyModalTitle">Comprobantes del turno</h3>
+                  <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('historyModal')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
                 </div>
+                <div class="hist-tools">
+                  <label for="histSearch" class="sr-only">Buscar comprobante o cliente</label>
+                  <input id="histSearch" type="search" autocomplete="off" placeholder="Buscar comprobante o cliente..." oninput="renderHistory()"/>
+                  <div class="hist-chips" role="group" aria-label="Filtrar por estado SUNAT">
+                    <button type="button" class="hist-chip active" data-f="all" onclick="setHistoryFilter('all')">Todos</button>
+                    <button type="button" class="hist-chip" data-f="pending" onclick="setHistoryFilter('pending')">Pendientes</button>
+                    <button type="button" class="hist-chip" data-f="ok" onclick="setHistoryFilter('ok')">Aceptados</button>
+                  </div>
+                </div>
+                <div id="historySummary" class="hist-summary"></div>
+                <div id="historyList" class="hist-list" aria-live="polite"></div>
+              </div>
             </div>
 
             <!-- MODAL CIERRE TURNO -->
@@ -1842,33 +1882,6 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
                 }
 
                 // ---------------- Historial con estado SUNAT ----------------
-                async function openHistoryModal() {
-                  const res = await custApi('tickets', { session_id: posSessionId() });
-                  if (res.error) { showToast(res.error, 'err'); return; }
-                  document.getElementById('historyList').innerHTML = (res.tickets || []).map((tk) => {
-                    const st = tk.sunat_status || 'PENDIENTE';
-                    const cls = st === 'ACEPTADO' ? 'sunat-ok' : st === 'ANULADO' ? 'sunat-muted' : 'sunat-warn';
-                    const resend = st === 'PENDIENTE'
-                      ? `<button type="button" class="btn btn-teal btn-touch-sm" onclick="resendSunat(${Number(tk.id)}, this)">Reenviar</button>` : '';
-                    const nc = !tk.reversed && tk.payment_state !== 'reversed'
-                      ? `<button type="button" class="btn btn-err btn-touch-sm" data-name="${escapeHtml(tk.name)}" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">NC</button>`
-                      : '<span class="hist-void">Anulado</span>';
-                    return `
-                      <div class="hist-row">
-                        <div class="hist-info">
-                          <strong>${escapeHtml(tk.name)}</strong> <span class="sunat-badge ${cls}" title="${escapeHtml(tk.sunat_msg || '')}">SUNAT: ${escapeHtml(st)}</span><br/>
-                          <span class="hist-meta">${escapeHtml(tk.partner)} · ${escapeHtml(tk.date)} · ${money(tk.amount)}</span>
-                          ${st === 'PENDIENTE' && tk.sunat_msg ? `<div class="hist-err">${escapeHtml(tk.sunat_msg)}</div>` : ''}
-                        </div>
-                        <div class="hist-actions">
-                          <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${Number(tk.id)})">Ver</button>
-                          ${resend}
-                          ${nc}
-                        </div>
-                      </div>`;
-                  }).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
-                  document.getElementById('historyModal').classList.remove('hidden');
-                }
 
                 async function resendSunat(id, btn) {
                   btn.disabled = true;
@@ -2431,6 +2444,69 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
                 window.addEventListener('online', () => webSyncQueue(false));
                 setInterval(() => webSyncQueue(false), 30000);
                 renderWebQueueBadge();
+                // ---------------------------------------------------------------------------
+                // Historial de comprobantes: tarjetas, búsqueda y filtro por estado SUNAT
+                // ---------------------------------------------------------------------------
+                let HIST_TICKETS = [];
+                let HIST_FILTER = 'all';
+
+                async function openHistoryModal() {
+                  const res = await custApi('tickets', { session_id: posSessionId() });
+                  if (res.error) { showToast(res.error, 'err'); return; }
+                  HIST_TICKETS = res.tickets || [];
+                  renderHistory();
+                  document.getElementById('historyModal').classList.remove('hidden');
+                }
+
+                function setHistoryFilter(f) {
+                  HIST_FILTER = f;
+                  document.querySelectorAll('.hist-chip').forEach((b) => b.classList.toggle('active', b.dataset.f === f));
+                  renderHistory();
+                }
+
+                function renderHistory() {
+                  const q = (document.getElementById('histSearch').value || '').trim().toLowerCase();
+                  const pending = HIST_TICKETS.filter((t) => (t.sunat_status || 'PENDIENTE') === 'PENDIENTE');
+                  const accepted = HIST_TICKETS.filter((t) => t.sunat_status === 'ACEPTADO');
+                  const total = HIST_TICKETS.reduce((s, t) => s + Number(t.amount || 0), 0);
+                  const certIssue = pending.some((t) => /certificad/i.test(t.sunat_msg || ''));
+                  document.getElementById('historySummary').innerHTML =
+                    `${HIST_TICKETS.length} comprobante(s) · ${money(total)} · ${accepted.length} aceptado(s) · ${pending.length} pendiente(s)`
+                    + (certIssue ? '<div class="hist-alert">SUNAT no recibe los comprobantes: falta el certificado digital de la empresa. '
+                      + 'Configúralo en Facturación → Configuración → Ajustes → Facturación electrónica y luego usa "Reenviar".</div>' : '');
+                  const list = HIST_TICKETS.filter((t) => {
+                    const st = t.sunat_status || 'PENDIENTE';
+                    if (HIST_FILTER === 'pending' && st !== 'PENDIENTE') return false;
+                    if (HIST_FILTER === 'ok' && st !== 'ACEPTADO') return false;
+                    return !q || (t.name || '').toLowerCase().includes(q) || (t.partner || '').toLowerCase().includes(q);
+                  });
+                  document.getElementById('historyList').innerHTML = list.map((tk) => {
+                    const st = tk.sunat_status || 'PENDIENTE';
+                    const cls = st === 'ACEPTADO' ? 'sunat-ok' : st === 'ANULADO' ? 'sunat-muted' : 'sunat-warn';
+                    const voided = tk.reversed || tk.payment_state === 'reversed';
+                    const resend = st === 'PENDIENTE'
+                      ? `<button type="button" class="btn btn-teal" onclick="resendSunat(${Number(tk.id)}, this)">Reenviar</button>` : '';
+                    const nc = !voided
+                      ? `<button type="button" class="btn btn-err" data-name="${escapeHtml(tk.name)}" title="Nota de crédito o devolución" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">Devolver</button>`
+                      : '<span class="hist-void">Anulado</span>';
+                    return `
+                      <article class="hist-item ${voided ? 'is-void' : ''}">
+                        <div class="hist-top">
+                          <span class="hist-name">${escapeHtml(tk.name)}</span>
+                          <span class="sunat-badge ${cls}">SUNAT: ${escapeHtml(st)}</span>
+                          <span class="hist-amount">${money(tk.amount)}</span>
+                        </div>
+                        <div class="hist-meta">${escapeHtml(tk.partner)} · ${escapeHtml(tk.date)}</div>
+                        ${st === 'PENDIENTE' && tk.sunat_msg ? `<div class="hist-err" title="${escapeHtml(tk.sunat_msg)}">${escapeHtml(tk.sunat_msg)}</div>` : ''}
+                        <div class="hist-btns">
+                          <button type="button" class="btn btn-sec" onclick="reprint(${Number(tk.id)})">Ver</button>
+                          ${resend}
+                          ${nc}
+                        </div>
+                      </article>`;
+                  }).join('') || `<div class="hist-empty">${HIST_TICKETS.length ? 'Ningún comprobante coincide con el filtro.' : 'Sin comprobantes en este turno.'}</div>`;
+                }
+
 
 
 

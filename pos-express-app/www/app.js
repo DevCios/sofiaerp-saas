@@ -1357,33 +1357,6 @@ async function confirmCloseSession() {
 }
 
 // ---------------- Historial con estado SUNAT ----------------
-async function openHistoryModal() {
-  const res = await custApi('tickets', { session_id: posSessionId() });
-  if (res.error) { showToast(res.error, 'err'); return; }
-  document.getElementById('historyList').innerHTML = (res.tickets || []).map((tk) => {
-    const st = tk.sunat_status || 'PENDIENTE';
-    const cls = st === 'ACEPTADO' ? 'sunat-ok' : st === 'ANULADO' ? 'sunat-muted' : 'sunat-warn';
-    const resend = st === 'PENDIENTE'
-      ? `<button type="button" class="btn btn-teal btn-touch-sm" onclick="resendSunat(${Number(tk.id)}, this)">Reenviar</button>` : '';
-    const nc = !tk.reversed && tk.payment_state !== 'reversed'
-      ? `<button type="button" class="btn btn-err btn-touch-sm" data-name="${escapeHtml(tk.name)}" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">NC</button>`
-      : '<span class="hist-void">Anulado</span>';
-    return `
-      <div class="hist-row">
-        <div class="hist-info">
-          <strong>${escapeHtml(tk.name)}</strong> <span class="sunat-badge ${cls}" title="${escapeHtml(tk.sunat_msg || '')}">SUNAT: ${escapeHtml(st)}</span><br/>
-          <span class="hist-meta">${escapeHtml(tk.partner)} · ${escapeHtml(tk.date)} · ${money(tk.amount)}</span>
-          ${st === 'PENDIENTE' && tk.sunat_msg ? `<div class="hist-err">${escapeHtml(tk.sunat_msg)}</div>` : ''}
-        </div>
-        <div class="hist-actions">
-          <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${Number(tk.id)})">Ver</button>
-          ${resend}
-          ${nc}
-        </div>
-      </div>`;
-  }).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
-  document.getElementById('historyModal').classList.remove('hidden');
-}
 
 async function resendSunat(id, btn) {
   btn.disabled = true;
@@ -1866,6 +1839,69 @@ async function openDashboard() {
     ${cashiers ? `<div class="dash-sec">Por cajero</div>${cashiers}` : ''}
     ${res.refunds_total ? `<div class="dash-sec">Devoluciones</div><div class="dash-row"><span>Notas de crédito</span><strong>-${m(res.refunds_total)}</strong></div>` : ''}`;
   document.getElementById('dashModal').classList.remove('hidden');
+}
+
+// ---------------------------------------------------------------------------
+// Historial de comprobantes: tarjetas, búsqueda y filtro por estado SUNAT
+// ---------------------------------------------------------------------------
+let HIST_TICKETS = [];
+let HIST_FILTER = 'all';
+
+async function openHistoryModal() {
+  const res = await custApi('tickets', { session_id: posSessionId() });
+  if (res.error) { showToast(res.error, 'err'); return; }
+  HIST_TICKETS = res.tickets || [];
+  renderHistory();
+  document.getElementById('historyModal').classList.remove('hidden');
+}
+
+function setHistoryFilter(f) {
+  HIST_FILTER = f;
+  document.querySelectorAll('.hist-chip').forEach((b) => b.classList.toggle('active', b.dataset.f === f));
+  renderHistory();
+}
+
+function renderHistory() {
+  const q = (document.getElementById('histSearch').value || '').trim().toLowerCase();
+  const pending = HIST_TICKETS.filter((t) => (t.sunat_status || 'PENDIENTE') === 'PENDIENTE');
+  const accepted = HIST_TICKETS.filter((t) => t.sunat_status === 'ACEPTADO');
+  const total = HIST_TICKETS.reduce((s, t) => s + Number(t.amount || 0), 0);
+  const certIssue = pending.some((t) => /certificad/i.test(t.sunat_msg || ''));
+  document.getElementById('historySummary').innerHTML =
+    `${HIST_TICKETS.length} comprobante(s) · ${money(total)} · ${accepted.length} aceptado(s) · ${pending.length} pendiente(s)`
+    + (certIssue ? '<div class="hist-alert">SUNAT no recibe los comprobantes: falta el certificado digital de la empresa. '
+      + 'Configúralo en Facturación → Configuración → Ajustes → Facturación electrónica y luego usa "Reenviar".</div>' : '');
+  const list = HIST_TICKETS.filter((t) => {
+    const st = t.sunat_status || 'PENDIENTE';
+    if (HIST_FILTER === 'pending' && st !== 'PENDIENTE') return false;
+    if (HIST_FILTER === 'ok' && st !== 'ACEPTADO') return false;
+    return !q || (t.name || '').toLowerCase().includes(q) || (t.partner || '').toLowerCase().includes(q);
+  });
+  document.getElementById('historyList').innerHTML = list.map((tk) => {
+    const st = tk.sunat_status || 'PENDIENTE';
+    const cls = st === 'ACEPTADO' ? 'sunat-ok' : st === 'ANULADO' ? 'sunat-muted' : 'sunat-warn';
+    const voided = tk.reversed || tk.payment_state === 'reversed';
+    const resend = st === 'PENDIENTE'
+      ? `<button type="button" class="btn btn-teal" onclick="resendSunat(${Number(tk.id)}, this)">Reenviar</button>` : '';
+    const nc = !voided
+      ? `<button type="button" class="btn btn-err" data-name="${escapeHtml(tk.name)}" title="Nota de crédito o devolución" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">Devolver</button>`
+      : '<span class="hist-void">Anulado</span>';
+    return `
+      <article class="hist-item ${voided ? 'is-void' : ''}">
+        <div class="hist-top">
+          <span class="hist-name">${escapeHtml(tk.name)}</span>
+          <span class="sunat-badge ${cls}">SUNAT: ${escapeHtml(st)}</span>
+          <span class="hist-amount">${money(tk.amount)}</span>
+        </div>
+        <div class="hist-meta">${escapeHtml(tk.partner)} · ${escapeHtml(tk.date)}</div>
+        ${st === 'PENDIENTE' && tk.sunat_msg ? `<div class="hist-err" title="${escapeHtml(tk.sunat_msg)}">${escapeHtml(tk.sunat_msg)}</div>` : ''}
+        <div class="hist-btns">
+          <button type="button" class="btn btn-sec" onclick="reprint(${Number(tk.id)})">Ver</button>
+          ${resend}
+          ${nc}
+        </div>
+      </article>`;
+  }).join('') || `<div class="hist-empty">${HIST_TICKETS.length ? 'Ningún comprobante coincide con el filtro.' : 'Sin comprobantes en este turno.'}</div>`;
 }
 
 if (AUTH && POS) {
