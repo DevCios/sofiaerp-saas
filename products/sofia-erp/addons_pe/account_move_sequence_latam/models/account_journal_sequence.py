@@ -39,7 +39,7 @@ class AccountJournalSequence(models.Model):
     number_next_actual = fields.Integer(string="Siguiente número", related="sequence_id.number_next_actual", readonly=False, )
 
     def _expected_prefix_regex(self):
-        """ Patrón esperado para la serie según el tipo de documento (PE).
+        r""" Patrón esperado para la serie según el tipo de documento (PE).
 
         Factura (01) F[A-Z0-9]\d{2} (ej. F001, FE01, FE02),
         Boleta (03) B[A-Z0-9]\d{2} (ej. B001, BE01, BE02),
