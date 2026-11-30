@@ -75,6 +75,16 @@ class PosExpressConfig(models.Model):
         string='Habilitar Descuento por Línea (%)',
         default=False,
     )
+    max_discount_pct = fields.Float(
+        string='Descuento Máximo para Cajeros (%)',
+        default=100.0,
+        help='Tope de descuento por línea para cajeros. Los administradores de POS Express no tienen tope.',
+    )
+    allow_price_edit = fields.Boolean(
+        string='Permitir Cambiar Precio en el POS',
+        default=False,
+        help='Si está activo, el cajero puede modificar el precio unitario de una línea del carrito.',
+    )
     auto_send_sunat = fields.Boolean(
         string='Enviar a SUNAT / Sofia Gateway al Cobrar',
         default=True,

@@ -62,6 +62,12 @@ class PosExpressSession(models.Model):
     cash_register_balance_end_real = fields.Float(string='Efectivo Contado', copy=False)
     cash_register_difference = fields.Float(string='Diferencia', compute='_compute_cash_difference', store=True)
     closing_notes = fields.Text(string='Notas de Cierre')
+    opening_confirmed = fields.Boolean(
+        string='Apertura Confirmada',
+        default=False,
+        copy=False,
+        help='El cajero registró el fondo inicial al abrir el turno desde el POS.',
+    )
 
     move_ids = fields.One2many('account.move', 'pos_express_session_id', string='Comprobantes')
     payment_ids = fields.One2many('account.payment', 'pos_express_session_id', string='Pagos')
@@ -456,7 +462,11 @@ class PosExpressSession(models.Model):
             'catalog': products,
             'price_includes_tax': config.price_includes_tax,
             'enable_discount': config.enable_discount,
+            'max_discount_pct': 100.0 if self._pos_is_manager() else config.max_discount_pct,
+            'allow_price_edit': config.allow_price_edit,
+            'is_manager': self._pos_is_manager(),
             'opening_balance': session.opening_balance,
+            'opening_confirmed': session.opening_confirmed,
             'sales_count': len(invoices),
             'sales_total': round(sales_total, 2),
             'cash_total': round(session.cash_real_transaction, 2),
@@ -546,6 +556,7 @@ class PosExpressSession(models.Model):
         invoice_lines = []
         total_estimate = 0.0
         clean_lines = []
+        max_discount = 100.0 if self._pos_is_manager() else float(config.max_discount_pct or 0.0)
         for line in lines:
             try:
                 prod_id = int(line['product_id'])
@@ -558,9 +569,22 @@ class PosExpressSession(models.Model):
             prod = self.env['product.product'].sudo().with_company(company).browse(prod_id)
             if not prod.exists() or not prod.sale_ok or (prod.company_id and prod.company_id != company):
                 return {'error': 'Uno de los productos del carrito ya no existe.'}
-            # El precio SIEMPRE sale del catálogo del servidor; el descuento solo si la caja lo permite.
-            discount = min(max(discount, 0.0), 100.0) if config.enable_discount else 0.0
-            clean_lines.append({'product': prod, 'qty': qty, 'discount': discount, 'price': float(prod.list_price)})
+            # Precio del catálogo salvo que la caja permita editarlo; descuento solo si está habilitado
+            # y dentro del tope del cajero (los administradores POS no tienen tope).
+            price = float(prod.list_price)
+            if config.allow_price_edit and line.get('price') is not None:
+                try:
+                    price = round(float(line.get('price')), 6)
+                except (TypeError, ValueError):
+                    return {'error': f'Precio inválido para "{prod.display_name}".'}
+                if price < 0:
+                    return {'error': f'El precio de "{prod.display_name}" no puede ser negativo.'}
+            if not config.enable_discount:
+                discount = 0.0
+            discount = min(max(discount, 0.0), 100.0)
+            if discount > max_discount + 1e-6:
+                return {'error': f'El descuento máximo permitido es {max_discount:g}% ("{prod.display_name}").'}
+            clean_lines.append({'product': prod, 'qty': qty, 'discount': discount, 'price': price})
 
         for cl in clean_lines:
             prod = cl['product']
@@ -661,7 +685,8 @@ class PosExpressSession(models.Model):
             pj2 = False
             if second_payment_journal_id and amt2 > 0:
                 cand = self.env['account.journal'].sudo().browse(int(second_payment_journal_id))
-                if cand.exists() and cand.company_id == company and cand.id != pj1.id:
+                if (cand.exists() and cand.company_id == company and cand.id != pj1.id
+                        and cand in config.payment_journal_ids):
                     pj2 = cand
                     amt2 = min(amt2, round(move.amount_total, 2))
             amt1 = round(max(0.0, move.amount_total - (amt2 if pj2 else 0.0)), 2)
@@ -883,16 +908,21 @@ class PosExpressSession(models.Model):
         if query:
             domain += ['|', ('name', 'ilike', query.strip()), ('partner_id.name', 'ilike', query.strip())]
         moves = self.env['account.move'].sudo().search(domain, order='id desc', limit=30)
-        return [{
-            'id': m.id,
-            'name': m.name,
-            'date': m.invoice_date.strftime('%d/%m/%Y') if m.invoice_date else '',
-            'partner': m.partner_id.name,
-            'amount': round(m.amount_total, 2),
-            'payment_state': m.payment_state,
-            'reversed': self._pos_is_reversed(m),
-            'sunat_status': getattr(m, 'l10n_pe_edi_status', '') or 'queued',
-        } for m in moves]
+        result = []
+        for m in moves:
+            sunat_status, sunat_msg = self._pos_sunat_info(m)
+            result.append({
+                'id': m.id,
+                'name': m.name,
+                'date': m.invoice_date.strftime('%d/%m/%Y') if m.invoice_date else '',
+                'partner': m.partner_id.name,
+                'amount': round(m.amount_total, 2),
+                'payment_state': m.payment_state,
+                'reversed': self._pos_is_reversed(m),
+                'sunat_status': sunat_status,
+                'sunat_msg': sunat_msg,
+            })
+        return result
 
     @api.model
     def create_credit_note(self, move_id, session_id, reason=''):
@@ -1084,4 +1114,133 @@ class PosExpressSession(models.Model):
             'counted_cash': round(session.cash_register_balance_end_real, 2),
             'difference': round(session.cash_register_difference, 2),
             'total_sales': round(session.cash_real_transaction + session.cash_real_bank + session.cash_real_other, 2),
+            'report': self._pos_session_report(session),
         }
+
+    # -------------------------------------------------------------------------
+    # Apertura de turno, Reportes X/Z y reenvío a SUNAT
+    # -------------------------------------------------------------------------
+    @api.model
+    def open_session_from_pos(self, session_id, opening_balance=0.0):
+        """Registra el fondo inicial de caja al abrir el turno (una sola vez)."""
+        session, err = self._pos_get_session(session_id)
+        if err:
+            return {'error': err}
+        if session.opening_confirmed:
+            return {'error': 'La apertura de este turno ya fue registrada.'}
+        try:
+            amount = round(float(opening_balance or 0.0), 2)
+        except (TypeError, ValueError):
+            return {'error': 'Monto de apertura inválido.'}
+        if amount < 0:
+            return {'error': 'El fondo inicial no puede ser negativo.'}
+        session.write({'opening_balance': amount, 'opening_confirmed': True})
+        return {'success': True, 'opening_balance': amount, 'cash_expected': round(session.cash_real_expected, 2)}
+
+    @api.model
+    def session_report(self, session_id):
+        """Reporte X (turno abierto) o Z (turno cerrado) para imprimir en 80mm."""
+        session, err = self._pos_get_session(session_id, require_open=False)
+        if err:
+            return {'error': err}
+        return {'success': True, 'report': self._pos_session_report(session)}
+
+    @api.model
+    def _pos_session_report(self, session):
+        company = session.company_id
+        fmt = lambda dt: fields.Datetime.context_timestamp(self, dt).strftime('%d/%m/%Y %H:%M') if dt else ''  # noqa: E731
+        moves = session.move_ids.filtered(lambda m: m.state == 'posted')
+        invoices = moves.filtered(lambda m: m.move_type == 'out_invoice')
+        refunds = moves.filtered(lambda m: m.move_type == 'out_refund')
+        by_doc = {}
+        for m in invoices:
+            code = m.l10n_latam_document_type_id.code if m.l10n_latam_document_type_id else '03'
+            label = 'Facturas' if code == '01' else 'Boletas'
+            row = by_doc.setdefault(label, {'label': label, 'count': 0, 'total': 0.0})
+            row['count'] += 1
+            row['total'] += m.amount_total
+        by_method = {}
+        for p in session.payment_ids:
+            row = by_method.setdefault(p.journal_id.id, {
+                'label': p.journal_id.name, 'type': p.journal_id.type, 'in': 0.0, 'out': 0.0,
+            })
+            row['out' if p.payment_type == 'outbound' else 'in'] += p.amount
+        cash_ins = session.cash_move_ids.filtered(lambda c: c.move_type == 'in')
+        cash_outs = session.cash_move_ids.filtered(lambda c: c.move_type == 'out')
+        discount_total = 0.0
+        for line in invoices.invoice_line_ids:
+            if line.discount:
+                discount_total += line.price_unit * line.quantity * line.discount / 100.0
+        closed = session.state == 'closed'
+        return {
+            'kind': 'Z' if closed else 'X',
+            'title': 'REPORTE Z — CIERRE DE TURNO' if closed else 'REPORTE X — CORTE PARCIAL',
+            'company_name': company.name,
+            'company_vat': company.vat or '',
+            'currency_symbol': company.currency_id.symbol or 'S/',
+            'session_name': session.name,
+            'config_name': session.config_id.name,
+            'cashier': session.user_id.name,
+            'printed_by': self.env.user.name,
+            'start_at': fmt(session.start_at),
+            'stop_at': fmt(session.stop_at) if closed else '',
+            'printed_at': fmt(fields.Datetime.now()),
+            'opening_balance': round(session.opening_balance, 2),
+            'sales_count': len(invoices),
+            'sales_total': round(sum(invoices.mapped('amount_total')), 2),
+            'refunds_count': len(refunds),
+            'refunds_total': round(sum(refunds.mapped('amount_total')), 2),
+            'net_total': round(sum(invoices.mapped('amount_total')) - sum(refunds.mapped('amount_total')), 2),
+            'tax_total': round(sum(invoices.mapped('amount_tax')) - sum(refunds.mapped('amount_tax')), 2),
+            'discount_total': round(discount_total, 2),
+            'by_doc_type': [dict(r, total=round(r['total'], 2)) for r in by_doc.values()],
+            'by_method': [dict(r, **{'in': round(r['in'], 2), 'out': round(r['out'], 2), 'net': round(r['in'] - r['out'], 2)})
+                          for r in by_method.values()],
+            'cash_in_total': round(sum(cash_ins.mapped('amount')), 2),
+            'cash_out_total': round(sum(cash_outs.mapped('amount')), 2),
+            'cash_expected': round(session.cash_real_expected, 2),
+            'counted_cash': round(session.cash_register_balance_end_real, 2) if closed else None,
+            'difference': round(session.cash_register_difference, 2) if closed else None,
+            'closing_notes': (session.closing_notes or '') if closed else '',
+        }
+
+    @api.model
+    def _pos_sunat_info(self, move):
+        """Estado SUNAT legible para el historial: ('ACEPTADO'|'PENDIENTE'|'ANULADO', mensaje)."""
+        status = getattr(move, 'l10n_pe_edi_status', False)
+        if status == 'sent':
+            return 'ACEPTADO', ''
+        if status == 'cancelled':
+            return 'ANULADO', ''
+        warnings = getattr(move, 'l10n_pe_edi_warnings', None)
+        msg = ''
+        if warnings:
+            if isinstance(warnings, dict):
+                msg = ' '.join(str(v.get('message', v)) if isinstance(v, dict) else str(v) for v in warnings.values())
+            else:
+                msg = str(warnings)
+        return 'PENDIENTE', re.sub(r'<[^>]+>', ' ', msg).strip()[:200]
+
+    @api.model
+    def resend_sunat(self, move_id):
+        """Reintenta el envío a SUNAT / Sofia Gateway de un comprobante pendiente del POS."""
+        move = self._pos_get_move(move_id)
+        if not move:
+            return {'error': 'Comprobante no encontrado.'}
+        if move.state != 'posted':
+            return {'error': 'Solo se pueden enviar comprobantes publicados.'}
+        status, _msg = self._pos_sunat_info(move)
+        if status == 'ACEPTADO':
+            return {'success': True, 'sunat_status': status, 'message': 'El comprobante ya fue aceptado por SUNAT.'}
+        if not hasattr(move, '_l10n_pe_edi_post_invoice'):
+            return {'error': 'El módulo de facturación electrónica no está disponible.'}
+        try:
+            res = move.sudo()._l10n_pe_edi_post_invoice() or {}
+        except Exception as exc:
+            _logger.warning("POS Express: reenvío SUNAT %s falló: %s", move.name, exc)
+            return {'error': f'No se pudo enviar: {str(exc)[:160]}'}
+        status, msg = self._pos_sunat_info(move)
+        if res.get('success'):
+            status = 'ACEPTADO'
+        return {'success': True, 'sunat_status': status,
+                'message': msg or ('Aceptado por SUNAT.' if status == 'ACEPTADO' else 'Sigue pendiente.')}

@@ -124,6 +124,19 @@
             <span id="cartTotal">S/ 0.00</span>
           </div>
           <div id="payMethods" class="pay-grid" role="group" aria-label="Método de pago"></div>
+          <div class="pay-tools">
+            <button type="button" id="btnSplit" class="link-btn" onclick="toggleSplit()">+ Dividir pago</button>
+            <button type="button" id="btnGlobalDisc" class="link-btn hidden" onclick="openDiscountModal()">% Descuento global</button>
+          </div>
+          <div id="splitRow" class="split-row hidden">
+            <label for="splitMethod" class="sr-only">Segundo medio de pago</label>
+            <select id="splitMethod" onchange="onSplitChange()"></select>
+            <label for="splitAmount" class="sr-only">Monto con el segundo medio de pago</label>
+            <input id="splitAmount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Monto" oninput="onSplitChange()"/>
+            <button type="button" class="split-x" aria-label="Quitar pago dividido" title="Quitar pago dividido" onclick="clearSplit()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
           <label for="payRefInput" class="sr-only">Número de operación o voucher</label>
           <input id="payRefInput" class="hidden ref-input" placeholder="N° Operación Yape / Plin / Voucher (opcional)" />
           <div class="paid-row">
@@ -223,6 +236,74 @@
     </div>
   </div>
 
+  <!-- MODAL EDITAR LÍNEA (cantidad, precio, descuento) -->
+  <div id="lineModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="lineModalTitle">
+    <div class="modal-card small-modal-card">
+      <div class="ticket-modal-head">
+        <h3 id="lineModalTitle">Editar línea</h3>
+        <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('lineModal')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="lmName" class="lm-name"></div>
+      <div class="lm-grid">
+        <label class="cust-field"><span>Cantidad</span><input id="lmQty" type="number" step="any" min="0" inputmode="decimal"/></label>
+        <label class="cust-field"><span>Precio unitario</span><input id="lmPrice" type="number" step="0.01" min="0" inputmode="decimal"/></label>
+        <label id="lmDiscWrap" class="cust-field"><span id="lmDiscLabel">Descuento %</span><input id="lmDisc" type="number" step="0.1" min="0" max="100" inputmode="decimal"/></label>
+      </div>
+      <div id="lmTotal" class="lm-total"></div>
+      <div id="lmMsg" class="cust-msg" role="status" aria-live="polite"></div>
+      <div class="cust-actions">
+        <button type="button" class="btn btn-err" onclick="lineRemove()">Quitar</button>
+        <span class="lm-spacer"></span>
+        <button type="button" class="btn btn-sec" onclick="closeModal('lineModal')">Cancelar</button>
+        <button type="button" class="btn" onclick="lineApply()">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DESCUENTO GLOBAL -->
+  <div id="discModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="discModalTitle">
+    <div class="modal-card small-modal-card">
+      <div class="ticket-modal-head">
+        <h3 id="discModalTitle">Descuento global</h3>
+        <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('discModal')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="modal-help">Se aplica el mismo porcentaje a todas las líneas del carrito.</p>
+      <label class="cust-field"><span id="gdLabel">Descuento %</span><input id="gdPct" type="number" step="0.1" min="0" max="100" inputmode="decimal"/></label>
+      <div class="disc-quick" role="group" aria-label="Descuentos rápidos">
+        <button type="button" class="btn btn-sec" onclick="setGlobalDiscount(5)">5%</button>
+        <button type="button" class="btn btn-sec" onclick="setGlobalDiscount(10)">10%</button>
+        <button type="button" class="btn btn-sec" onclick="setGlobalDiscount(15)">15%</button>
+        <button type="button" class="btn btn-sec" onclick="setGlobalDiscount(20)">20%</button>
+      </div>
+      <div id="gdPreview" class="lm-total"></div>
+      <div id="gdMsg" class="cust-msg" role="status" aria-live="polite"></div>
+      <div class="cust-actions">
+        <button type="button" class="btn btn-sec" onclick="applyGlobalDiscount(0)">Quitar descuentos</button>
+        <span class="lm-spacer"></span>
+        <button type="button" class="btn" onclick="applyGlobalDiscount()">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL APERTURA DE TURNO (fondo inicial) -->
+  <div id="openingModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="openingModalTitle">
+    <div class="modal-card small-modal-card">
+      <div class="ticket-modal-head">
+        <h3 id="openingModalTitle">Abrir turno</h3>
+      </div>
+      <p id="opSession" class="modal-help"></p>
+      <label class="cust-field"><span>Fondo inicial en efectivo</span><input id="opAmount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"/></label>
+      <div id="opMsg" class="cust-msg" role="status" aria-live="polite"></div>
+      <div class="cust-actions">
+        <button type="button" id="opBtn" class="btn op-btn" onclick="confirmOpening()">Abrir turno</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL COLA OFFLINE -->
   <div id="queueModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="queueModalTitle">
     <div class="modal-card" style="max-width:520px">
@@ -267,6 +348,7 @@
       <div class="field"><label for="clNote">Notas de Cierre</label><input id="clNote" placeholder="Opcional" /></div>
       <div class="modal-actions">
         <button type="button" class="btn btn-sec" onclick="closeModal('closeModal')">Cancelar</button>
+        <button type="button" class="btn btn-sec" onclick="printReportX()">Reporte X</button>
         <button type="button" class="btn btn-err" onclick="confirmCloseSession()">Cerrar Turno</button>
       </div>
     </div>

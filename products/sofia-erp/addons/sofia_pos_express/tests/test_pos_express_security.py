@@ -171,3 +171,38 @@ class TestPosExpressSecurity(TransactionCase):
         self.assertIn('error', model.save_customer(doc_number=''))  # sin nombre ni documento
         default = model._get_or_create_default_partner(self.company)
         self.assertIn('error', model.save_customer(partner_id=default.id, name='Hack'))
+
+    # ---- Fase 1 ----
+    def test_opening_only_once(self):
+        session = self.env['pos.express.session'].sudo().create({
+            'config_id': self.config.id, 'user_id': self.cashier.id})
+        model = self._model(self.cashier)
+        res = model.open_session_from_pos(session.id, 120.5)
+        self.assertTrue(res.get('success'), res)
+        self.assertTrue(session.opening_confirmed)
+        self.assertEqual(session.opening_balance, 120.5)
+        self.assertIn('error', model.open_session_from_pos(session.id, 10))
+
+    def test_session_report_x(self):
+        res = self._model(self.cashier).session_report(self.session.id)
+        self.assertTrue(res.get('success'), res)
+        self.assertEqual(res['report']['kind'], 'X')
+        for key in ('sales_total', 'by_method', 'cash_expected', 'net_total'):
+            self.assertIn(key, res['report'])
+
+    def test_discount_cap_and_price_edit_for_cashier(self):
+        self.config.sudo().write({'enable_discount': True, 'max_discount_pct': 10.0, 'allow_price_edit': False})
+        product = self.env['product.product'].create({'name': 'Prod Desc', 'list_price': 100.0, 'sale_ok': True})
+        res = self._model(self.cashier).submit_checkout(
+            session_id=self.session.id, partner_id=False,
+            lines=[{'product_id': product.id, 'qty': 1, 'discount': 50, 'price': 1}], amount_paid=0,
+            doc_type_code='03', payment_journal_id=False, sales_journal_id=False)
+        self.assertIn('10', res.get('error', ''))
+
+    def test_resend_sunat_rejects_foreign_move(self):
+        partner = self.env['res.partner'].create({'name': 'No POS'})
+        move = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': partner.id,
+            'invoice_line_ids': [(0, 0, {'name': 'Item', 'quantity': 1, 'price_unit': 10})],
+        })
+        self.assertIn('error', self._model(self.cashier).resend_sunat(move.id))

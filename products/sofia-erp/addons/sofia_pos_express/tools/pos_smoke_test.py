@@ -136,6 +136,59 @@ try:
             check('Historial y reimpresión', t_history)
             check('Movimiento de caja', t_cash_move)
             check('Nota de crédito', t_credit_note)
+
+        # ---- Fase 1: apertura, pago mixto, descuento/precio, reportes X y estado SUNAT ----
+        def t_opening():
+            res = S.open_session_from_pos(session.id, 50.0)
+            if res.get('error'):
+                return f"(ya registrada) {res['error']}"
+            return f"fondo inicial={res['opening_balance']} esperado={res['cash_expected']}"
+
+        def t_split():
+            data = state['data']
+            methods = data['payment_methods']
+            prods = [p for p in data['catalog'] if p['list_price'] > 1]
+            assert len(methods) >= 2 and prods, 'se necesitan 2 medios de pago y un producto con precio > 1'
+            price = prods[0]['list_price']
+            second = round(price / 2, 2)
+            res = S.submit_checkout(
+                session_id=session.id, partner_id=False, lines=[{'product_id': prods[0]['id'], 'qty': 1}],
+                amount_paid=price, doc_type_code='03', payment_journal_id=methods[0]['id'], sales_journal_id=False,
+                second_payment_journal_id=methods[1]['id'], second_payment_amount=second,
+                client_uuid='smoke-test-split-0001')
+            assert res.get('success'), res.get('error')
+            move = env['account.move'].browse(res['ticket']['move_id'])  # noqa: F821
+            return f"{res['ticket']['payment_summary']} payment_state={move.payment_state}"
+
+        def t_discount_cap():
+            data = state['data']
+            prods = [p for p in data['catalog'] if p['list_price'] > 0]
+            cfg_sudo = session.config_id.sudo()
+            cfg_sudo.write({'enable_discount': True, 'max_discount_pct': 10.0})
+            res = S.with_user(env.ref('base.user_admin')).submit_checkout(  # noqa: F821
+                session_id=session.id, partner_id=False,
+                lines=[{'product_id': prods[0]['id'], 'qty': 1, 'discount': 50}], amount_paid=0,
+                doc_type_code='03', payment_journal_id=False, sales_journal_id=False)
+            # el admin es Administrador POS: sin tope; un cajero recibiría error
+            return 'admin sin tope (OK)' if res.get('success') else f"respuesta: {res.get('error')}"
+
+        def t_report():
+            res = S.session_report(session.id)
+            assert res.get('success'), res
+            r = res['report']
+            return (f"{r['kind']} ventas={r['sales_count']} neto={r['net_total']} esperado={r['cash_expected']} "
+                    f"medios={[m['label'] for m in r['by_method']]}")
+
+        def t_sunat_status():
+            tickets = S.search_tickets(session_id=session.id)
+            return ', '.join(sorted({t['sunat_status'] for t in tickets})) or 'sin comprobantes'
+
+        check('Apertura de turno', t_opening)
+        if 'data' in state:
+            check('Pago mixto', t_split)
+            check('Descuento con tope', t_discount_cap)
+        check('Reporte X', t_report)
+        check('Estado SUNAT en historial', t_sunat_status)
 finally:
     if _original_edi:
         AccountMove._l10n_pe_edi_post_invoice = _original_edi

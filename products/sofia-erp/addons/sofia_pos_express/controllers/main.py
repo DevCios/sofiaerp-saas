@@ -432,11 +432,29 @@ class PosExpressController(http.Controller):
 
     @http.route('/pos_express/api/credit_note', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_credit_note(self, **kw):
+        # Sin savepoint: el envío de la NC a SUNAT (l10n_pe_edi) puede hacer cr.commit()
         return self._api(lambda env, body: env['pos.express.session'].create_credit_note(
             move_id=body.get('move_id'),
             session_id=body.get('session_id'),
             reason=body.get('reason', ''),
+        ), savepoint=False)
+
+    @http.route('/pos_express/api/open_session', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_open_session(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].open_session_from_pos(
+            session_id=body.get('session_id'),
+            opening_balance=body.get('opening_balance', 0.0),
         ))
+
+    @http.route('/pos_express/api/session_report', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_session_report(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].session_report(body.get('session_id')))
+
+    @http.route('/pos_express/api/resend_sunat', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_resend_sunat(self, **kw):
+        # Sin savepoint: l10n_pe_edi puede hacer cr.commit() al recibir observaciones de SUNAT
+        return self._api(lambda env, body: env['pos.express.session'].resend_sunat(body.get('move_id')),
+                         savepoint=False)
 
     @http.route('/pos_express/api/cash_move', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_cash_move(self, **kw):

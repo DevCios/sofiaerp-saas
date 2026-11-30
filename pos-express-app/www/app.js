@@ -240,6 +240,7 @@ function renderTerminalState() {
   renderProducts();
   renderPayMethods();
   renderCart();
+  checkOpening();
 }
 
 function renderCustomer() {
@@ -359,7 +360,7 @@ function addToCart(prodId) {
   }
   const ex = CART.find(i => i.product_id === prodId);
   if (ex) ex.qty += 1;
-  else CART.push({ product_id: prod.id, name: prod.name, price: Number(prod.list_price || 0), qty: 1, discount: 0 });
+  else CART.push({ product_id: prod.id, name: prod.name, price: Number(prod.list_price || 0), qty: 1, discount: 0, list_price: Number(prod.list_price || 0) });
   renderCart();
   focusBarcodeInput();
 }
@@ -379,32 +380,6 @@ function cartTotalAmount() {
   return CART.reduce((s, i) => s + (i.qty * i.price * (1 - (i.discount || 0) / 100)), 0);
 }
 
-function renderCart() {
-  if (!POS) return;
-  const sym = POS.company_info.currency_symbol || 'S/';
-  document.getElementById('cartLines').innerHTML = CART.map((item, idx) => `
-    <div class="cart-item">
-      <div style="flex:1;min-width:0">
-        <div style="font-size:13.5px;font-weight:600;word-break:break-word">${escapeHtml(item.name)}</div>
-        <div style="font-size:12px;color:var(--muted)">${escapeHtml(sym)} ${item.price.toFixed(2)} c/u</div>
-      </div>
-      <div class="qty-ctrl">
-        <button type="button" class="qty-btn" aria-label="Disminuir cantidad" onclick="chQty(${idx}, -1)">−</button>
-        <span style="min-width:24px;text-align:center;font-weight:800;font-size:14px">${item.qty}</span>
-        <button type="button" class="qty-btn" aria-label="Aumentar cantidad" onclick="chQty(${idx}, 1)">+</button>
-        <button type="button" class="del-btn" aria-label="Quitar ${escapeHtml(item.name)}" onclick="removeCartItem(${idx})">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-        </button>
-      </div>
-      <div style="min-width:68px;text-align:right;font-weight:800;font-size:13.5px">${escapeHtml(sym)} ${(item.qty * item.price).toFixed(2)}</div>
-    </div>
-  `).join('') || '<div style="text-align:center;color:var(--muted);padding:36px 10px;font-size:13.5px">Agrega productos desde el catálogo o escanea con lector [F2]</div>';
-
-  const tot = cartTotalAmount();
-  document.getElementById('cartTotal').textContent = `${sym} ${tot.toFixed(2)}`;
-  document.getElementById('mobCartBtn').textContent = `Carrito (${CART.reduce((s, i) => s + i.qty, 0)}) · ${sym} ${tot.toFixed(2)}`;
-  updateChange();
-}
 
 function getActivePayMethod() {
   if (!POS || !POS.payment_methods) return null;
@@ -426,63 +401,13 @@ function setPayMethod(id) {
   renderPayMethods();
   updateChange();
 }
-function setQuickPaid(v) {
-  if (isExactPayMethod()) return;
-  const tot = cartTotalAmount();
-  document.getElementById('paidInput').value = (v === 'exact' ? tot : v).toFixed(2);
-  updateChange();
-}
 // Yape y Plin no admiten vuelto: el monto recibido es siempre el total exacto
 const EXACT_PAY_CODES = ['yape', 'plin'];
 function isExactPayMethod() {
   const m = getActivePayMethod();
   return !!m && EXACT_PAY_CODES.includes(m.code);
 }
-function syncExactPayment() {
-  const exact = isExactPayMethod();
-  const inp = document.getElementById('paidInput');
-  const quick = document.querySelector('.quick-amts');
-  inp.readOnly = exact;
-  inp.setAttribute('aria-readonly', String(exact));
-  if (quick) quick.classList.toggle('hidden', exact);
-  if (exact) {
-    const tot = cartTotalAmount();
-    inp.value = tot > 0 ? tot.toFixed(2) : '';
-    inp.dataset.autoExact = '1';
-  } else if (inp.dataset.autoExact) {
-    // Al volver a Efectivo, limpiar el monto que se llenó automáticamente
-    inp.value = '';
-    delete inp.dataset.autoExact;
-  }
-  return exact;
-}
 
-function updateChange() {
-  if (!POS) return;
-  const exact = syncExactPayment();
-  const sym = POS.company_info.currency_symbol || 'S/';
-  const tot = cartTotalAmount();
-  const raw = document.getElementById('paidInput').value.trim();
-  const lbl = document.getElementById('changeLbl');
-  if (exact) {
-    lbl.classList.remove('change-short');
-    lbl.textContent = `Monto exacto · Vuelto: ${sym} 0.00`;
-    return;
-  }
-  if (!raw) {
-    lbl.classList.remove('change-short');
-    lbl.textContent = `Vuelto: ${sym} 0.00`;
-    return;
-  }
-  const paid = parseFloat(raw) || 0;
-  if (paid + 0.001 < tot) {
-    lbl.classList.add('change-short');
-    lbl.textContent = `Falta: ${sym} ${(tot - paid).toFixed(2)}`;
-  } else {
-    lbl.classList.remove('change-short');
-    lbl.textContent = `Vuelto: ${sym} ${(paid - tot).toFixed(2)}`;
-  }
-}
 
 async function consultCustomer() {
   const doc = (document.getElementById('custDocInput').value || '').trim();
@@ -503,13 +428,15 @@ async function submitCheckout() {
   // Evita doble cobro (F4 repetido, doble clic) mientras hay una emisión en curso
   if (CHECKOUT_BUSY) return;
   if (!CART.length) { showToast('Agrega al menos un producto al carrito.', 'warn'); return; }
+  const splitErr = splitError();
+  if (splitErr) { showToast(splitErr, 'err'); return; }
   const tot = cartTotalAmount();
   const rawPaid = document.getElementById('paidInput').value.trim();
   const activePay = getActivePayMethod();
   if (rawPaid && activePay && activePay.code === 'cash') {
     const entered = parseFloat(rawPaid) || 0;
-    if (entered + 0.001 < tot) {
-      showToast(`Efectivo insuficiente: faltan ${currencySym()} ${(tot - entered).toFixed(2)}`, 'err');
+    if (entered + 0.001 < amountDue()) {
+      showToast(`Efectivo insuficiente: faltan ${currencySym()} ${(amountDue() - entered).toFixed(2)}`, 'err');
       document.getElementById('paidInput').focus();
       return;
     }
@@ -520,12 +447,15 @@ async function submitCheckout() {
   btn.disabled = true;
   btn.querySelector('span').textContent = 'Procesando...';
   const sj = POS.sales_journals.find(j => j.code_type === DOC_TYPE) || POS.sales_journals[0];
-  const paid = isExactPayMethod() ? tot : (rawPaid ? (parseFloat(rawPaid) || tot) : tot);
+  const due = amountDue();
+  const paid = (isExactPayMethod() ? due : (rawPaid ? (parseFloat(rawPaid) || due) : due)) + (SPLIT ? SPLIT.amount : 0);
   const payload = {
     session_id: AUTH.sessionId,
     partner_id: CUSTOMER ? CUSTOMER.id : null,
     lines: JSON.parse(JSON.stringify(CART)),
     amount_paid: paid,
+    second_payment_journal_id: SPLIT ? SPLIT.journal_id : null,
+    second_payment_amount: SPLIT ? SPLIT.amount : 0,
     doc_type_code: DOC_TYPE,
     payment_journal_id: PAY_JOURNAL_ID,
     sales_journal_id: sj ? sj.id : null,
@@ -540,6 +470,7 @@ async function submitCheckout() {
     CART = [];
     document.getElementById('paidInput').value = '';
     document.getElementById('payRefInput').value = '';
+    clearSplit();
     resetCustomer();
     renderCart();
     showTicket(res.ticket);
@@ -581,6 +512,7 @@ async function submitCheckout() {
     CART = [];
     document.getElementById('paidInput').value = '';
     document.getElementById('payRefInput').value = '';
+    clearSplit();
     resetCustomer();
     renderCart();
     showTicket(offlineTicket);
@@ -657,6 +589,10 @@ setInterval(() => syncOfflineQueue(false), 30000);
 
 function showTicket(t) {
 
+  document.getElementById('ticketModalTitle').textContent = 'Comprobante';
+
+  document.getElementById('btnWaShare').classList.remove('hidden');
+
   if (t.stock_warning) showToast(t.stock_warning, 'warn');
   const sym = t.currency_symbol || 'S/';
   const rows = (t.lines || []).map(l => `
@@ -726,24 +662,6 @@ async function saveCashMove() {
   }
 }
 
-async function openHistoryModal() {
-  try {
-    const res = await postApi('tickets', { session_id: AUTH.sessionId });
-    const sym = POS.company_info.currency_symbol || 'S/';
-    document.getElementById('historyList').innerHTML = (res.tickets || []).map(tk => `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #EEF0F4;gap:8px">
-        <div><strong>${escapeHtml(tk.name)}</strong> · ${escapeHtml(tk.partner)}<br/><span style="font-size:12px;color:var(--muted)">${escapeHtml(tk.date)} · ${escapeHtml(sym)} ${Number(tk.amount || 0).toFixed(2)}</span></div>
-        <div style="display:flex;gap:6px">
-          <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${tk.id})">Ver</button>
-          ${!tk.reversed && tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" data-name="${escapeHtml(tk.name)}" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
-        </div>
-      </div>
-    `).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
-    document.getElementById('historyModal').classList.remove('hidden');
-  } catch (e) {
-    showToast(e.message || 'No se pudo cargar el historial', 'err');
-  }
-}
 async function reprint(id) {
   const res = await postApi('ticket_detail', { move_id: id });
   if (res.ticket) { closeModal('historyModal'); showTicket(res.ticket); }
@@ -774,26 +692,8 @@ function openCloseModal() {
   document.getElementById('clCounted').value = Number(POS.cash_expected || 0).toFixed(2);
   document.getElementById('closeModal').classList.remove('hidden');
 }
-async function confirmCloseSession() {
-  try {
-    const res = await postApi('close_session', {
-      session_id: AUTH.sessionId,
-      counted_cash: parseFloat(document.getElementById('clCounted').value || '0'),
-      note: document.getElementById('clNote').value
-    });
-    if (res.error) { showToast(res.error, 'err'); return; }
-    showToast(`Turno ${res.session_name} cerrado. Diferencia: ${currencySym()} ${Number(res.difference || 0).toFixed(2)}`, 'ok');
-    doLogout();
-  } catch (e) {
-    showToast(e.message || 'Error al cerrar turno', 'err');
-  }
-}
 
 function toggleMobileView(showCart) { document.getElementById('workspace').classList.toggle('show-cart', showCart); }
-function closeModal(id) {
-  document.getElementById(id).classList.add('hidden');
-  focusBarcodeInput();
-}
 
 // La app lanza excepciones en errores HTTP; el modal de clientes trabaja con {error}
 async function custApi(ep, payload) {
@@ -1090,6 +990,434 @@ custAcList().addEventListener('mousedown', (e) => {
   custAcPick(Number(btn.dataset.i));
 });
 custAcInput().addEventListener('blur', () => setTimeout(custAcClose, 150));
+
+// Integración de la Fase 1 con la app (.exe/.apk)
+function posSessionId() { return AUTH && AUTH.sessionId; }
+function afterSessionClosed() { doLogout(); }
+
+// ===========================================================================
+// Fase 1: líneas editables, descuentos, pago mixto, apertura de turno,
+// reportes X/Z y estado/reenvío SUNAT (común a la app y al terminal web)
+// ===========================================================================
+let SPLIT = null;          // pago dividido: { journal_id, amount } (amount = parte del 2º medio)
+let LINE_EDIT_IDX = -1;
+let ON_TICKET_CLOSE = null;
+
+function posSym() { return (POS && POS.company_info && POS.company_info.currency_symbol) || 'S/'; }
+function money(v) { return `${escapeHtml(posSym())} ${Number(v || 0).toFixed(2)}`; }
+function fmtQty(q) { return Number.isInteger(q) ? String(q) : String(Number(q.toFixed(3))); }
+function lineTotal(i) { return i.qty * i.price * (1 - (i.discount || 0) / 100); }
+function maxDiscount() { return Number(POS && POS.max_discount_pct != null ? POS.max_discount_pct : 100); }
+// Monto que cubre el medio de pago principal (el total menos la parte del segundo medio)
+function amountDue() {
+  const tot = cartTotalAmount();
+  return SPLIT ? Math.max(0, Math.round((tot - SPLIT.amount) * 100) / 100) : tot;
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+  if (id === 'ticketModal' && ON_TICKET_CLOSE) {
+    const fn = ON_TICKET_CLOSE;
+    ON_TICKET_CLOSE = null;
+    fn();
+    return;
+  }
+  focusBarcodeInput();
+}
+
+// ---------------- Carrito ----------------
+function renderCart() {
+  if (!POS) return;
+  if (typeof PENDING_UUID !== 'undefined') PENDING_UUID = null; // el carrito cambió: nueva venta (terminal web)
+  document.getElementById('cartLines').innerHTML = CART.map((item, idx) => {
+    const disc = item.discount ? `<span class="line-disc">-${fmtQty(Number(item.discount))}%</span>` : '';
+    const edited = item.list_price !== undefined && Math.abs(item.price - item.list_price) > 0.0001
+      ? '<span class="line-edited">precio editado</span>' : '';
+    return `
+      <div class="cart-item">
+        <button type="button" class="line-main" onclick="openLineModal(${idx})" aria-label="Editar ${escapeHtml(item.name)}">
+          <span class="line-name">${escapeHtml(item.name)}</span>
+          <span class="line-sub">${fmtQty(item.qty)} × ${money(item.price)} ${disc} ${edited}</span>
+        </button>
+        <div class="qty-ctrl">
+          <button type="button" class="qty-btn" aria-label="Disminuir cantidad" onclick="chQty(${idx}, -1)">−</button>
+          <span style="min-width:24px;text-align:center;font-weight:800;font-size:14px">${fmtQty(item.qty)}</span>
+          <button type="button" class="qty-btn" aria-label="Aumentar cantidad" onclick="chQty(${idx}, 1)">+</button>
+          <button type="button" class="del-btn" aria-label="Quitar ${escapeHtml(item.name)}" onclick="removeCartItem(${idx})">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          </button>
+        </div>
+        <div class="line-total">${money(lineTotal(item))}</div>
+      </div>`;
+  }).join('') || '<div style="text-align:center;color:var(--muted);padding:36px 10px;font-size:13.5px">Agrega productos desde el catálogo o escanea [F2]</div>';
+
+  const tot = cartTotalAmount();
+  document.getElementById('cartTotal').textContent = `${posSym()} ${tot.toFixed(2)}`;
+  document.getElementById('mobCartBtn').textContent = `Carrito (${fmtQty(CART.reduce((s, i) => s + i.qty, 0))}) · ${posSym()} ${tot.toFixed(2)}`;
+  const gd = document.getElementById('btnGlobalDisc');
+  if (gd) gd.classList.toggle('hidden', !POS.enable_discount || !CART.length);
+  updateChange();
+}
+
+// ---------------- Editor de línea ----------------
+function openLineModal(idx) {
+  const item = CART[idx];
+  if (!item) return;
+  LINE_EDIT_IDX = idx;
+  document.getElementById('lmName').textContent = item.name;
+  document.getElementById('lmQty').value = item.qty;
+  const price = document.getElementById('lmPrice');
+  price.value = Number(item.price).toFixed(2);
+  price.disabled = !POS.allow_price_edit;
+  price.title = POS.allow_price_edit ? '' : 'El cambio de precio está deshabilitado en esta caja';
+  document.getElementById('lmDiscWrap').classList.toggle('hidden', !POS.enable_discount);
+  document.getElementById('lmDisc').value = item.discount || 0;
+  document.getElementById('lmDiscLabel').textContent = `Descuento % (máx. ${fmtQty(maxDiscount())}%)`;
+  document.getElementById('lmMsg').textContent = '';
+  lineModalPreview();
+  document.getElementById('lineModal').classList.remove('hidden');
+  setTimeout(() => { const q = document.getElementById('lmQty'); q.focus(); q.select(); }, 60);
+}
+
+function lineModalRead() {
+  return {
+    qty: parseFloat(document.getElementById('lmQty').value),
+    price: parseFloat(document.getElementById('lmPrice').value),
+    disc: POS.enable_discount ? (parseFloat(document.getElementById('lmDisc').value) || 0) : 0,
+  };
+}
+
+function lineModalPreview() {
+  const { qty, price, disc } = lineModalRead();
+  const el = document.getElementById('lmTotal');
+  el.textContent = qty > 0 && price >= 0 ? `Total de la línea: ${posSym()} ${(qty * price * (1 - disc / 100)).toFixed(2)}` : '';
+}
+
+function lineApply() {
+  const item = CART[LINE_EDIT_IDX];
+  if (!item) { closeModal('lineModal'); return; }
+  const { qty, price, disc } = lineModalRead();
+  const msg = document.getElementById('lmMsg');
+  msg.className = 'cust-msg cust-msg-err';
+  if (!(qty > 0)) { msg.textContent = 'La cantidad debe ser mayor a cero.'; return; }
+  if (!(price >= 0)) { msg.textContent = 'Ingresa un precio válido.'; return; }
+  if (disc < 0 || disc > maxDiscount()) { msg.textContent = `El descuento debe estar entre 0% y ${fmtQty(maxDiscount())}%.`; return; }
+  item.qty = Math.round(qty * 1000) / 1000;
+  if (POS.allow_price_edit) item.price = Math.round(price * 100) / 100;
+  item.discount = Math.round(disc * 100) / 100;
+  renderCart();
+  closeModal('lineModal');
+}
+
+function lineRemove() {
+  if (CART[LINE_EDIT_IDX]) CART.splice(LINE_EDIT_IDX, 1);
+  renderCart();
+  closeModal('lineModal');
+}
+
+// ---------------- Descuento global ----------------
+function openDiscountModal() {
+  if (!POS.enable_discount || !CART.length) return;
+  const inp = document.getElementById('gdPct');
+  const same = CART.every((i) => (i.discount || 0) === (CART[0].discount || 0));
+  inp.value = same ? (CART[0].discount || 0) : '';
+  document.getElementById('gdLabel').textContent = `Descuento % (máx. ${fmtQty(maxDiscount())}%)`;
+  document.getElementById('gdMsg').textContent = '';
+  globalDiscountPreview();
+  document.getElementById('discModal').classList.remove('hidden');
+  setTimeout(() => { inp.focus(); inp.select(); }, 60);
+}
+
+function setGlobalDiscount(v) {
+  document.getElementById('gdPct').value = v;
+  globalDiscountPreview();
+}
+
+function globalDiscountPreview() {
+  const p = parseFloat(document.getElementById('gdPct').value) || 0;
+  const total = CART.reduce((s, i) => s + i.qty * i.price * (1 - p / 100), 0);
+  document.getElementById('gdPreview').textContent = `Nuevo total: ${posSym()} ${total.toFixed(2)}`;
+}
+
+function applyGlobalDiscount(value) {
+  const p = value !== undefined ? value : (parseFloat(document.getElementById('gdPct').value) || 0);
+  const msg = document.getElementById('gdMsg');
+  if (p < 0 || p > maxDiscount()) {
+    msg.className = 'cust-msg cust-msg-err';
+    msg.textContent = `El descuento debe estar entre 0% y ${fmtQty(maxDiscount())}%.`;
+    return;
+  }
+  CART.forEach((i) => { i.discount = Math.round(p * 100) / 100; });
+  renderCart();
+  closeModal('discModal');
+  showToast(p ? `Descuento de ${fmtQty(p)}% aplicado a todo el carrito` : 'Descuentos quitados', 'ok');
+}
+
+// ---------------- Pago dividido (mixto) ----------------
+function splitOptions() {
+  const primary = getActivePayMethod();
+  return (POS.payment_methods || []).filter((m) => !primary || m.id !== primary.id);
+}
+
+function renderSplit() {
+  const row = document.getElementById('splitRow');
+  const btn = document.getElementById('btnSplit');
+  if (!row || !btn) return;
+  const others = POS ? splitOptions() : [];
+  btn.classList.toggle('hidden', !!SPLIT || others.length < 1 || !CART.length);
+  row.classList.toggle('hidden', !SPLIT);
+  if (!SPLIT) return;
+  if (!others.some((m) => m.id === SPLIT.journal_id)) SPLIT.journal_id = others.length ? others[0].id : null;
+  const sel = document.getElementById('splitMethod');
+  const html = others.map((m) => `<option value="${m.id}" ${m.id === SPLIT.journal_id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
+  if (sel.innerHTML !== html) sel.innerHTML = html;
+}
+
+function toggleSplit() {
+  const others = splitOptions();
+  if (!others.length) return;
+  SPLIT = { journal_id: others[0].id, amount: 0 };
+  document.getElementById('splitAmount').value = '';
+  updateChange();
+  setTimeout(() => document.getElementById('splitAmount').focus(), 50);
+}
+
+function onSplitChange() {
+  if (!SPLIT) return;
+  SPLIT.journal_id = Number(document.getElementById('splitMethod').value) || SPLIT.journal_id;
+  SPLIT.amount = Math.max(0, Math.round((parseFloat(document.getElementById('splitAmount').value) || 0) * 100) / 100);
+  updateChange();
+}
+
+function clearSplit() {
+  SPLIT = null;
+  const a = document.getElementById('splitAmount');
+  if (a) a.value = '';
+  updateChange();
+}
+
+function splitError() {
+  if (!SPLIT) return '';
+  const tot = cartTotalAmount();
+  if (!(SPLIT.amount > 0)) return 'Ingresa el monto del segundo medio de pago o quita la división.';
+  if (SPLIT.amount + 0.001 >= tot) return 'El monto del segundo medio debe ser menor que el total.';
+  const p = getActivePayMethod();
+  if (!SPLIT.journal_id || (p && p.id === SPLIT.journal_id)) return 'Elige dos medios de pago distintos.';
+  return '';
+}
+
+// ---------------- Monto recibido / vuelto ----------------
+function syncExactPayment() {
+  const exact = isExactPayMethod();
+  const inp = document.getElementById('paidInput');
+  const quick = document.querySelector('.quick-amts');
+  inp.readOnly = exact;
+  inp.setAttribute('aria-readonly', String(exact));
+  if (quick) quick.classList.toggle('hidden', exact);
+  if (exact) {
+    const due = amountDue();
+    inp.value = due > 0 ? due.toFixed(2) : '';
+    inp.dataset.autoExact = '1';
+  } else if (inp.dataset.autoExact) {
+    inp.value = '';
+    delete inp.dataset.autoExact;
+  }
+  return exact;
+}
+
+function setQuickPaid(v) {
+  if (isExactPayMethod()) return;
+  const due = amountDue();
+  document.getElementById('paidInput').value = (v === 'exact' ? due : v).toFixed(2);
+  updateChange();
+}
+
+function updateChange() {
+  if (!POS) return;
+  renderSplit();
+  const exact = syncExactPayment();
+  const sym = posSym();
+  const due = amountDue();
+  const lbl = document.getElementById('changeLbl');
+  lbl.classList.remove('change-short');
+  if (exact) {
+    lbl.textContent = SPLIT ? `Monto exacto: ${sym} ${due.toFixed(2)}` : `Monto exacto · Vuelto: ${sym} 0.00`;
+    return;
+  }
+  const raw = document.getElementById('paidInput').value.trim();
+  if (!raw) {
+    lbl.textContent = SPLIT ? `A cobrar: ${sym} ${due.toFixed(2)}` : `Vuelto: ${sym} 0.00`;
+    return;
+  }
+  const paid = parseFloat(raw) || 0;
+  if (paid + 0.001 < due) {
+    lbl.classList.add('change-short');
+    lbl.textContent = `Falta: ${sym} ${(due - paid).toFixed(2)}`;
+  } else {
+    lbl.textContent = `Vuelto: ${sym} ${(paid - due).toFixed(2)}`;
+  }
+}
+
+// ---------------- Apertura de turno ----------------
+function checkOpening() {
+  const modal = document.getElementById('openingModal');
+  if (!POS || POS.opening_confirmed !== false || !modal.classList.contains('hidden')) return;
+  document.getElementById('opSession').textContent = `Turno ${POS.session_name} · ${POS.user_name}. Cuenta el efectivo con el que inicias la caja.`;
+  document.getElementById('opAmount').value = '';
+  document.getElementById('opMsg').textContent = '';
+  modal.classList.remove('hidden');
+  setTimeout(() => document.getElementById('opAmount').focus(), 80);
+}
+
+async function confirmOpening() {
+  const raw = document.getElementById('opAmount').value.trim();
+  const amount = raw ? parseFloat(raw) : 0;
+  const msg = document.getElementById('opMsg');
+  if (!(amount >= 0)) {
+    msg.className = 'cust-msg cust-msg-err';
+    msg.textContent = 'Ingresa un monto válido (0 si no hay fondo inicial).';
+    return;
+  }
+  const btn = document.getElementById('opBtn');
+  btn.disabled = true;
+  const res = await custApi('open_session', { session_id: posSessionId(), opening_balance: amount });
+  btn.disabled = false;
+  if (res.error) { msg.className = 'cust-msg cust-msg-err'; msg.textContent = res.error; return; }
+  POS.opening_confirmed = true;
+  POS.opening_balance = res.opening_balance;
+  if (res.cash_expected !== undefined) POS.cash_expected = res.cash_expected;
+  closeModal('openingModal');
+  showToast(`Turno abierto con fondo inicial de ${posSym()} ${Number(res.opening_balance).toFixed(2)}`, 'ok');
+}
+
+// ---------------- Reportes X / Z ----------------
+function reportHtml(r) {
+  const row = (label, value) => `<div class="rep-row"><span>${escapeHtml(label)}</span><span>${value}</span></div>`;
+  const m = (v) => `${escapeHtml(r.currency_symbol || 'S/')} ${Number(v || 0).toFixed(2)}`;
+  const docs = (r.by_doc_type || []).map((d) => row(`${d.label} (${d.count})`, m(d.total))).join('') || row('Sin ventas', m(0));
+  const methods = (r.by_method || []).map((p) => row(p.label, m(p.net)) + (p.out ? row('  devoluciones', `-${m(p.out)}`) : '')).join('') || row('Sin cobros', m(0));
+  const closed = r.kind === 'Z';
+  return `
+    <div class="center">
+      <strong>${escapeHtml(r.company_name)}</strong><br/>
+      RUC: ${escapeHtml(r.company_vat)}<br/>
+      <hr/>
+      <strong>${escapeHtml(r.title)}</strong><br/>
+      ${escapeHtml(r.config_name)} · ${escapeHtml(r.session_name)}
+    </div>
+    <hr/>
+    ${row('Cajero', escapeHtml(r.cashier))}
+    ${row('Apertura', escapeHtml(r.start_at))}
+    ${closed ? row('Cierre', escapeHtml(r.stop_at)) : ''}
+    ${row('Impreso', escapeHtml(r.printed_at))}
+    <hr/>
+    <div class="rep-title">VENTAS</div>
+    ${docs}
+    ${row(`Notas de crédito (${r.refunds_count})`, `-${m(r.refunds_total)}`)}
+    ${r.discount_total ? row('Descuentos otorgados', m(r.discount_total)) : ''}
+    ${row('IGV', m(r.tax_total))}
+    <div class="rep-row"><strong>VENTA NETA</strong><strong>${m(r.net_total)}</strong></div>
+    <hr/>
+    <div class="rep-title">MEDIOS DE PAGO</div>
+    ${methods}
+    <hr/>
+    <div class="rep-title">CAJA (EFECTIVO)</div>
+    ${row('Fondo inicial', m(r.opening_balance))}
+    ${row('Entradas de caja', m(r.cash_in_total))}
+    ${row('Salidas de caja', `-${m(r.cash_out_total)}`)}
+    <div class="rep-row"><strong>Efectivo esperado</strong><strong>${m(r.cash_expected)}</strong></div>
+    ${closed ? row('Efectivo contado', m(r.counted_cash)) : ''}
+    ${closed ? `<div class="rep-row"><strong>Diferencia</strong><strong>${m(r.difference)}</strong></div>` : ''}
+    ${closed && r.closing_notes ? `<div style="margin-top:4px">Notas: ${escapeHtml(r.closing_notes)}</div>` : ''}
+    <div class="rep-sign"><span>Cajero</span><span>Supervisor</span></div>
+  `;
+}
+
+function showReport(r) {
+  document.getElementById('ticketModalTitle').textContent = r.kind === 'Z' ? 'Reporte Z' : 'Reporte X';
+  document.getElementById('btnWaShare').classList.add('hidden');
+  document.getElementById('ticketContent').innerHTML = reportHtml(r);
+  document.getElementById('ticketModal').classList.remove('hidden');
+}
+
+async function printReportX() {
+  const res = await custApi('session_report', { session_id: posSessionId() });
+  if (res.error) { showToast(res.error, 'err'); return; }
+  closeModal('closeModal');
+  showReport(res.report);
+}
+
+async function confirmCloseSession() {
+  const counted = parseFloat(document.getElementById('clCounted').value || '0');
+  if (!(counted >= 0)) { showToast('Ingresa el efectivo contado.', 'err'); return; }
+  if (!confirm(`¿Cerrar el turno ${POS.session_name}? Esta acción no se puede deshacer.`)) return;
+  const res = await custApi('close_session', {
+    session_id: posSessionId(),
+    counted_cash: counted,
+    note: document.getElementById('clNote').value,
+  });
+  if (res.error) { showToast(res.error, 'err'); return; }
+  closeModal('closeModal');
+  showToast(`Turno ${res.session_name} cerrado. Diferencia: ${posSym()} ${Number(res.difference || 0).toFixed(2)}`, 'ok');
+  if (res.report) {
+    ON_TICKET_CLOSE = afterSessionClosed; // al cerrar el Reporte Z se sale del POS
+    showReport(res.report);
+  } else {
+    afterSessionClosed();
+  }
+}
+
+// ---------------- Historial con estado SUNAT ----------------
+async function openHistoryModal() {
+  const res = await custApi('tickets', { session_id: posSessionId() });
+  if (res.error) { showToast(res.error, 'err'); return; }
+  document.getElementById('historyList').innerHTML = (res.tickets || []).map((tk) => {
+    const st = tk.sunat_status || 'PENDIENTE';
+    const cls = st === 'ACEPTADO' ? 'sunat-ok' : st === 'ANULADO' ? 'sunat-muted' : 'sunat-warn';
+    const resend = st === 'PENDIENTE'
+      ? `<button type="button" class="btn btn-teal btn-touch-sm" onclick="resendSunat(${Number(tk.id)}, this)">Reenviar</button>` : '';
+    const nc = !tk.reversed && tk.payment_state !== 'reversed'
+      ? `<button type="button" class="btn btn-err btn-touch-sm" data-name="${escapeHtml(tk.name)}" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">NC</button>`
+      : '<span class="hist-void">Anulado</span>';
+    return `
+      <div class="hist-row">
+        <div class="hist-info">
+          <strong>${escapeHtml(tk.name)}</strong> <span class="sunat-badge ${cls}" title="${escapeHtml(tk.sunat_msg || '')}">SUNAT: ${escapeHtml(st)}</span><br/>
+          <span class="hist-meta">${escapeHtml(tk.partner)} · ${escapeHtml(tk.date)} · ${money(tk.amount)}</span>
+          ${st === 'PENDIENTE' && tk.sunat_msg ? `<div class="hist-err">${escapeHtml(tk.sunat_msg)}</div>` : ''}
+        </div>
+        <div class="hist-actions">
+          <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${Number(tk.id)})">Ver</button>
+          ${resend}
+          ${nc}
+        </div>
+      </div>`;
+  }).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
+  document.getElementById('historyModal').classList.remove('hidden');
+}
+
+async function resendSunat(id, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Enviando…';
+  const res = await custApi('resend_sunat', { move_id: id });
+  if (res.error) {
+    showToast(res.error, 'err');
+    btn.disabled = false;
+    btn.textContent = 'Reenviar';
+    return;
+  }
+  showToast(`SUNAT: ${res.sunat_status}. ${res.message || ''}`, res.sunat_status === 'ACEPTADO' ? 'ok' : 'warn');
+  openHistoryModal();
+}
+
+['lmQty', 'lmPrice', 'lmDisc'].forEach((id) => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', lineModalPreview);
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lineApply(); } });
+});
+document.getElementById('gdPct').addEventListener('input', globalDiscountPreview);
+document.getElementById('gdPct').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyGlobalDiscount(); } });
+document.getElementById('opAmount').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confirmOpening(); } });
 
 if (AUTH && POS) {
   document.getElementById('fServer').value = AUTH.serverUrl;
