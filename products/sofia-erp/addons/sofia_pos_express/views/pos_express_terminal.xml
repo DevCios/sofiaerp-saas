@@ -194,6 +194,12 @@
                   .ticket-modal-card { display: block; overflow: visible; max-height: none; height: auto; }
                   .ticket-modal-card .ticket-paper { overflow: visible; }
                 }
+                /* Cabecera del ticket con botón X para cerrar */
+                .ticket-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 10px 0; flex-shrink: 0; }
+                .ticket-modal-head h3 { margin: 0; font-size: 15.5px; }
+                .modal-close { width: 40px; height: 40px; flex-shrink: 0; border: none; border-radius: 50%; background: #F1F2F6; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+                .modal-close:hover { background: #E4E6EE; }
+                .modal-close:focus-visible { outline: 3px solid var(--o20-primary); outline-offset: 2px; }
                 ]]>
             </style>
         </head>
@@ -298,7 +304,12 @@
             <!-- MODAL TICKET 80MM -->
             <div id="ticketModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="ticketModalTitle">
                 <div class="modal-card ticket-modal-card">
-                    <h3 id="ticketModalTitle" class="sr-only">Vista previa de comprobante 80mm</h3>
+                    <div class="ticket-modal-head no-print">
+                      <h3 id="ticketModalTitle">Comprobante</h3>
+                      <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('ticketModal')">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                      </button>
+                    </div>
                     <div id="ticketContent" class="ticket-paper"></div>
                     <div class="no-print ticket-actions">
                       <button type="button" class="btn" onclick="window.print()" aria-label="Imprimir ticket 80mm">

@@ -279,3 +279,10 @@ header {
   .ticket-modal-card { display: block; overflow: visible; max-height: none; height: auto; }
   .ticket-modal-card .ticket-paper { overflow: visible; }
 }
+
+/* Cabecera del ticket con botón X para cerrar */
+.ticket-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 10px 0; flex-shrink: 0; }
+.ticket-modal-head h3 { margin: 0; font-size: 15.5px; }
+.modal-close { width: 40px; height: 40px; flex-shrink: 0; border: none; border-radius: 50%; background: #F1F2F6; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.modal-close:hover { background: #E4E6EE; }
+.modal-close:focus-visible { outline: 3px solid var(--o20-primary); outline-offset: 2px; }

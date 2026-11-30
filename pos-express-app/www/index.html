@@ -148,7 +148,12 @@
   <!-- MODAL TICKET 80MM -->
   <div id="ticketModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="ticketModalTitle">
     <div class="modal-card ticket-modal-card">
-      <h3 id="ticketModalTitle" class="sr-only">Vista previa de comprobante 80mm</h3>
+      <div class="ticket-modal-head no-print">
+        <h3 id="ticketModalTitle">Comprobante</h3>
+        <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('ticketModal')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
       <div id="ticketContent" class="ticket-paper"></div>
       <div class="no-print ticket-actions">
         <button type="button" class="btn" onclick="window.print()" aria-label="Imprimir ticket 80mm">
