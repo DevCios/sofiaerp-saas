@@ -37,6 +37,15 @@ class PosExpressConfig(models.Model):
         default=lambda self: self._default_payment_journals(),
         required=True,
     )
+
+    @api.constrains('payment_journal_ids')
+    def _check_payment_journal_types(self):
+        for cfg in self:
+            wrong = cfg.payment_journal_ids.filtered(lambda j: j.type not in ('cash', 'bank'))
+            if wrong:
+                raise exceptions.ValidationError(
+                    'Los métodos de pago de la caja deben ser diarios de tipo Efectivo o Banco. '
+                    f'Revisa: {", ".join(wrong.mapped("name"))}')
     user_id = fields.Many2one(
         'res.users',
         string='Cajero Principal (opcional)',

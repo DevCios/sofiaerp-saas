@@ -373,7 +373,9 @@ class PosExpressSession(models.Model):
         # Métodos de pago (garantiza que Yape y Plin estén disponibles en esta empresa)
         self.env['pos.express.config'].sudo().ensure_peru_digital_wallets(company)
         methods = []
-        for j in config.payment_journal_ids.filtered(lambda x: x.company_id == company and x.active):
+        # Solo diarios de cobro (Efectivo/Banco); un diario de ventas mal configurado no se ofrece
+        for j in config.payment_journal_ids.filtered(
+                lambda x: x.company_id == company and x.active and x.type in ('cash', 'bank')):
             methods.append({'id': j.id, 'name': j.name, 'type': j.type, 'code': self._pos_payment_code(j)})
         prio = {'cash': 0, 'yape': 1, 'plin': 2, 'card': 3, 'bank': 4}
         methods.sort(key=lambda m: prio.get(m['code'], 9))
@@ -523,6 +525,19 @@ class PosExpressSession(models.Model):
                     'duplicate': True,
                     'ticket': self._serialize_ticket(existing, config, amount_paid=amount_paid),
                 }
+
+        # Validar el medio de pago ANTES de crear el comprobante
+        if payment_journal_id:
+            try:
+                pay_journal = self.env['account.journal'].sudo().browse(int(payment_journal_id))
+            except (TypeError, ValueError):
+                return {'error': 'Medio de pago inválido.'}
+            if not pay_journal.exists() or pay_journal not in config.payment_journal_ids:
+                return {'error': 'El medio de pago no está configurado en esta caja.'}
+            if pay_journal.type not in ('cash', 'bank'):
+                return {'error': (
+                    f'El diario "{pay_journal.name}" es de tipo "{pay_journal.type}" y no puede recibir pagos. '
+                    'En Contabilidad > Configuración > Diarios debe ser de tipo Efectivo o Banco.')}
 
         is_nrus = getattr(company, 'l10n_pe_tax_regime', 'general') == 'nrus'
         is_factura = (doc_type_code == '01')
