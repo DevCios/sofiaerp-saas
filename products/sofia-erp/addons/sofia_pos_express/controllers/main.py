@@ -10,6 +10,7 @@ import time
 from urllib.parse import urlparse
 
 from odoo import http
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
 
 _logger = logging.getLogger(__name__)
@@ -339,115 +340,106 @@ class PosExpressController(http.Controller):
     # -------------------------------------------------------------------------
     # APIs JSON (compatibles con Web /pos_express + App .exe / .apk vía X-POS-Token)
     # -------------------------------------------------------------------------
-    @http.route('/pos_express/api/data', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
-    def api_get_data(self, **kw):
-        env, resp = self._authenticated()
-        if resp is not None:
-            return resp
-        body = self._read_json_body()
-        res = env['pos.express.session'].get_pos_data(body.get('session_id'))
-        return self._json_response(res)
+    def _api(self, handler, savepoint=True):
+        """Autentica, ejecuta `handler(env, body)` y SIEMPRE responde JSON.
 
-    @http.route('/pos_express/api/checkout', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
-    def api_checkout(self, **kw):
+        - Errores de negocio de Odoo (UserError/ValidationError/AccessError) -> 400 con su mensaje.
+        - Cualquier otro error -> 500 con mensaje genérico (detalle solo en el log).
+        Con savepoint=True un fallo deshace solo lo hecho por el handler. El cobro usa
+        savepoint=False porque l10n_pe_edi hace cr.commit() al recibir observaciones de SUNAT
+        (un RELEASE SAVEPOINT posterior fallaría); ahí un error hace rollback de lo no confirmado.
+        """
         env, resp = self._authenticated()
         if resp is not None:
             return resp
         body = self._read_json_body()
         try:
-            res = env['pos.express.session'].submit_checkout(
-                session_id=body.get('session_id'),
-                partner_id=body.get('partner_id'),
-                lines=body.get('lines') or [],
-                amount_paid=body.get('amount_paid', 0.0),
-                doc_type_code=body.get('doc_type_code', '03'),
-                payment_journal_id=body.get('payment_journal_id'),
-                sales_journal_id=body.get('sales_journal_id'),
-                note=body.get('note', ''),
-                second_payment_journal_id=body.get('second_payment_journal_id'),
-                second_payment_amount=body.get('second_payment_amount', 0.0),
-                client_uuid=body.get('client_uuid'),
-            )
+            if savepoint:
+                with request.env.cr.savepoint():
+                    res = handler(env, body)
+            else:
+                res = handler(env, body)
             return self._json_response(res)
-        except Exception as exc:
-            _logger.exception("Error en POS Express checkout")
-            return self._json_response({'error': str(exc)}, status=400)
+        except (UserError, ValidationError, AccessError) as exc:
+            if not savepoint:
+                request.env.cr.rollback()
+            msg = exc.args[0] if exc.args else str(exc)
+            return self._json_response({'error': str(msg)}, status=400)
+        except Exception:
+            if not savepoint:
+                request.env.cr.rollback()
+            _logger.exception("POS Express: error inesperado en %s", request.httprequest.path)
+            return self._json_response(
+                {'error': 'Error interno del servidor. El administrador puede revisar el log de Odoo.'},
+                status=500,
+            )
+
+    @http.route('/pos_express/api/data', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_get_data(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].get_pos_data(body.get('session_id')))
+
+    @http.route('/pos_express/api/checkout', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_checkout(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].submit_checkout(
+            session_id=body.get('session_id'),
+            partner_id=body.get('partner_id'),
+            lines=body.get('lines') or [],
+            amount_paid=body.get('amount_paid', 0.0),
+            doc_type_code=body.get('doc_type_code', '03'),
+            payment_journal_id=body.get('payment_journal_id'),
+            sales_journal_id=body.get('sales_journal_id'),
+            note=body.get('note', ''),
+            second_payment_journal_id=body.get('second_payment_journal_id'),
+            second_payment_amount=body.get('second_payment_amount', 0.0),
+            client_uuid=body.get('client_uuid'),
+        ), savepoint=False)
 
     @http.route('/pos_express/api/customers', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_customers(self, **kw):
-        env, resp = self._authenticated()
-        if resp is not None:
-            return resp
-        body = self._read_json_body()
-        res = env['pos.express.session'].search_customers(body.get('query', ''))
-        return self._json_response({'customers': res})
+        return self._api(lambda env, body: {
+            'customers': env['pos.express.session'].search_customers(body.get('query', '')),
+        })
 
     @http.route('/pos_express/api/consult_doc', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_consult_doc(self, **kw):
-        env, resp = self._authenticated()
-        if resp is not None:
-            return resp
-        body = self._read_json_body()
-        res = env['pos.express.session'].consult_and_create_customer(body.get('doc_number', ''))
-        return self._json_response(res)
+        return self._api(lambda env, body: env['pos.express.session'].consult_and_create_customer(
+            body.get('doc_number', ''),
+        ))
 
     @http.route('/pos_express/api/tickets', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_tickets(self, **kw):
-        env, resp = self._authenticated()
-        if resp is not None:
-            return resp
-        body = self._read_json_body()
-        res = env['pos.express.session'].search_tickets(
-            session_id=body.get('session_id'),
-            query=body.get('query', ''),
-        )
-        return self._json_response({'tickets': res})
+        return self._api(lambda env, body: {
+            'tickets': env['pos.express.session'].search_tickets(
+                session_id=body.get('session_id'),
+                query=body.get('query', ''),
+            ),
+        })
 
     @http.route('/pos_express/api/ticket_detail', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_ticket_detail(self, **kw):
-        env, resp = self._authenticated()
-        if resp is not None:
-            return resp
-        body = self._read_json_body()
-        res = env['pos.express.session'].get_ticket_data(body.get('move_id'))
-        return self._json_response(res)
+        return self._api(lambda env, body: env['pos.express.session'].get_ticket_data(body.get('move_id')))
 
     @http.route('/pos_express/api/credit_note', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_credit_note(self, **kw):
-        env, resp = self._authenticated()
-        if resp is not None:
-            return resp
-        body = self._read_json_body()
-        res = env['pos.express.session'].create_credit_note(
+        return self._api(lambda env, body: env['pos.express.session'].create_credit_note(
             move_id=body.get('move_id'),
             session_id=body.get('session_id'),
             reason=body.get('reason', ''),
-        )
-        return self._json_response(res)
+        ))
 
     @http.route('/pos_express/api/cash_move', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_cash_move(self, **kw):
-        env, resp = self._authenticated()
-        if resp is not None:
-            return resp
-        body = self._read_json_body()
-        res = env['pos.express.cash.move'].register_cash_move(
+        return self._api(lambda env, body: env['pos.express.cash.move'].register_cash_move(
             session_id=body.get('session_id'),
             amount=body.get('amount', 0.0),
             move_type=body.get('move_type', 'in'),
             note=body.get('note', ''),
-        )
-        return self._json_response(res)
+        ))
 
     @http.route('/pos_express/api/close_session', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_close_session(self, **kw):
-        env, resp = self._authenticated()
-        if resp is not None:
-            return resp
-        body = self._read_json_body()
-        res = env['pos.express.session'].close_session_from_pos(
+        return self._api(lambda env, body: env['pos.express.session'].close_session_from_pos(
             session_id=body.get('session_id'),
             counted_cash=body.get('counted_cash', 0.0),
             note=body.get('note', ''),
-        )
-        return self._json_response(res)
+        ))

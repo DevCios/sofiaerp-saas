@@ -131,3 +131,20 @@ class TestPosExpressSecurity(TransactionCase):
         for name, expected in cases.items():
             journal = Journal.new({'name': name, 'type': 'bank', 'code': name[:5].upper()})
             self.assertEqual(Session._pos_payment_code(journal), expected, name)
+
+    def test_partner_doc_odoo20_identifiers(self):
+        Session = self.env['pos.express.session']
+        ruc = self.env['res.partner'].create({'name': 'Empresa RUC', 'vat': '20100070970'})
+        self.assertEqual(Session._pos_partner_doc(ruc), ('6', '20100070970'))
+        vals = Session._pos_identity_vals('43592885')
+        dni = self.env['res.partner'].create(dict(vals, name='Persona DNI'))
+        self.assertEqual(Session._pos_partner_doc(dni), ('1', '43592885'))
+        self.assertEqual(Session._pos_find_partner_by_doc('43592885', self.company), dni)
+
+    def test_consult_existing_dni_does_not_crash(self):
+        dni = self.env['res.partner'].create(dict(
+            self.env['pos.express.session']._pos_identity_vals('41234567'), name='Cliente Existente'))
+        res = self._model(self.cashier).consult_and_create_customer('41234567')
+        self.assertTrue(res.get('exists'))
+        self.assertEqual(res['id'], dni.id)
+        self.assertEqual(res['vat'], '41234567')

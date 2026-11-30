@@ -181,26 +181,80 @@ class PosExpressSession(models.Model):
             '|', ('company_id', '=', False), ('company_id', '=', company.id),
         ], limit=1)
 
+    # -------------------------------------------------------------------------
+    # Identidad del cliente (Odoo 20: RUC en `vat`, DNI en additional_identifiers['PE_DNI'];
+    # el campo l10n_latam_identification_type_id ya no existe)
+    # -------------------------------------------------------------------------
+    @api.model
+    def _pos_partner_doc(self, partner):
+        """Devuelve (tipo_doc_sunat, número): '6' RUC, '1' DNI, '0' sin documento."""
+        if not partner:
+            return '0', ''
+        vat = (partner.vat or '').strip()
+        if len(vat) == 11 and vat.isdigit():
+            return '6', vat
+        ids = getattr(partner, 'additional_identifiers', None) or {}
+        dni = str(ids.get('PE_DNI') or '').strip() if isinstance(ids, dict) else ''
+        if dni:
+            return '1', dni
+        if vat:
+            return ('1' if len(vat) == 8 and vat.isdigit() else '0'), vat
+        return '0', ''
+
+    @api.model
+    def _pos_identity_vals(self, number):
+        """Valores de create() para guardar un RUC/DNI según la versión de Odoo."""
+        Partner = self.env['res.partner']
+        vals = {}
+        if len(number) == 11 or 'additional_identifiers' not in Partner._fields:
+            vals['vat'] = number
+        else:
+            vals['additional_identifiers'] = {'PE_DNI': number}
+        if 'l10n_latam_identification_type_id' in Partner._fields and 'l10n_latam.identification.type' in self.env:
+            code = '6' if len(number) == 11 else '1'
+            id_type = self.env['l10n_latam.identification.type'].sudo().search([('l10n_pe_vat_code', '=', code)], limit=1)
+            if id_type:
+                vals['l10n_latam_identification_type_id'] = id_type.id
+        return vals
+
+    @api.model
+    def _pos_find_partner_by_doc(self, number, company):
+        """Busca un cliente por RUC/DNI en `vat` y, para DNI, en additional_identifiers (Odoo 20)."""
+        Partner = self.env['res.partner'].sudo()
+        company_dom = ['|', ('company_id', '=', False), ('company_id', '=', company.id)]
+        partner = Partner.search([('vat', '=', number)] + company_dom, limit=1)
+        if partner or len(number) == 11 or 'additional_identifiers' not in Partner._fields:
+            return partner
+        try:
+            with self.env.cr.savepoint():
+                self.env.cr.execute(
+                    """SELECT id FROM res_partner
+                        WHERE additional_identifiers->>'PE_DNI' = %s AND active
+                          AND (company_id IS NULL OR company_id = %s)
+                        ORDER BY id LIMIT 1""",
+                    (number, company.id),
+                )
+                row = self.env.cr.fetchone()
+        except Exception as exc:
+            _logger.warning("POS Express: búsqueda de DNI en additional_identifiers no disponible: %s", exc)
+            row = None
+        return Partner.browse(row[0]) if row else Partner
+
     @api.model
     def _get_or_create_default_partner(self, company):
         Partner = self.env['res.partner'].sudo()
-        partner = Partner.search([
-            ('vat', '=', '00000000'),
-            '|', ('company_id', '=', False), ('company_id', '=', company.id),
-        ], limit=1)
+        partner = self._pos_find_partner_by_doc('00000000', company)
         if not partner:
             partner = Partner.search([
                 ('name', 'ilike', 'Consumidor Final'),
                 '|', ('company_id', '=', False), ('company_id', '=', company.id),
             ], limit=1)
         if not partner:
-            dni_type = self.env['l10n_latam.identification.type'].sudo().search([('l10n_pe_vat_code', '=', '1')], limit=1)
-            partner = Partner.with_company(company).create({
-                'name': 'Consumidor Final',
-                'vat': '00000000',
-                'company_id': company.id,
-                'l10n_latam_identification_type_id': dni_type.id if dni_type else False,
-            })
+            partner = Partner.with_company(company).create(dict(
+                self._pos_identity_vals('00000000'),
+                name='Consumidor Final',
+                company_id=company.id,
+            ))
         return partner
 
     @api.model
@@ -237,9 +291,7 @@ class PosExpressSession(models.Model):
         serie = parts[-2][-4:].upper() if len(parts) >= 2 else ''
         numero = parts[-1] if len(parts) >= 2 else ''
         issue_date = (move.invoice_date or fields.Date.context_today(self)).strftime('%Y-%m-%d')
-        partner = move.partner_id
-        id_type = getattr(partner, 'l10n_latam_identification_type_id', False)
-        cust_type = getattr(id_type, 'l10n_pe_vat_code', False) or ('6' if len(partner.vat or '') == 11 else '1')
+        cust_type, cust_number = self._pos_partner_doc(move.partner_id)
         return '|'.join([
             (company.vat or '').strip(),
             doc_type,
@@ -249,7 +301,7 @@ class PosExpressSession(models.Model):
             f'{move.amount_total:.2f}',
             issue_date,
             str(cust_type),
-            (partner.vat or '').strip(),
+            cust_number,
         ]) + '|'
 
     @api.model
@@ -368,7 +420,7 @@ class PosExpressSession(models.Model):
             'default_partner': {
                 'id': partner.id,
                 'name': partner.name,
-                'vat': partner.vat or '00000000',
+                'vat': self._pos_partner_doc(partner)[1] or '00000000',
             } if partner else None,
         }
 
@@ -491,8 +543,8 @@ class PosExpressSession(models.Model):
             total_estimate += qty * cl['price'] * (1.0 - discount / 100.0)
 
         if not is_factura and total_estimate > 700.0:
-            vat = (partner.vat or '').strip()
-            if not vat or vat == '00000000':
+            _doc_type, doc_number = self._pos_partner_doc(partner)
+            if not doc_number or doc_number == '00000000':
                 return {'error': 'Por norma SUNAT, las Boletas mayores a S/ 700.00 requieren DNI o RUC del cliente.'}
 
         # Diario y tipo de documento LATAM
@@ -687,7 +739,7 @@ class PosExpressSession(models.Model):
             'cashier': self.env.user.name,
             'partner': move.partner_id.name,
             'partner_phone': phone.strip(),
-            'vat': move.partner_id.vat or '',
+            'vat': self._pos_partner_doc(move.partner_id)[1],
             'date': move.invoice_date.strftime('%d/%m/%Y') if move.invoice_date else datetime.date.today().strftime('%d/%m/%Y'),
             'time': datetime.datetime.now().strftime('%H:%M:%S'),
             'amount_untaxed': round(move.amount_untaxed, 2),
@@ -795,32 +847,28 @@ class PosExpressSession(models.Model):
             return {'error': 'Ingresa un DNI (8 dígitos) o RUC (11 dígitos) válido.'}
         company = self.env.company
         Partner = self.env['res.partner'].sudo().with_company(company)
-        existing = Partner.search([
-            ('vat', '=', clean),
-            '|', ('company_id', '=', False), ('company_id', '=', company.id),
-        ], limit=1)
+        existing = self._pos_find_partner_by_doc(clean, company)
         if existing:
-            return {'id': existing.id, 'name': existing.name, 'vat': existing.vat, 'exists': True}
+            return {'id': existing.id, 'name': existing.name, 'vat': clean, 'exists': True}
 
         pe_country = self.env.ref('base.pe', raise_if_not_found=False)
-        vat_code = '6' if len(clean) == 11 else '1'
-        id_type = self.env['l10n_latam.identification.type'].sudo().search([('l10n_pe_vat_code', '=', vat_code)], limit=1)
-        new_p = Partner.create({
-            'name': f'Cliente {clean}',
-            'vat': clean,
-            'company_id': company.id,
-            'country_id': pe_country.id if pe_country else False,
-            'l10n_latam_identification_type_id': id_type.id if id_type else False,
-        })
+        new_p = Partner.create(dict(
+            self._pos_identity_vals(clean),
+            name=f'Cliente {clean}',
+            company_id=company.id,
+            country_id=pe_country.id if pe_country else False,
+        ))
         try:
-            if len(clean) == 11 and hasattr(new_p, 'ConsultarRUC'):
-                new_p.ConsultarRUC(clean)
-            elif len(clean) == 8 and hasattr(new_p, 'ConsultarDNI'):
-                new_p.ConsultarDNI(clean)
+            # La consulta externa no debe invalidar el cliente ya creado si falla
+            with self.env.cr.savepoint():
+                if len(clean) == 11 and hasattr(new_p, 'ConsultarRUC'):
+                    new_p.ConsultarRUC(clean)
+                elif len(clean) == 8 and hasattr(new_p, 'ConsultarDNI'):
+                    new_p.ConsultarDNI(clean)
         except Exception as exc:
             _logger.warning("POS Express: consulta RUC/DNI %s fallback: %s", clean, exc)
 
-        return {'id': new_p.id, 'name': new_p.name, 'vat': new_p.vat, 'exists': False}
+        return {'id': new_p.id, 'name': new_p.name, 'vat': clean, 'exists': False}
 
     @api.model
     def close_session_from_pos(self, session_id, counted_cash, note=''):
