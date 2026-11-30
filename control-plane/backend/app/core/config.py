@@ -24,7 +24,12 @@ class Settings(BaseSettings):
     
     # Dominios y CORS
     ALLOWED_HOSTS: str = "*"
-    
+
+    # Dominios de la plataforma (ADR-017; usar siempre app.core.domains, nunca escribirlos a mano)
+    PLATFORM_DOMAIN: str = "sofiaerp.com"           # servicios: api., auth., admin., gateway. ...
+    TENANT_DOMAIN: str = "hazte.app"                # ERPs de clientes: <slug>.hazte.app
+    LEGACY_TENANT_DOMAINS: str = "sofiaerp.com,erp.sofiaerp.com"  # siguen resolviendo en la transición
+
     SOFIA_SUPERADMIN_EMAIL: str = "admin@sofiaerp.com"
     SOFIA_SUPERADMIN_PASSWORD: str = ""
 

@@ -61,7 +61,7 @@ class ResPartner(models.Model):
     )
     sofia_tenant_url = fields.Char(
         string="URL ERP del Vendedor",
-        help="URL base del ERP del vendedor para envío de pedidos pagados (ej. https://miempresa.sofiaerp.com).",
+        help="URL base del ERP del vendedor para envío de pedidos pagados (ej. https://miempresa.hazte.app).",
     )
     sofia_seller_token = fields.Char(
         string="Token API Tienda",

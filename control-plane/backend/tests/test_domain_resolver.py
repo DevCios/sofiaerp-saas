@@ -1,22 +1,53 @@
 """
-Pruebas Unitarias para el Servicio de Resolución de Dominios y Saneamiento de dbfilter.
+Pruebas del resolvedor de dominios (ADR-017): <slug>.hazte.app para clientes, dominios legacy en
+transición y nombres reservados que nunca puede tomar un tenant.
 """
+import pytest
+
+from app.core import domains
 from app.services.domain_service import DomainService
 
 
-def test_platform_subdomain_pattern_matching():
-    # Coincidencias válidas
-    match1 = DomainService.PLATFORM_DOMAIN_PATTERN.match("constructora.erp.sofiaerp.com")
-    assert match1 is not None
-    assert match1.group(1) == "constructora"
+@pytest.fixture(autouse=True)
+def _domains(monkeypatch):
+    monkeypatch.setattr(domains.settings, "PLATFORM_DOMAIN", "sofiaerp.com")
+    monkeypatch.setattr(domains.settings, "TENANT_DOMAIN", "hazte.app")
+    monkeypatch.setattr(domains.settings, "LEGACY_TENANT_DOMAINS", "sofiaerp.com,erp.sofiaerp.com")
 
-    match2 = DomainService.PLATFORM_DOMAIN_PATTERN.match("minera-andina.sofiaerp.com")
-    assert match2 is not None
-    assert match2.group(1) == "minera-andina"
 
-    # No coincidencias (dominios externos o no autorizados)
-    assert DomainService.PLATFORM_DOMAIN_PATTERN.match("erp.empresa.pe") is None
-    assert DomainService.PLATFORM_DOMAIN_PATTERN.match("malicious-site.com") is None
+def test_tenant_subdomain_on_new_domain():
+    assert domains.slug_from_host("avantgarde.hazte.app") == "avantgarde"
+    assert domains.slug_from_host("Minera-Andina.HAZTE.app:443") == "minera-andina"
+    assert domains.tenant_url("avantgarde") == "https://avantgarde.hazte.app"
+    assert domains.tenant_url("avantgarde", "/web") == "https://avantgarde.hazte.app/web"
+
+
+def test_legacy_domains_keep_resolving():
+    assert domains.slug_from_host("constructora.erp.sofiaerp.com") == "constructora"
+    assert domains.slug_from_host("minera-andina.sofiaerp.com") == "minera-andina"
+
+
+def test_services_and_foreign_hosts_are_never_tenants():
+    for host in ("api.sofiaerp.com", "gateway.sofiaerp.com", "admin.hazte.app", "mail.hazte.app",
+                 "hazte.app", "erp.empresa.pe", "malicious-site.com", "avantgarde.hazte.app.evil.com",
+                 "a.b.hazte.app", "evilhazte.app", ""):
+        assert domains.slug_from_host(host) is None, host
+
+
+def test_changing_tenant_domain_is_only_configuration(monkeypatch):
+    monkeypatch.setattr(domains.settings, "TENANT_DOMAIN", "nuevo-dominio.pe")
+    monkeypatch.setattr(domains.settings, "LEGACY_TENANT_DOMAINS", "hazte.app")
+    assert domains.slug_from_host("avantgarde.nuevo-dominio.pe") == "avantgarde"
+    assert domains.slug_from_host("avantgarde.hazte.app") == "avantgarde"
+    assert domains.tenant_url("avantgarde") == "https://avantgarde.nuevo-dominio.pe"
+
+
+def test_slug_rules():
+    assert domains.slug_error("avantgarde") is None
+    for reserved in ("api", "gateway", "tienda", "mail", "admin", "www", "ns1"):
+        assert domains.slug_error(reserved) == "RESERVED"
+    for bad in ("ab", "-x-y", "a_b", "con espacio", "x" * 64, "doble--guion"):
+        assert domains.slug_error(bad) == "INVALID_FORMAT", bad
 
 
 def test_verification_token_generation():

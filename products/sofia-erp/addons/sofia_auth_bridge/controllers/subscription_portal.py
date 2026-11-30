@@ -98,7 +98,7 @@ class SofiaTenantSubscriptionPortal(http.Controller):
         values = {
             'page_name': 'sofia_subscription',
             'tenant_slug': slug,
-            'tenant_host': f"{slug}.sofiaerp.com",
+            'tenant_host': f"{slug}.{(os.getenv('SOFIA_TENANT_DOMAIN') or 'hazte.app').strip('.')}",
             'company_name': company.name or slug.upper(),
             'company_vat': company.vat or '',
             'plan_code': plan_code,

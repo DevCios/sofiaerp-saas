@@ -16,6 +16,7 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db_session
+from app.core.domains import slug_error, tenant_url
 from app.core.security import get_password_hash, create_access_token
 from app.api.deps import get_current_superadmin, verify_admin_or_internal
 from app.models.tenant import Tenant, TenantDomain
@@ -46,12 +47,8 @@ router = APIRouter(prefix="/tenants", tags=["Tenants, Dominios & Resolución"])
 @router.get("/check-availability/{slug}", summary="Comprobar disponibilidad de subdominio en tiempo real")
 async def check_slug_availability(slug: str, db: AsyncSession = Depends(get_db_session)):
     clean_slug = slug.strip().lower()
-    reserved = [
-        "admin", "api", "www", "mail", "smtp", "app", "sofia", "sofiaerp", 
-        "control-plane", "portal", "status", "test", "demo", "billing", "auth",
-        "root", "support", "soporte", "help", "dev", "staging", "prod"
-    ]
-    if clean_slug in reserved:
+    error = slug_error(clean_slug)
+    if error == "RESERVED":
         return {
             "available": False,
             "slug": clean_slug,
@@ -59,7 +56,7 @@ async def check_slug_availability(slug: str, db: AsyncSession = Depends(get_db_s
             "message": "Este subdominio es un nombre reservado del sistema."
         }
     
-    if len(clean_slug) < 3 or len(clean_slug) > 63 or not re.match(r"^[a-z0-9]+(-[a-z0-9]+)*$", clean_slug):
+    if error == "INVALID_FORMAT":
         return {
             "available": False,
             "slug": clean_slug,
@@ -82,7 +79,7 @@ async def check_slug_availability(slug: str, db: AsyncSession = Depends(get_db_s
     return {
         "available": True,
         "slug": clean_slug,
-        "message": f"¡Subdominio disponible! https://{clean_slug}.sofiaerp.com"
+        "message": f"¡Subdominio disponible! {tenant_url(clean_slug)}"
     }
 
 
@@ -101,6 +98,12 @@ async def create_tenant(
     db: AsyncSession = Depends(get_db_session),
     _auth: str = Depends(verify_admin_or_internal),
 ):
+    if slug_error(payload.slug):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"El subdominio '{payload.slug}' está reservado o no tiene un formato válido.",
+        )
+
     existing_tenant = await db.execute(select(Tenant).where(Tenant.slug == payload.slug))
     if existing_tenant.scalar_one_or_none():
         raise HTTPException(
@@ -726,7 +729,7 @@ async def generate_support_token(
     await db.commit()
 
     return {
-        "support_url": f"https://{tenant.slug}.sofiaerp.com/sofia/auth/callback?token={token}",
+        "support_url": tenant_url(tenant.slug, f"/sofia/auth/callback?token={token}"),
         "access_token": token,
         "tenant_slug": tenant.slug,
         "expires_in": 1800,

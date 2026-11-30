@@ -2,9 +2,10 @@
 Servicio de Resolución de Tenants y Verificación de Dominios Personalizados.
 Permite enrutar dinámicamente peticiones y verificar la titularidad DNS mediante TXT y CNAME.
 """
-import re
 import secrets
-from typing import Optional, Dict, Any
+from typing import Dict, Any
+
+from app.core.domains import slug_from_host
 
 
 class TenantNotFoundException(Exception):
@@ -16,11 +17,6 @@ class TenantSuspendedException(Exception):
 
 
 class DomainService:
-    # Patrón para identificar subdominios de la plataforma (ej. slug.erp.sofiaerp.com)
-    PLATFORM_DOMAIN_PATTERN = re.compile(
-        r"^([a-z0-9-]+)\.(?:erp\.)?sofiaerp\.com$", re.IGNORECASE
-    )
-
     @classmethod
     async def resolve_host(cls, host: str, db: Any) -> Dict[str, Any]:
         """
@@ -32,10 +28,9 @@ class DomainService:
 
         clean_host = host.split(":")[0].strip().lower()
 
-        # 1. Verificar si es un subdominio de la plataforma
-        match = cls.PLATFORM_DOMAIN_PATTERN.match(clean_host)
-        if match:
-            slug = match.group(1).lower()
+        # 1. Subdominio de cliente: <slug>.hazte.app o un dominio legacy (ADR-017)
+        slug = slug_from_host(clean_host)
+        if slug:
             stmt = select(Tenant).where(Tenant.slug == slug)
             res = await db.execute(stmt)
             tenant = res.scalar_one_or_none()

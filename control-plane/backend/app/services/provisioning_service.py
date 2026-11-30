@@ -12,6 +12,7 @@ from typing import Dict, Any, Optional
 import psycopg2
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 from passlib.hash import pbkdf2_sha512
+from app.core.domains import tenant_domain, tenant_url
 
 
 class ProvisioningError(Exception):
@@ -197,8 +198,9 @@ class ProvisioningService:
                 params = [
                     ("database.uuid", str(uuid.uuid4())),
                     ("database.secret", secrets.token_hex(24)),
-                    ("web.base.url", f"https://{slug}.sofiaerp.com"),
+                    ("web.base.url", tenant_url(slug)),
                     ("sofia.tenant_slug", slug),
+                    ("sofia.tenant_domain", tenant_domain()),
                     ("sofia.entitlements.last_sync", "0"),
                 ]
                 for key, value in params:

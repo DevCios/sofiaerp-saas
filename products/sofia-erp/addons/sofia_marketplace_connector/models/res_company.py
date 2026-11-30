@@ -53,7 +53,7 @@ class ResCompany(models.Model):
         slug = self._get_sofia_tenant_slug()
         base_url = (
             self.env['ir.config_parameter'].sudo().search([('key', '=', 'web.base.url')], limit=1).value
-            or f'https://{slug}.sofiaerp.com'
+            or f"https://{slug}.{(os.getenv('SOFIA_TENANT_DOMAIN') or 'hazte.app').strip('.')}"
         ).rstrip('/')
 
         logo_b64 = self.logo.decode('utf-8') if isinstance(self.logo, bytes) else (self.logo or False)

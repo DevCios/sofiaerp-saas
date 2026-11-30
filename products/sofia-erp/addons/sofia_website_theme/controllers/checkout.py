@@ -14,6 +14,11 @@ from odoo.http import request, Response
 
 _logger = logging.getLogger(__name__)
 
+
+def _tenant_domain():
+    """Dominio de los ERPs de clientes (ADR-017): <slug>.hazte.app. Configurable con SOFIA_TENANT_DOMAIN."""
+    return (os.getenv('SOFIA_TENANT_DOMAIN') or 'hazte.app').strip().lower().strip('.')
+
 MP_PREFERENCE_API = "https://api.mercadopago.com/checkout/preferences"
 
 
@@ -104,12 +109,12 @@ class SofiaCheckoutController(http.Controller):
             _logger.warning("SOFIA ERP: No se pudo verificar disponibilidad vía Control Plane API (%s), usando fallback local.", e)
 
         # 2. Fallback local: verificar si ya existe en Odoo en comentarios de partners o notas de pedidos
-        domain_str = f"{clean_sub}.sofiaerp.com"
+        domain_str = f"{clean_sub}.{_tenant_domain()}"
         existing_partner = request.env['res.partner'].sudo().search([('comment', 'ilike', domain_str)], limit=1)
         if existing_partner:
             return {'available': False, 'message': f"El subdominio '{clean_sub}' ya está reservado por otra empresa."}
 
-        return {'available': True, 'message': f"¡Subdominio disponible! https://{clean_sub}.sofiaerp.com"}
+        return {'available': True, 'message': f"¡Subdominio disponible! https://{clean_sub}.{_tenant_domain()}"}
 
     @http.route('/checkout/process_payment', type='jsonrpc', auth='public', methods=['POST'], csrf=False)
     def checkout_process_payment(self, **post):
@@ -169,7 +174,7 @@ class SofiaCheckoutController(http.Controller):
                 'phone': phone,
                 'street': address,
                 'city': city,
-                'comment': f"Subdominio solicitado: {subdomain}.sofiaerp.com | Plan: {plan} | Facturación: {billing} | Usuarios: {users}"
+                'comment': f"Subdominio solicitado: {subdomain}.{_tenant_domain()} | Plan: {plan} | Facturación: {billing} | Usuarios: {users}"
             }
             if country_pe:
                 partner_vals['country_id'] = country_pe.id
@@ -215,7 +220,7 @@ class SofiaCheckoutController(http.Controller):
                         sale_order = request.env['sale.order'].sudo().create({
                             'partner_id': partner.id,
                             'client_order_ref': f"SUB-{subdomain.upper()}",
-                            'note': f"Suscripción SaaS SOFIA ERP | Subdominio: https://{subdomain}.sofiaerp.com | Plan: {plan} | Modalidad: {billing}",
+                            'note': f"Suscripción SaaS SOFIA ERP | Subdominio: https://{subdomain}.{_tenant_domain()} | Plan: {plan} | Modalidad: {billing}",
                             'order_line': order_lines,
                         })
                         _logger.info("Orden de Venta creada exitosamente: %s para partner %s", sale_order.name, partner.name)
@@ -232,7 +237,7 @@ class SofiaCheckoutController(http.Controller):
                         'email_from': email,
                         'phone': phone,
                         'expected_revenue': amount_total,
-                        'description': f"Subdominio: {subdomain}.sofiaerp.com\nPlan: {plan}\nModalidad: {billing}\nUsuarios: {users}\nTotal: S/ {amount_total:.2f}\nOrden de Venta: {sale_order.name if sale_order else 'N/A'}"
+                        'description': f"Subdominio: {subdomain}.{_tenant_domain()}\nPlan: {plan}\nModalidad: {billing}\nUsuarios: {users}\nTotal: S/ {amount_total:.2f}\nOrden de Venta: {sale_order.name if sale_order else 'N/A'}"
                     })
                 except Exception as ex:
                     _logger.warning("No se pudo registrar lead en CRM: %s", ex)
@@ -271,7 +276,7 @@ class SofiaCheckoutController(http.Controller):
                         {
                             "id": f"SOFIA-{plan.upper()}",
                             "title": f"Suscripción SOFIA ERP — Plan {plan.capitalize()} ({users} usuario{'s' if users > 1 else ''} - {billing.capitalize()})",
-                            "description": f"Instancia dedicada https://{subdomain}.sofiaerp.com con Facturación Electrónica SUNAT",
+                            "description": f"Instancia dedicada https://{subdomain}.{_tenant_domain()} con Facturación Electrónica SUNAT",
                             "quantity": 1,
                             "currency_id": "PEN",
                             "unit_price": round(amount_total, 2)
@@ -518,7 +523,7 @@ class SofiaCheckoutController(http.Controller):
                 provisioning_result = trigger_control_plane_provisioning(
                     subdomain=subdomain,
                     company_name=company or f"Empresa {subdomain.capitalize()}",
-                    admin_email=email or f"admin@{subdomain}.sofiaerp.com",
+                    admin_email=email or f"admin@{subdomain}.{_tenant_domain()}",
                     plan_code=plan_code,
                     billing_cycle=billing,
                     users_count=users,
@@ -536,7 +541,7 @@ class SofiaCheckoutController(http.Controller):
                 provisioning_result = trigger_control_plane_provisioning(
                     subdomain=subdomain,
                     company_name=company or f"Empresa {subdomain.capitalize()}",
-                    admin_email=email or f"admin@{subdomain}.sofiaerp.com",
+                    admin_email=email or f"admin@{subdomain}.{_tenant_domain()}",
                     plan_code=plan_code_map.get(plan, 'SOFIA-PLAN-PRO'),
                 )
             else:
@@ -549,10 +554,11 @@ class SofiaCheckoutController(http.Controller):
 
         temp_password = provisioning_result.get('password') if provisioning_result else None
         already_exists = provisioning_result.get('already_exists') if provisioning_result else False
-        login_url = f"https://{subdomain}.sofiaerp.com" if subdomain else "https://sofiaerp.com/login"
+        login_url = f"https://{subdomain}.{_tenant_domain()}" if subdomain else "https://sofiaerp.com/login"
 
         return request.render('sofia_website_theme.checkout_success_page', {
             'subdomain': subdomain or 'miempresa',
+            'tenant_domain': _tenant_domain(),
             'plan': plan,
             'users': users,
             'billing': billing,

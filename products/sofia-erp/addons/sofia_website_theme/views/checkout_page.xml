@@ -507,7 +507,7 @@
                                             <label class="form-label fw-semibold small text-dark">Subdominio seguro para tu ERP *</label>
                                             <div class="input-group">
                                                 <input type="text" class="form-control form-control-sofia text-lowercase" id="inputSubdomain" placeholder="miempresa" required="required" autocomplete="off"/>
-                                                <span class="input-group-text bg-light text-dark fw-bold small">.sofiaerp.com</span>
+                                                <span class="input-group-text bg-light text-dark fw-bold small">.hazte.app</span>
                                             </div>
                                             <div id="subdomainFeedback" class="small mt-1.5 fw-semibold" style="display: none; transition: all 0.2s ease;"></div>
                                             <div class="form-text text-muted small mt-1">Podrás vincular tu propio dominio (ej. <code>erp.tuempresa.pe</code>) en cualquier momento.</div>
@@ -1044,13 +1044,13 @@
                                 Tu base de datos aislada y entorno cloud han sido aprovisionados en:
                             </p>
                             <div class="p-3 bg-white rounded-3 border fw-bold text-dark text-center fs-5 mb-3" style="color: #7D1A6A !important;">
-                                https://<span t-out="subdomain"/>.sofiaerp.com
+                                https://<span t-out="subdomain"/>.<t t-out="tenant_domain or 'hazte.app'"/>
                             </div>
                             
                             <div class="p-3 bg-white rounded-3 border mb-3">
                                 <div class="row g-2 small">
                                     <div class="col-sm-4 text-muted">Subdominio:</div>
-                                    <div class="col-sm-8 fw-bold text-dark">https://<span t-out="subdomain"/>.sofiaerp.com</div>
+                                    <div class="col-sm-8 fw-bold text-dark">https://<span t-out="subdomain"/>.<t t-out="tenant_domain or 'hazte.app'"/></div>
                                     <t t-if="admin_email">
                                         <div class="col-sm-4 text-muted">Usuario Administrador:</div>
                                         <div class="col-sm-8 fw-bold text-dark"><span t-out="admin_email"/></div>

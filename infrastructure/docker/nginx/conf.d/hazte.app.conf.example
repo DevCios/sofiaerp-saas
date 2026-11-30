@@ -1,0 +1,133 @@
+# ==============================================================================
+# Dominio de ERPs de clientes: https://<slug>.hazte.app (ADR-017)
+# ==============================================================================
+# Activación (una sola vez, después de emitir el certificado comodín):
+#   1. DNS de hazte.app:  A  hazte.app  -> IP del VPS
+#                         A  *.hazte.app -> IP del VPS
+#   2. Certificado comodín (validación DNS-01):
+#        CERTBOT_EMAIL=tu@correo DNS_PROVIDER=cloudflare sudo -E bash infrastructure/docker/issue-wildcard-cert.sh hazte.app
+#   3. cp infrastructure/docker/nginx/conf.d/hazte.app.conf.example \
+#         infrastructure/docker/nginx/conf.d/hazte.app.conf
+#   4. docker exec sofia-edge-router nginx -t && docker exec sofia-edge-router nginx -s reload
+#
+# Un cliente nuevo NO requiere tocar este archivo: el slug se resuelve en el Control Plane
+# (/api/v1/tenants/resolve/$host), que devuelve el X-Odoo-dbfilter de su base sofia_tenant_<slug>.
+# .app está en la lista HSTS preload: los navegadores solo aceptan HTTPS en este dominio.
+# ==============================================================================
+
+# hazte.app (raíz) -> sitio comercial
+server {
+    listen 443 ssl;
+    server_name hazte.app www.hazte.app;
+
+    ssl_certificate /etc/letsencrypt/live/hazte.app/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/hazte.app/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    return 301 https://sofiaerp.com$request_uri;
+}
+
+# <slug>.hazte.app -> ERP del cliente
+server {
+    listen 443 ssl;
+    server_name *.hazte.app;
+    # Gestor de bases de Odoo nunca expuesto a Internet (ADR-016)
+    location ^~ /web/database { return 404; }
+
+    ssl_certificate /etc/letsencrypt/live/hazte.app/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/hazte.app/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+
+    # Webhook de pedidos Mercado Wanka -> Odoo del tenant (firmado con HMAC, ADR-016)
+    location ^~ /api/sofia_marketplace/ {
+        auth_request /_sofia_resolve_tenant;
+        auth_request_set $dynamic_dbfilter $upstream_http_x_odoo_dbfilter;
+        proxy_pass http://odoo_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Odoo-dbfilter $dynamic_dbfilter;
+    }
+
+    location /api/ {
+        proxy_pass http://control_plane_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+
+    location = /_sofia_resolve_tenant {
+        internal;
+        proxy_pass http://control_plane_backend/api/v1/tenants/resolve/$host;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $host;
+    }
+
+    # Redirección amigable de /login hacia /web/login
+    location = /login {
+        return 301 /web/login;
+    }
+
+    # Manejo amigable de tenants suspendidos y subdominios inexistentes:
+    # - 403 (Tenant suspendido por falta de pago): redirige a pantalla elegante de renovación
+    # - 401/404/500 (Subdominio inexistente): redirige al login central
+    error_page 403 =302 https://sofiaerp.com/cuenta-suspendida?tenant=$host;
+    error_page 401 404 500 =302 https://sofiaerp.com/login;
+
+    # WebSockets en tiempo real para Odoo 20 (chat, notificaciones, POS)
+    location /websocket {
+        auth_request /_sofia_resolve_tenant;
+        auth_request_set $dynamic_dbfilter $upstream_http_x_odoo_dbfilter;
+
+        proxy_pass http://odoo_websocket;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Odoo-dbfilter $dynamic_dbfilter;
+        proxy_read_timeout 3600s;
+    }
+
+    location / {
+        auth_request /_sofia_resolve_tenant;
+        auth_request_set $dynamic_dbfilter $upstream_http_x_odoo_dbfilter;
+
+        proxy_pass http://odoo_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Odoo-dbfilter $dynamic_dbfilter;
+
+        proxy_connect_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_read_timeout 300s;
+        proxy_buffer_size 128k;
+        proxy_buffers 4 256k;
+        proxy_busy_buffers_size 256k;
+    }
+
+    location ~* /web/static/ {
+        proxy_pass http://odoo_backend;
+        proxy_set_header X-Odoo-dbfilter "";  # Nunca reenviar un X-Odoo-dbfilter enviado por el cliente
+        proxy_cache_valid 200 60m;
+        proxy_buffering on;
+        expires 7d;
+        add_header Cache-Control "public, no-transform";
+    }
+}

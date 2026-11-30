@@ -5,6 +5,8 @@ Incluye Pantalla de Login de Superadministrador con autenticación JWT y Argon2i
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
+from app.core.domains import platform_domain, tenant_domain
+
 admin_ui_router = APIRouter()
 
 HTML_CONTENT = """<!DOCTYPE html>
@@ -127,7 +129,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         </div>
         
         <div class="flex items-center gap-2.5">
-          <a href="https://gateway.sofiaerp.com" target="_blank" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">
+          <a href="https://gateway.__PLATFORM_DOMAIN__" target="_blank" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">
             <i class="fa-solid fa-tower-broadcast"></i> Sofia Gateway
           </a>
           <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-md bg-white/15 text-xs font-medium text-white">
@@ -321,7 +323,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Subdominio (Slug de Acceso) *</label>
           <div class="flex items-center rounded-xl border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-600 transition">
             <input type="text" id="t-slug" required placeholder="avantgarde" onkeyup="sanitizeSlug(this)" class="flex-1 px-3.5 py-2.5 text-sm outline-hidden border-none">
-            <span class="bg-slate-100 px-3 py-2.5 text-xs text-slate-500 font-medium border-l border-slate-200">.sofiaerp.com</span>
+            <span class="bg-slate-100 px-3 py-2.5 text-xs text-slate-500 font-medium border-l border-slate-200">.__TENANT_DOMAIN__</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-1">Solo letras minúsculas, números y guiones.</p>
         </div>
@@ -497,6 +499,7 @@ HTML_CONTENT = """<!DOCTYPE html>
   <!-- JAVASCRIPT DE AUTENTICACIÓN Y GESTIÓN                                      -->
   <!-- ========================================================================= -->
   <script>
+    const TENANT_DOMAIN = '__TENANT_DOMAIN__';  // ADR-017: dominio de los ERPs de clientes
     const TOKEN_KEY = 'sofia_admin_token';
     const EMAIL_KEY = 'sofia_admin_email';
 
@@ -620,7 +623,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         }
 
         tbody.innerHTML = tenants.map(t => {
-          const domainUrl = 'https://' + t.slug + '.sofiaerp.com';
+          const domainUrl = 'https://' + t.slug + '.' + TENANT_DOMAIN;
           let accessBadgeClass = 'bg-slate-50 text-slate-700 border-slate-200';
           let accessDotClass = 'bg-slate-400';
           let accessText = t.status;
@@ -730,7 +733,7 @@ HTML_CONTENT = """<!DOCTYPE html>
               <td class="px-5 py-4 font-semibold text-slate-900">${t.name}</td>
               <td class="px-5 py-4">
                 <a href="${domainUrl}" target="_blank" class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 font-medium">
-                  ${t.slug}.sofiaerp.com <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                  ${t.slug}.${TENANT_DOMAIN} <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                 </a>
               </td>
               <td class="px-5 py-4">
@@ -924,7 +927,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     function openDomainsModal(tenantId, tenantName, tenantSlug) {
       currentDomainsTenantId = tenantId;
       currentDomainsTenantName = tenantName;
-      document.getElementById('domains-tenant-title').innerText = `Empresa: ${tenantName} (${tenantSlug}.sofiaerp.com)`;
+      document.getElementById('domains-tenant-title').innerText = `Empresa: ${tenantName} (${tenantSlug}.${TENANT_DOMAIN})`;
       document.getElementById('input-new-domain').value = '';
       document.getElementById('modal-domains').classList.remove('hidden');
       loadTenantDomains(tenantId);
@@ -1100,7 +1103,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       currentBackupsTenantId = tenantId;
       currentBackupsTenantName = tenantName;
       currentBackupsTenantSlug = tenantSlug;
-      document.getElementById('backups-tenant-title').innerText = `Empresa: ${tenantName} (${tenantSlug}.sofiaerp.com)`;
+      document.getElementById('backups-tenant-title').innerText = `Empresa: ${tenantName} (${tenantSlug}.${TENANT_DOMAIN})`;
       document.getElementById('modal-backups').classList.remove('hidden');
       document.getElementById('backups-db-size').innerText = 'Consultando...';
       document.getElementById('backups-filestore-size').innerText = 'Filestore: --';
@@ -1415,4 +1418,4 @@ HTML_CONTENT = """<!DOCTYPE html>
 @admin_ui_router.get("/admin", response_class=HTMLResponse, summary="Panel Gráfico de Administración SaaS")
 async def get_admin_dashboard():
     """Retorna la interfaz web interactiva protegida con login para administración de clientes."""
-    return HTML_CONTENT
+    return HTML_CONTENT.replace("__TENANT_DOMAIN__", tenant_domain()).replace("__PLATFORM_DOMAIN__", platform_domain())

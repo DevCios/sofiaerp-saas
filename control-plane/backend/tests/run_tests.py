@@ -63,11 +63,10 @@ class TestOIDCPKCE(unittest.TestCase):
 
 class TestDomainResolver(unittest.TestCase):
     def test_subdomain_pattern(self):
-        match = DomainService.PLATFORM_DOMAIN_PATTERN.match("constructora.erp.sofiaerp.com")
-        self.assertIsNotNone(match)
-        self.assertEqual(match.group(1), "constructora")
-
-        self.assertIsNone(DomainService.PLATFORM_DOMAIN_PATTERN.match("external-site.com"))
+        from app.core.domains import slug_from_host
+        self.assertEqual(slug_from_host("constructora.erp.sofiaerp.com"), "constructora")
+        self.assertEqual(slug_from_host("constructora.hazte.app"), "constructora")
+        self.assertIsNone(slug_from_host("external-site.com"))
 
     def test_token_generation(self):
         token = DomainService.generate_verification_token()
