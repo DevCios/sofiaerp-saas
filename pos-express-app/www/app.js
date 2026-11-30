@@ -587,7 +587,7 @@ async function submitCheckout() {
   } finally {
     CHECKOUT_BUSY = false;
     btn.disabled = false;
-    btn.querySelector('span').textContent = 'Cobrar y Emitir SUNAT [F4]';
+    btn.querySelector('span').textContent = 'Cobrar';
   }
 }
 
