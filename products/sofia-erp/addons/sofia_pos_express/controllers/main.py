@@ -71,8 +71,14 @@ class PosExpressController(http.Controller):
     # -------------------------------------------------------------------------
     # Helpers de CORS y Token HMAC para POS Express Desktop (.exe) / Android (.apk)
     # -------------------------------------------------------------------------
+    @staticmethod
+    def _config_param(key):
+        """Lee un ir.config_parameter. Odoo 20 eliminó get_param(); se usa search() (compatible con todas las versiones)."""
+        param = request.env['ir.config_parameter'].sudo().search([('key', '=', key)], limit=1)
+        return (param.value or '') if param else ''
+
     def _allowed_origins(self):
-        extra = request.env['ir.config_parameter'].sudo().get_param('sofia_pos_express.allowed_origins') or ''
+        extra = self._config_param('sofia_pos_express.allowed_origins')
         return DEFAULT_APP_ORIGINS | {o.strip().rstrip('/') for o in extra.split(',') if o.strip()}
 
     def _cors_headers(self):
@@ -116,7 +122,7 @@ class PosExpressController(http.Controller):
             return {}
 
     def _signing_secret(self):
-        secret = request.env['ir.config_parameter'].sudo().get_param('database.secret')
+        secret = self._config_param('database.secret')
         if not secret:
             # Nunca firmar con un secreto conocido: fallar cerrado.
             raise RuntimeError('database.secret no configurado; no se pueden emitir/validar tokens POS.')
