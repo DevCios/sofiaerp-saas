@@ -29,6 +29,15 @@ function currencySym() {
   return (POS && POS.company_info && POS.company_info.currency_symbol) || 'S/';
 }
 
+// Solo los productos almacenables (Odoo 20: is_storable) controlan stock; servicios nunca están "Sin stock"
+
+function isStockTracked(p) {
+
+  return p.track_stock !== undefined ? !!p.track_stock : p.type === 'product';
+
+}
+
+
 function escapeHtml(val) {
   return String(val == null ? '' : val)
     .replace(/&/g, '&amp;')
@@ -282,14 +291,15 @@ function renderProducts() {
 
   document.getElementById('prodGrid').innerHTML = list.map(p => {
     const qty = Number(p.qty_available || 0);
-    const stockCls = qty <= 0 ? 'stock-zero' : qty <= 5 ? 'stock-low' : 'stock-ok';
+    const tracked = isStockTracked(p);
+    const stockCls = !tracked ? '' : qty <= 0 ? 'stock-zero' : qty <= 5 ? 'stock-low' : 'stock-ok';
     const stockTxt = qty <= 0 ? 'Sin stock' : `Stock: ${qty}`;
     return `
-      <button type="button" class="prod-card ${qty <= 0 ? 'prod-zero' : ''}" onclick="addToCart(${p.id})">
+      <button type="button" class="prod-card ${tracked && qty <= 0 ? 'prod-zero' : ''}" onclick="addToCart(${p.id})">
         <div class="prod-name">${escapeHtml(p.name)}</div>
         <div class="prod-meta">
           <span class="prod-price">${escapeHtml(sym)} ${Number(p.list_price || 0).toFixed(2)}</span>
-          <span class="prod-stock ${stockCls}">${stockTxt}</span>
+          ${tracked ? `<span class="prod-stock ${stockCls}">${stockTxt}</span>` : ''}
         </div>
       </button>
     `;
@@ -353,7 +363,7 @@ document.addEventListener('keydown', (e) => {
 function addToCart(prodId) {
   const prod = POS.catalog.find(p => p.id === prodId);
   if (!prod) return;
-  if (Number(prod.qty_available || 0) <= 0) {
+  if (isStockTracked(prod) && Number(prod.qty_available || 0) <= 0) {
     showToast(`Aviso: "${prod.name}" figura sin stock`, 'warn');
   }
   const ex = CART.find(i => i.product_id === prodId);
@@ -655,6 +665,8 @@ async function syncOfflineQueue(manual = false) {
 setInterval(() => syncOfflineQueue(false), 30000);
 
 function showTicket(t) {
+
+  if (t.stock_warning) showToast(t.stock_warning, 'warn');
   const sym = t.currency_symbol || 'S/';
   const rows = (t.lines || []).map(l => `
     <tr>
@@ -732,7 +744,7 @@ async function openHistoryModal() {
         <div><strong>${escapeHtml(tk.name)}</strong> · ${escapeHtml(tk.partner)}<br/><span style="font-size:12px;color:var(--muted)">${escapeHtml(tk.date)} · ${escapeHtml(sym)} ${Number(tk.amount || 0).toFixed(2)}</span></div>
         <div style="display:flex;gap:6px">
           <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${tk.id})">Ver</button>
-          ${tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" data-name="${escapeHtml(tk.name)}" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
+          ${!tk.reversed && tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" data-name="${escapeHtml(tk.name)}" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
         </div>
       </div>
     `).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';

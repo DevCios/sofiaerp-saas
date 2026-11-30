@@ -12,6 +12,14 @@ _logger = logging.getLogger(__name__)
 # Métodos de pago digitales que no admiten vuelto: siempre se cobra el monto exacto
 EXACT_PAYMENT_CODES = ('yape', 'plin')
 
+# Módulos de Odoo cuyos productos (xmlid) son técnicos: anticipos "Down Payment (POS)",
+# "Default Product (POS)", propinas, donaciones, tarjetas de regalo/recompensas, etc.
+TECHNICAL_PRODUCT_MODULES = (
+    'point_of_sale', 'pos_sale', 'pos_restaurant', 'pos_loyalty', 'pos_discount',
+    'sale', 'sale_loyalty', 'loyalty', 'website_sale', 'website_payment', 'payment',
+    'website_sale_loyalty', 'delivery', 'event_sale', 'website_event_sale',
+)
+
 
 class PosExpressSession(models.Model):
     _name = 'pos.express.session'
@@ -70,6 +78,7 @@ class PosExpressSession(models.Model):
     @api.depends(
         'opening_balance',
         'payment_ids.amount',
+        'payment_ids.payment_type',
         'payment_ids.journal_id.type',
         'cash_move_ids.amount',
         'cash_move_ids.move_type',
@@ -78,12 +87,14 @@ class PosExpressSession(models.Model):
         for session in self:
             t_cash = t_bank = t_other = 0.0
             for p in session.payment_ids:
+                # Devoluciones (NC cobradas) salen de la caja: restan
+                amt = -p.amount if p.payment_type == 'outbound' else p.amount
                 if p.journal_id.type == 'cash':
-                    t_cash += p.amount
+                    t_cash += amt
                 elif p.journal_id.type == 'bank':
-                    t_bank += p.amount
+                    t_bank += amt
                 else:
-                    t_other += p.amount
+                    t_other += amt
             net = sum(m.amount if m.move_type == 'in' else -m.amount for m in session.cash_move_ids)
             session.cash_real_transaction = t_cash
             session.cash_real_bank = t_bank
@@ -166,6 +177,22 @@ class PosExpressSession(models.Model):
         if any(k in nl for k in ('tarjeta', 'pos', 'visa', 'master', 'izipay', 'niubiz')):
             return 'card'
         return 'bank'
+
+    @api.model
+    def _pos_technical_product_ids(self):
+        """Productos técnicos creados por módulos de Odoo (anticipo, propina, producto POS por
+        defecto, donación, recompensas...) que nunca deben venderse desde POS Express."""
+        modules = TECHNICAL_PRODUCT_MODULES
+        data = self.env['ir.model.data'].sudo().search_read(
+            [('model', 'in', ('product.product', 'product.template')), ('module', 'in', modules)],
+            fields=['model', 'res_id'],
+        )
+        product_ids = {d['res_id'] for d in data if d['model'] == 'product.product'}
+        tmpl_ids = [d['res_id'] for d in data if d['model'] == 'product.template']
+        if tmpl_ids:
+            product_ids |= set(self.env['product.product'].sudo().with_context(active_test=False).search(
+                [('product_tmpl_id', 'in', tmpl_ids)]).ids)
+        return list(product_ids)
 
     @api.model
     def _get_stock_location(self, company, config=False):
@@ -361,19 +388,30 @@ class PosExpressSession(models.Model):
             sales.append({'id': j.id, 'name': j.name, 'code': j.code, 'code_type': code_type})
         sales.sort(key=lambda x: 0 if x['code_type'] == '03' else 1)
 
-        # Categorías y catálogo de productos (hasta 1500 para respuesta < 50ms)
-        categs = self.env['product.category'].sudo().search_read([], fields=['id', 'name'], order='name asc')
+        # Catálogo de productos (hasta 1500 para respuesta < 50ms), sin productos técnicos
         stock_loc = self._get_stock_location(company, config=config)
         prod_env = self.env['product.product'].sudo().with_company(company)
         if stock_loc:
             prod_env = prod_env.with_context(location=stock_loc.id)
 
-        products = prod_env.search_read(
-            [('sale_ok', '=', True), '|', ('company_id', '=', False), ('company_id', '=', company.id)],
-            fields=['id', 'name', 'list_price', 'qty_available', 'default_code', 'barcode', 'categ_id', 'type'],
-            limit=1500,
-            order='name asc',
-        )
+        domain = [('sale_ok', '=', True), '|', ('company_id', '=', False), ('company_id', '=', company.id)]
+        technical_ids = self._pos_technical_product_ids()
+        if technical_ids:
+            domain.append(('id', 'not in', technical_ids))
+        prod_fields = ['id', 'name', 'list_price', 'qty_available', 'default_code', 'barcode', 'categ_id', 'type']
+        has_storable = 'is_storable' in prod_env._fields
+        if has_storable:
+            prod_fields.append('is_storable')
+        products = prod_env.search_read(domain, fields=prod_fields, limit=1500, order='name asc')
+        for p in products:
+            # Solo los productos almacenables controlan stock (servicios/consumibles nunca están "Sin stock")
+            p['track_stock'] = bool(p.get('is_storable')) if has_storable else p.get('type') == 'product'
+
+        # Solo categorías que tienen productos vendibles en este POS
+        categ_ids = sorted({p['categ_id'][0] for p in products if p.get('categ_id')})
+        categs = self.env['product.category'].sudo().search_read(
+            [('id', 'in', categ_ids)], fields=['id', 'name'], order='name asc',
+        ) if categ_ids else []
 
         # Estadísticas del turno
         moves = self.env['account.move'].sudo().search([
@@ -579,70 +617,28 @@ class PosExpressSession(models.Model):
         move = self.env['account.move'].sudo().with_company(company).create(move_vals)
         move.action_post()
 
-        # Envío automático a SUNAT / Sofia Gateway sin bloquear el cobro si SUNAT está saturado
-        sunat_status = 'PENDIENTE'
-        sunat_msg = ''
-        if config.auto_send_sunat and hasattr(move, '_l10n_pe_edi_post_invoice'):
-            try:
-                edi_res = move._l10n_pe_edi_post_invoice() or {}
-                st = getattr(move, 'l10n_pe_edi_status', False)
-                if st == 'sent' or edi_res.get('success'):
-                    sunat_status = 'ACEPTADO'
-                elif edi_res.get('level') == 'danger':
-                    sunat_status = 'OBSERVADO / REVISAR'
-                    sunat_msg = str(edi_res.get('message') or '')[:160]
-                else:
-                    sunat_status = 'EN COLA'
-                    sunat_msg = str(edi_res.get('message') or 'Firmado localmente y encolado en Sofia Gateway.')[:160]
-            except Exception as exc:
-                _logger.warning("POS Express: aviso enviando %s a SUNAT: %s", move.name, exc)
-                sunat_status = 'EN COLA'
-                sunat_msg = str(exc)[:140]
+        # Orden deliberado: stock -> pagos -> SUNAT. Si stock o pagos fallan, todo se deshace
+        # ANTES de enviar el comprobante a SUNAT (nunca queda un CPE aceptado sin registro local).
 
-        # Rebaja de stock nativa Odoo 20
+        # Rebaja de stock nativa (Odoo 20: is_storable). Un fallo no bloquea la venta, pero se
+        # aísla en un savepoint y se informa en el ticket.
         picking_name = False
+        stock_warning = ''
         if config.auto_deduct_stock:
-            storable_lines = []
-            for cl in clean_lines:
-                p = cl['product']
-                if getattr(p, 'is_storable', False) or p.type == 'product':
-                    storable_lines.append((p, cl['qty']))
+            storable_lines = [(cl['product'], cl['qty']) for cl in clean_lines if self._pos_is_storable(cl['product'])]
             picking_type = config.picking_type_id or self.env['stock.picking.type'].sudo().search([
                 ('code', '=', 'outgoing'), ('warehouse_id.company_id', '=', company.id)
             ], limit=1)
-            if storable_lines and picking_type:
+            if storable_lines and not picking_type:
+                stock_warning = 'Stock no descontado: no hay operación de entrega configurada.'
+            elif storable_lines:
                 try:
-                    src_loc = self._get_stock_location(company, config=config) or picking_type.default_location_src_id
-                    dst_loc = partner.with_company(company).property_stock_customer or self.env.ref('stock.stock_location_customers')
-                    picking = self.env['stock.picking'].sudo().with_company(company).create({
-                        'picking_type_id': picking_type.id,
-                        'company_id': company.id,
-                        'partner_id': partner.id,
-                        'origin': f'{session.name} / {move.name}',
-                        'location_id': src_loc.id,
-                        'location_dest_id': dst_loc.id,
-                        'move_type': 'direct',
-                        'pos_express_session_id': session.id,
-                    })
-                    for prod, qty in storable_lines:
-                        self.env['stock.move'].sudo().with_company(company).create({
-                            'description_picking': prod.name,
-                            'company_id': company.id,
-                            'product_id': prod.id,
-                            'product_uom_qty': qty,
-                            'product_uom': prod.uom_id.id,
-                            'picking_id': picking.id,
-                            'location_id': src_loc.id,
-                            'location_dest_id': dst_loc.id,
-                        })
-                    picking.action_confirm()
-                    picking.action_assign()
-                    for sm in picking.move_ids:
-                        sm.quantity = sm.product_uom_qty
-                    picking.with_context(skip_backorder=True, skip_sms=True).button_validate()
-                    picking_name = picking.name
+                    with self.env.cr.savepoint():
+                        picking_name = self._pos_deduct_stock(
+                            company, config, session, partner, move, picking_type, storable_lines)
                 except Exception as exc:
                     _logger.warning("POS Express: no se pudo validar salida de stock para %s: %s", move.name, exc)
+                    stock_warning = 'Stock no descontado automáticamente; regularice el inventario.'
 
         # Registro y conciliación de pago(s) (Odoo 20: account_type)
         payment_breakdown = []
@@ -669,48 +665,135 @@ class PosExpressSession(models.Model):
                 to_pay.append((pj2, amt2))
 
             for pj, p_amt in to_pay:
-                pml = pj.inbound_payment_method_line_ids[:1]
-                Payment = self.env['account.payment'].sudo().with_company(company)
-                pay_vals = {
-                    'payment_type': 'inbound',
-                    'partner_type': 'customer',
-                    'partner_id': partner.id,
-                    'amount': p_amt,
-                    'currency_id': move.currency_id.id,
-                    'journal_id': pj.id,
-                    'company_id': company.id,
-                    'payment_method_line_id': pml.id if pml else False,
-                    'pos_express_session_id': session.id,
-                }
-                if note:
-                    if 'memo' in Payment._fields:
-                        pay_vals['memo'] = note
-                    elif 'ref' in Payment._fields:
-                        pay_vals['ref'] = note
-                payment = Payment.create(pay_vals)
-                payment.action_post()
+                self._pos_register_payment(move, pj, p_amt, session, note)
                 payment_breakdown.append(f'{pj.name}: {company.currency_id.symbol or "S/"} {p_amt:.2f}')
-                p_lines = payment.move_id.line_ids.filtered(
-                    lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable') and not l.reconciled
-                )
-                m_lines = move.line_ids.filtered(
-                    lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable') and not l.reconciled
-                )
-                if p_lines and m_lines:
-                    (p_lines + m_lines).reconcile()
 
-        return {
-            'success': True,
-            'ticket': self._serialize_ticket(
-                move,
-                config,
-                amount_paid=float(amount_paid or move.amount_total),
-                payment_summary=' + '.join(payment_breakdown),
-                picking_name=picking_name,
-                sunat_status=sunat_status,
-                sunat_msg=sunat_msg,
-            ),
+        # Envío automático a SUNAT / Sofia Gateway (último paso) sin bloquear el cobro si SUNAT está saturado
+        sunat_status = 'PENDIENTE'
+        sunat_msg = ''
+        if config.auto_send_sunat and hasattr(move, '_l10n_pe_edi_post_invoice'):
+            try:
+                edi_res = move._l10n_pe_edi_post_invoice() or {}
+                st = getattr(move, 'l10n_pe_edi_status', False)
+                if st == 'sent' or edi_res.get('success'):
+                    sunat_status = 'ACEPTADO'
+                elif edi_res.get('level') == 'danger':
+                    sunat_status = 'OBSERVADO / REVISAR'
+                    sunat_msg = str(edi_res.get('message') or '')[:160]
+                else:
+                    sunat_status = 'EN COLA'
+                    sunat_msg = str(edi_res.get('message') or 'Firmado localmente y encolado en Sofia Gateway.')[:160]
+            except Exception as exc:
+                _logger.warning("POS Express: aviso enviando %s a SUNAT: %s", move.name, exc)
+                sunat_status = 'EN COLA'
+                sunat_msg = str(exc)[:140]
+
+        ticket = self._serialize_ticket(
+            move,
+            config,
+            amount_paid=float(amount_paid or move.amount_total),
+            payment_summary=' + '.join(payment_breakdown),
+            picking_name=picking_name,
+            sunat_status=sunat_status,
+            sunat_msg=sunat_msg,
+        )
+        ticket['stock_warning'] = stock_warning
+        return {'success': True, 'ticket': ticket}
+
+    # -------------------------------------------------------------------------
+    # Stock y pagos (Odoo 20)
+    # -------------------------------------------------------------------------
+    @api.model
+    def _pos_is_storable(self, product):
+        if 'is_storable' in product._fields:
+            return bool(product.is_storable)
+        return product.type == 'product'
+
+    @api.model
+    def _pos_deduct_stock(self, company, config, session, partner, move, picking_type, storable_lines):
+        """Crea y valida la salida de almacén. Solo usa campos existentes en la versión instalada."""
+        src_loc = self._get_stock_location(company, config=config) or picking_type.default_location_src_id
+        dst_loc = partner.with_company(company).property_stock_customer or self.env.ref('stock.stock_location_customers')
+        Picking = self.env['stock.picking'].sudo().with_company(company)
+        picking_vals = {
+            'picking_type_id': picking_type.id,
+            'company_id': company.id,
+            'partner_id': partner.id,
+            'origin': f'{session.name} / {move.name}',
+            'location_id': src_loc.id,
+            'location_dest_id': dst_loc.id,
+            'pos_express_session_id': session.id,
         }
+        if 'move_type' in Picking._fields:
+            picking_vals['move_type'] = 'direct'
+        picking = Picking.create(picking_vals)
+        Move = self.env['stock.move'].sudo().with_company(company)
+        for prod, qty in storable_lines:
+            mvals = {
+                'company_id': company.id,
+                'product_id': prod.id,
+                'product_uom_qty': qty,
+                'picking_id': picking.id,
+                'location_id': src_loc.id,
+                'location_dest_id': dst_loc.id,
+            }
+            for fname, value in (('name', prod.display_name), ('description_picking', prod.name),
+                                 ('product_uom', prod.uom_id.id)):
+                if fname in Move._fields:
+                    mvals[fname] = value
+            Move.create(mvals)
+        picking.action_confirm()
+        picking.action_assign()
+        for sm in picking.move_ids:
+            sm.quantity = sm.product_uom_qty
+        res = picking.with_context(skip_backorder=True, skip_sms=True, skip_immediate=True).button_validate()
+        if picking.state != 'done':
+            raise ValueError(f'La salida {picking.name} quedó en estado {picking.state} ({res})')
+        return picking.name
+
+    @api.model
+    def _pos_is_reversed(self, move):
+        """True si la factura ya tiene una nota de crédito publicada (o Odoo la marcó 'reversed')."""
+        if move.payment_state == 'reversed':
+            return True
+        reversals = getattr(move, 'reversal_move_ids', None)
+        if reversals is None:
+            reversals = getattr(move, 'reversal_move_id', move.browse())
+        return bool(reversals.filtered(lambda r: r.state == 'posted'))
+
+    @api.model
+    def _pos_paid_journal(self, move):
+        """Diario con el que se cobró la factura (para devolver por el mismo medio), o False."""
+        if move.payment_state not in ('paid', 'in_payment', 'partial'):
+            return False
+        payments = getattr(move, 'matched_payment_ids', None)
+        if not payments and hasattr(move, '_get_reconciled_payments'):
+            payments = move._get_reconciled_payments()
+        if payments:
+            return payments[:1].journal_id
+        session = move.pos_express_session_id
+        return session.config_id.payment_journal_ids[:1] if session else False
+
+    @api.model
+    def _pos_register_payment(self, move, journal, amount, session, note=''):
+        """Registra el cobro con el asistente estándar de Odoo (account.payment.register): enlaza el
+        pago a la factura y la concilia aunque el diario no tenga cuenta de pagos pendientes."""
+        Register = self.env['account.payment.register'].sudo().with_company(move.company_id).with_context(
+            active_model='account.move', active_ids=move.ids)
+        vals = {
+            'journal_id': journal.id,
+            'amount': amount,
+            'payment_date': move.invoice_date or fields.Date.context_today(self),
+        }
+        pml = journal.inbound_payment_method_line_ids[:1]
+        if pml and 'payment_method_line_id' in Register._fields:
+            vals['payment_method_line_id'] = pml.id
+        if note and 'communication' in Register._fields:
+            vals['communication'] = note[:120]
+        wizard = Register.create(vals)
+        payments = wizard._create_payments()
+        payments.write({'pos_express_session_id': session.id})
+        return payments
 
     def _serialize_ticket(self, move, config=None, amount_paid=None, payment_summary='', picking_name=False, sunat_status='', sunat_msg=''):
         company = move.company_id
@@ -799,6 +882,7 @@ class PosExpressSession(models.Model):
             'partner': m.partner_id.name,
             'amount': round(m.amount_total, 2),
             'payment_state': m.payment_state,
+            'reversed': self._pos_is_reversed(m),
             'sunat_status': getattr(m, 'l10n_pe_edi_status', '') or 'queued',
         } for m in moves]
 
@@ -807,7 +891,7 @@ class PosExpressSession(models.Model):
         move = self._pos_get_move(move_id)
         if not move or move.move_type != 'out_invoice':
             return {'error': 'Comprobante no encontrado.'}
-        if move.state != 'posted' or move.payment_state == 'reversed':
+        if move.state != 'posted' or self._pos_is_reversed(move):
             return {'error': 'El comprobante no se puede anular o ya fue anulado.'}
         session, err = self._pos_get_session(session_id)
         if err:
@@ -819,7 +903,22 @@ class PosExpressSession(models.Model):
         }
         if 'l10n_pe_edi_refund_reason' in self.env['account.move']._fields:
             vals['l10n_pe_edi_refund_reason'] = '01'
-        cn = move.sudo().with_company(move.company_id)._reverse_moves([vals], cancel=True)
+        move = move.sudo().with_company(move.company_id)
+        paid_journal = self._pos_paid_journal(move)
+        # NC estándar (sin cancel=True: una factura ya cobrada no puede conciliarse contra la NC)
+        cn = move._reverse_moves([vals], cancel=False)
+        if cn.state == 'draft':
+            cn.action_post()
+        if paid_journal:
+            # Venta cobrada: devolver el dinero por el mismo medio de pago, registrado en el turno
+            # (el efectivo esperado del arqueo disminuye).
+            self._pos_register_payment(cn, paid_journal, cn.amount_total, session, vals['ref'])
+        else:
+            # Venta sin cobrar: la NC cancela la cuenta por cobrar de la factura
+            lines = (move.line_ids + cn.line_ids).filtered(
+                lambda l: l.account_id.account_type == 'asset_receivable' and not l.reconciled)
+            if lines:
+                lines.reconcile()
         if cn and hasattr(cn, '_l10n_pe_edi_post_invoice'):
             try:
                 cn._l10n_pe_edi_post_invoice()

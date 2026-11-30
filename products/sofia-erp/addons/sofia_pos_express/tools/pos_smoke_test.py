@@ -1,0 +1,146 @@
+# -*- coding: utf-8 -*-
+"""
+Prueba de humo de POS Express contra el Odoo real (ejecutar con `odoo shell`).
+
+- Recorre todos los flujos de la API: datos del turno, clientes DNI/RUC, cobro (efectivo y
+  Yape), ticket, historial, movimiento de caja, nota de crédito y cálculo de arqueo.
+- NUNCA envía nada a SUNAT (se reemplaza _l10n_pe_edi_post_invoice en memoria) y al final
+  hace ROLLBACK: no deja facturas, pagos, clientes ni movimientos en la base.
+- Única huella posible: saltos en secuencias estándar (p. ej. nombre de albaranes).
+
+Uso (VPS, carpeta infrastructure/docker):
+  docker compose exec -T odoo-runtime sh -c 'odoo shell -c /etc/odoo/odoo.conf --db_host pgbouncer \
+    --db_port 5432 --db_user "$USER" --db_password "$PASSWORD" -d sofia_tenant_sofiaerp --no-http' \
+    < ../../products/sofia-erp/addons/sofia_pos_express/tools/pos_smoke_test.py
+"""
+import traceback
+
+RESULTS = []
+
+
+def check(name, fn):
+    try:
+        with env.cr.savepoint():  # noqa: F821 (env lo inyecta odoo shell)
+            detail = fn()
+        RESULTS.append(('OK', name, detail or ''))
+        return True
+    except Exception as exc:  # noqa: BLE001
+        tb = traceback.format_exc().strip().splitlines()
+        RESULTS.append(('FALLA', name, f'{type(exc).__name__}: {exc} | {" / ".join(tb[-4:])}'))
+        return False
+
+
+AccountMove = type(env['account.move'])  # noqa: F821
+_original_edi = getattr(AccountMove, '_l10n_pe_edi_post_invoice', None)
+if _original_edi:
+    AccountMove._l10n_pe_edi_post_invoice = lambda self: {'success': False, 'message': 'SMOKE TEST: no enviado a SUNAT'}
+
+try:
+    admin = env.ref('base.user_admin')  # noqa: F821
+    company = admin.company_id
+    S = env['pos.express.session'].with_user(admin).with_context(allowed_company_ids=[company.id])  # noqa: F821
+    cfg = env['pos.express.config'].sudo().ensure_default_config(company)  # noqa: F821
+    session = cfg.current_session_id or env['pos.express.session'].sudo().create(  # noqa: F821
+        {'config_id': cfg.id, 'user_id': admin.id})
+    state = {}
+
+    def t_data():
+        data = S.get_pos_data(session.id)
+        assert not data.get('error'), data.get('error')
+        state['data'] = data
+        tracked = sum(1 for p in data['catalog'] if p.get('track_stock'))
+        return (f"{len(data['catalog'])} productos ({tracked} con stock), {len(data['product_categories'])} categorías, "
+                f"{len(data['payment_methods'])} medios de pago {[m['code'] for m in data['payment_methods']]}, "
+                f"{len(data['sales_journals'])} diarios de venta")
+
+    def t_customer_dni():
+        res = S.consult_and_create_customer('43592885')
+        assert not res.get('error'), res.get('error')
+        state['customer'] = res
+        return f"{res['name']} ({res['vat']}) existe={res.get('exists')}"
+
+    def t_customer_ruc():
+        res = S.consult_and_create_customer('20100070970')
+        assert not res.get('error'), res.get('error')
+        return f"{res['name']} ({res['vat']})"
+
+    def _checkout(code):
+        data = state['data']
+        prods = [p for p in data['catalog'] if p['list_price'] > 0]
+        assert prods, 'No hay productos con precio > 0'
+        pm = next((m for m in data['payment_methods'] if m['code'] == code), None)
+        assert pm, f'No hay medio de pago {code}'
+        sj = next((j for j in data['sales_journals'] if j['code_type'] == '03'), None)
+        res = S.submit_checkout(
+            session_id=session.id, partner_id=False,
+            lines=[{'product_id': prods[0]['id'], 'qty': 1}], amount_paid=prods[0]['list_price'] + 10,
+            doc_type_code='03', payment_journal_id=pm['id'], sales_journal_id=sj and sj['id'],
+            client_uuid=f'smoke-test-{code}-0001',
+        )
+        assert res.get('success'), res.get('error')
+        tk = res['ticket']
+        move = env['account.move'].browse(tk['move_id'])  # noqa: F821
+        state.setdefault('moves', []).append(move)
+        return (f"{tk['name']} total={tk['amount_total']} pagado={tk['amount_paid']} vuelto={tk['change']} "
+                f"payment_state={move.payment_state} stock={tk.get('stock_picking') or '-'} "
+                f"aviso_stock={tk.get('stock_warning') or '-'} qr={'sí' if tk.get('qr_image') else 'NO'}")
+
+    def t_idempotency():
+        move = state['moves'][0]
+        res = S.submit_checkout(
+            session_id=session.id, partner_id=False, lines=[{'product_id': 1, 'qty': 1}], amount_paid=0,
+            doc_type_code='03', payment_journal_id=False, sales_journal_id=False,
+            client_uuid='smoke-test-cash-0001')
+        assert res.get('duplicate') and res['ticket']['move_id'] == move.id, res
+        return 'reintento devuelve el mismo comprobante'
+
+    def t_history():
+        tickets = S.search_tickets(session_id=session.id)
+        detail = S.get_ticket_data(state['moves'][0].id)
+        assert detail.get('ticket'), detail
+        return f'{len(tickets)} comprobantes en el turno; reimpresión OK'
+
+    def t_cash_move():
+        res = env['pos.express.cash.move'].with_user(admin).with_context(  # noqa: F821
+            allowed_company_ids=[company.id]).register_cash_move(session.id, 5.0, 'in', 'smoke test')
+        assert res.get('success'), res
+        return f"esperado en caja={res['cash_expected']}"
+
+    def t_credit_note():
+        move = state['moves'][0]
+        before = session.cash_real_expected
+        res = S.create_credit_note(move.id, session.id, 'smoke test')
+        assert res.get('success'), res
+        session.invalidate_recordset()
+        return (f"{res['credit_note_name']} monto={res['refund_amount']} "
+                f"caja antes={before} después={session.cash_real_expected} "
+                f"anulada_en_historial={S._pos_is_reversed(move)}")
+
+    check('Datos del turno (catálogo, pagos, diarios)', t_data)
+    check('Cliente por DNI', t_customer_dni)
+    check('Cliente por RUC', t_customer_ruc)
+    if 'data' in state:
+        codes = [m['code'] for m in state['data']['payment_methods']]
+        if 'cash' in codes:
+            check('Cobro en efectivo (con vuelto)', lambda: _checkout('cash'))
+        else:
+            RESULTS.append(('AVISO', 'Cobro en efectivo', 'no hay diario de efectivo en la caja'))
+        for code in ('yape', 'plin'):
+            if code in codes:
+                check(f'Cobro con {code} (monto exacto)', lambda c=code: _checkout(c))
+        if state.get('moves'):
+            # La idempotencia usa el uuid del cobro en efectivo; si no hubo efectivo se omite
+            if 'cash' in codes:
+                check('Idempotencia (reintento)', t_idempotency)
+            check('Historial y reimpresión', t_history)
+            check('Movimiento de caja', t_cash_move)
+            check('Nota de crédito', t_credit_note)
+finally:
+    if _original_edi:
+        AccountMove._l10n_pe_edi_post_invoice = _original_edi
+    env.cr.rollback()  # noqa: F821
+
+print('\n========== POS EXPRESS SMOKE TEST (sin cambios en la base) ==========')
+for status, name, detail in RESULTS:
+    print(f'[{status}] {name}: {detail}')
+print('======================================================================')
