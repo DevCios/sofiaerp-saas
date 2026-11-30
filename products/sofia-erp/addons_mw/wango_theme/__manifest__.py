@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'WanGO Theme (Falabella Style)',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.0.1',
     'summary': 'Custom Ecommerce Theme mimicking Falabella header',
     'description': 'A completely clean module providing the Falabella.com top search bar, menu, and bottom link bar layout.',
     'category': 'Theme/eCommerce',

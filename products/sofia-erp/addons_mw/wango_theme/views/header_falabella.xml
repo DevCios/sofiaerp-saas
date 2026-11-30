@@ -9,6 +9,8 @@
         </xpath>
         <xpath expr="//header" position="replace">
             <header id="top" data-anchor="true" data-name="Header" class="falabella-header-wrapper bg-white border-bottom o_header_standard">
+                <!-- Requerido por website/auto_hide_menu.js (Odoo 20): sin .top_menu dentro de header#top lanza TypeError en todas las páginas -->
+                <ul class="top_menu d-none" aria-hidden="true"/>
                 
                 <style type="text/css">
                     <![CDATA[

@@ -4,6 +4,8 @@
     <template id="sofia_header" inherit_id="website.layout" name="SOFIA ERP Header Odoo Style">
         <xpath expr="//header" position="replace">
             <header id="top" class="odoo-style-header">
+                <!-- Requerido por website/auto_hide_menu.js (Odoo 20): sin .top_menu dentro de header#top lanza TypeError en todas las páginas -->
+                <ul class="top_menu d-none" aria-hidden="true"/>
                 
                 <!-- Estilos embebidos directos para garantizar carga 100% libre de caché y colisiones -->
                 <style>
