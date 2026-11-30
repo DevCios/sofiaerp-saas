@@ -1,0 +1,125 @@
+# -*- coding: utf-8 -*-
+"""Pruebas de seguridad e integridad de POS Express (acceso, idempotencia, precios, QR)."""
+from odoo.tests import TransactionCase, tagged
+
+from ..controllers.main import _user_can_use_pos
+
+
+@tagged('post_install', '-at_install', 'sofia_pos_express')
+class TestPosExpressSecurity(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.company = cls.env.company
+        cls.cashier_group = cls.env.ref('sofia_pos_express.group_pos_express_user')
+        Users = cls.env['res.users'].with_context(no_reset_password=True)
+        group_field = 'group_ids' if 'group_ids' in Users._fields else 'groups_id'
+        cls.cashier = Users.create({
+            'name': 'Cajero Test', 'login': 'cajero_pos_test',
+            'company_id': cls.company.id, 'company_ids': [(6, 0, cls.company.ids)],
+            group_field: [(6, 0, [cls.cashier_group.id])],
+        })
+        cls.other_cashier = Users.create({
+            'name': 'Otro Cajero', 'login': 'otro_cajero_pos_test',
+            'company_id': cls.company.id, 'company_ids': [(6, 0, cls.company.ids)],
+            group_field: [(6, 0, [cls.cashier_group.id])],
+        })
+        cls.internal_no_group = Users.create({
+            'name': 'Interno sin grupo', 'login': 'interno_pos_test',
+            'company_id': cls.company.id, 'company_ids': [(6, 0, cls.company.ids)],
+            group_field: [(6, 0, [cls.env.ref('base.group_user').id])],
+        })
+        cls.portal = Users.create({
+            'name': 'Portal', 'login': 'portal_pos_test',
+            'company_id': cls.company.id, 'company_ids': [(6, 0, cls.company.ids)],
+            group_field: [(6, 0, [cls.env.ref('base.group_portal').id])],
+        })
+        cls.config = cls.env['pos.express.config'].sudo().ensure_default_config(cls.company)
+        cls.config.user_id = cls.cashier
+        cls.session = cls.env['pos.express.session'].sudo().create({
+            'config_id': cls.config.id, 'user_id': cls.cashier.id,
+        })
+
+    def _model(self, user):
+        return self.env['pos.express.session'].with_user(user).with_context(
+            allowed_company_ids=[self.company.id])
+
+    def test_only_internal_cashiers_can_use_api(self):
+        self.assertTrue(_user_can_use_pos(self.cashier))
+        self.assertFalse(_user_can_use_pos(self.portal))
+        self.assertFalse(_user_can_use_pos(self.internal_no_group))
+
+    def test_session_assigned_to_other_cashier_is_denied(self):
+        session, err = self._model(self.other_cashier)._pos_get_session(self.session.id)
+        self.assertFalse(session)
+        self.assertTrue(err)
+        res = self._model(self.other_cashier).close_session_from_pos(self.session.id, 0.0)
+        self.assertIn('error', res)
+        self.assertEqual(self.session.state, 'opened')
+
+    def test_owner_can_access_session(self):
+        session, err = self._model(self.cashier)._pos_get_session(self.session.id)
+        self.assertEqual(session, self.session)
+        self.assertIsNone(err)
+
+    def test_invalid_session_id(self):
+        session, err = self._model(self.cashier)._pos_get_session('abc')
+        self.assertFalse(session)
+        self.assertTrue(err)
+
+    def test_credit_note_rejects_non_pos_invoice(self):
+        partner = self.env['res.partner'].create({'name': 'Cliente Web'})
+        move = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': partner.id,
+            'invoice_line_ids': [(0, 0, {'name': 'Item', 'quantity': 1, 'price_unit': 10})],
+        })
+        res = self._model(self.cashier).create_credit_note(move.id, self.session.id)
+        self.assertEqual(res.get('error'), 'Comprobante no encontrado.')
+
+    def test_client_uuid_validation(self):
+        res = self._model(self.cashier).submit_checkout(
+            session_id=self.session.id, partner_id=False,
+            lines=[{'product_id': 0, 'qty': 1}], amount_paid=0,
+            doc_type_code='03', payment_journal_id=False, sales_journal_id=False,
+            client_uuid='bad uuid; drop',
+        )
+        self.assertEqual(res.get('error'), 'Identificador de venta inválido.')
+
+    def test_rejects_non_positive_qty(self):
+        product = self.env['product.product'].create({'name': 'Prod POS', 'list_price': 10.0, 'sale_ok': True})
+        res = self._model(self.cashier).submit_checkout(
+            session_id=self.session.id, partner_id=False,
+            lines=[{'product_id': product.id, 'qty': -3, 'price': 10.0}], amount_paid=0,
+            doc_type_code='03', payment_journal_id=False, sales_journal_id=False,
+        )
+        self.assertIn('error', res)
+
+    def test_existing_client_uuid_returns_same_move(self):
+        partner = self.env['res.partner'].create({'name': 'Cliente POS', 'vat': '12345678'})
+        move = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': partner.id,
+            'pos_express_session_id': self.session.id,
+            'pos_express_client_uuid': '11111111-2222-4333-8444-555555555555',
+            'invoice_line_ids': [(0, 0, {'name': 'Item', 'quantity': 1, 'price_unit': 10})],
+        })
+        res = self._model(self.cashier).submit_checkout(
+            session_id=self.session.id, partner_id=partner.id,
+            lines=[{'product_id': 1, 'qty': 1}], amount_paid=10,
+            doc_type_code='03', payment_journal_id=False, sales_journal_id=False,
+            client_uuid='11111111-2222-4333-8444-555555555555',
+        )
+        self.assertTrue(res.get('duplicate'))
+        self.assertEqual(res['ticket']['move_id'], move.id)
+
+    def test_sunat_qr_payload_format(self):
+        partner = self.env['res.partner'].create({'name': 'Cliente QR', 'vat': '12345678'})
+        move = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': partner.id,
+            'invoice_line_ids': [(0, 0, {'name': 'Item', 'quantity': 1, 'price_unit': 10})],
+        })
+        payload = self.env['pos.express.session']._build_sunat_qr_payload(move)
+        parts = payload.split('|')
+        self.assertTrue(payload.endswith('|'))
+        self.assertEqual(len(parts), 10)  # 9 campos + separador final
+        self.assertEqual(parts[8], '12345678')

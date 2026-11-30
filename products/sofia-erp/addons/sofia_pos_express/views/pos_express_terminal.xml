@@ -335,7 +335,19 @@
                 let DOC_TYPE = '03';
                 let PAY_JOURNAL_ID = null;
                 let CUSTOMER = null;
+                let CHECKOUT_BUSY = false;
+                let PENDING_UUID = null; // se mantiene en reintentos del mismo carrito (idempotencia)
                 let toastTimer = null;
+
+                function newClientUuid() {
+                    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+                    const b = new Uint8Array(16);
+                    window.crypto.getRandomValues(b);
+                    b[6] = (b[6] & 0x0f) | 0x40;
+                    b[8] = (b[8] & 0x3f) | 0x80;
+                    const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+                    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+                }
 
                 function escapeHtml(val) {
                     return String(val == null ? '' : val)
@@ -480,7 +492,7 @@
                     }
                     if (document.querySelector('.modal-bg:not(.hidden)')) return;
                     if (e.key === 'F2') { e.preventDefault(); const inp = document.getElementById('searchInput'); if (inp) { inp.focus(); inp.select(); } }
-                    else if (e.key === 'F4') { e.preventDefault(); submitCheckout(); }
+                    else if (e.key === 'F4') { e.preventDefault(); if (!e.repeat) submitCheckout(); }
                     else if (e.key === 'F8') { e.preventDefault(); const c = document.getElementById('custDocInput'); if (c) { c.focus(); c.select(); } }
                 });
 
@@ -514,6 +526,7 @@
                 }
 
                 function renderCart() {
+                    PENDING_UUID = null;
                     const sym = POS.company_info.currency_symbol || 'S/';
                     const el = document.getElementById('cartLines');
                     el.innerHTML = CART.map((item, idx) => `
@@ -584,6 +597,8 @@
                 }
 
                 async function submitCheckout() {
+                    // Evita doble cobro (F4 repetido, doble clic) mientras hay una emisión en curso
+                    if (CHECKOUT_BUSY) return;
                     if (!CART.length) { showToast('Agrega al menos un producto al carrito.', 'warn'); return; }
                     const tot = cartTotalAmount();
                     const rawPaid = document.getElementById('paidInput').value.trim();
@@ -591,11 +606,12 @@
                     if (rawPaid && activePay && activePay.code === 'cash') {
                         const entered = parseFloat(rawPaid) || 0;
                         if (entered + 0.001 < tot) {
-                            showToast(`Efectivo insuficiente: faltan S/ ${(tot - entered).toFixed(2)}`, 'err');
+                            showToast(`Efectivo insuficiente: faltan ${POS.company_info.currency_symbol || 'S/'} ${(tot - entered).toFixed(2)}`, 'err');
                             document.getElementById('paidInput').focus();
                             return;
                         }
                     }
+                    CHECKOUT_BUSY = true;
                     const btn = document.getElementById('btnPay');
                     btn.disabled = true; btn.querySelector('span').textContent = 'Emitiendo comprobante...';
                     try {
@@ -609,7 +625,8 @@
                             doc_type_code: DOC_TYPE,
                             payment_journal_id: PAY_JOURNAL_ID,
                             sales_journal_id: sj ? sj.id : null,
-                            note: (document.getElementById('payRefInput').value || '').trim()
+                            note: (document.getElementById('payRefInput').value || '').trim(),
+                            client_uuid: PENDING_UUID || (PENDING_UUID = newClientUuid())
                         });
                         if (res.error) { showToast(res.error, 'err'); return; }
                         CART = [];
@@ -619,7 +636,10 @@
                         renderCart();
                         showTicket(res.ticket);
                         boot();
+                    } catch (err) {
+                        showToast('No se pudo emitir: revisa tu conexión e inténtalo de nuevo.', 'err');
                     } finally {
+                        CHECKOUT_BUSY = false;
                         btn.disabled = false; btn.querySelector('span').textContent = 'Cobrar y Emitir SUNAT [F4]';
                     }
                 }
@@ -637,7 +657,9 @@
                         ? `<div>Op. Inafecta (NRUS): ${escapeHtml(sym)} ${Number(t.amount_total).toFixed(2)}</div>`
                         : `<div>Op. Gravada: ${escapeHtml(sym)} ${Number(t.amount_untaxed).toFixed(2)}</div><div>IGV 18%: ${escapeHtml(sym)} ${Number(t.amount_tax).toFixed(2)}</div>`;
                     const cpeUrl = t.cpe_url || 'https://apisunat.pro/consulta';
-                    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(cpeUrl)}`;
+                    const qrHtml = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(t.qr_image || '')
+                        ? `<img class="tk-qr" src="${t.qr_image}" alt="QR SUNAT ${escapeHtml(t.name)}"/>`
+                        : '';
                     document.getElementById('ticketContent').innerHTML = `
                         <div class="center">
                             <strong>${escapeHtml(t.company_name)}</strong><br/>
@@ -663,7 +685,7 @@
                         ${t.payment_summary ? `<div>Pago: ${escapeHtml(t.payment_summary)}</div>` : ''}
                         <hr/>
                         <div class="center" style="font-size:10.5px">
-                            <img class="tk-qr" src="${qrSrc}" alt="QR Consulta SUNAT" onerror="this.style.display='none'"/>
+                            ${qrHtml}
                             ${escapeHtml(t.ticket_footer || '')}<br/>
                             ${t.yape_info ? `<strong>${escapeHtml(t.yape_info)}</strong><br/>` : ''}
                             Consulta: ${escapeHtml(cpeUrl)}
@@ -699,7 +721,7 @@
                             </div>
                             <div style="display:flex;gap:6px">
                                 <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${tk.id})">Ver</button>
-                                ${tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" onclick="voidDoc(${tk.id}, '${escapeHtml(tk.name)}')">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
+                                ${tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" data-name="${escapeHtml(tk.name)}" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
                             </div>
                         </div>
                     `).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
@@ -741,7 +763,7 @@
                         note: document.getElementById('clNote').value
                     });
                     if (res.error) { showToast(res.error, 'err'); return; }
-                    showToast(`Turno ${res.session_name} cerrado. Diferencia: S/ ${Number(res.difference || 0).toFixed(2)}`, 'ok');
+                    showToast(`Turno ${res.session_name} cerrado. Diferencia: ${POS.company_info.currency_symbol || 'S/'} ${Number(res.difference || 0).toFixed(2)}`, 'ok');
                     setTimeout(() => { window.location.href = BACK_URL; }, 1000);
                 }
 

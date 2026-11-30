@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
+import base64
 import datetime
 import logging
+import re
 import urllib.parse
 
 from odoo import api, fields, models
@@ -103,6 +105,49 @@ class PosExpressSession(models.Model):
         }
 
     # -------------------------------------------------------------------------
+    # Control de acceso de la API (todas las rutas usan sudo para escribir)
+    # -------------------------------------------------------------------------
+    @api.model
+    def _pos_is_manager(self):
+        return self.env.user.has_group('sofia_pos_express.group_pos_express_manager')
+
+    @api.model
+    def _pos_user_can_use_config(self, config):
+        """La caja debe ser de la empresa activa y, si tiene cajero asignado, de este usuario."""
+        if not config or config.company_id != self.env.company:
+            return False
+        if config.user_id and config.user_id != self.env.user and not self._pos_is_manager():
+            return False
+        return True
+
+    @api.model
+    def _pos_get_session(self, session_id, require_open=True):
+        """Devuelve (session, None) o (None, mensaje). Valida empresa, cajero y estado del turno."""
+        try:
+            sid = int(session_id)
+        except (TypeError, ValueError):
+            return None, 'Turno inválido.'
+        session = self.sudo().browse(sid)
+        if not session.exists() or not self._pos_user_can_use_config(session.config_id):
+            return None, 'Turno no encontrado.'
+        if require_open and session.state != 'opened':
+            return None, 'El turno de caja se encuentra cerrado.'
+        return session, None
+
+    @api.model
+    def _pos_get_move(self, move_id):
+        """Solo comprobantes emitidos desde POS Express en un turno accesible por el usuario."""
+        try:
+            mid = int(move_id)
+        except (TypeError, ValueError):
+            return None
+        move = self.env['account.move'].sudo().browse(mid)
+        if not move.exists() or move.company_id != self.env.company or not move.pos_express_session_id:
+            return None
+        session, _err = self._pos_get_session(move.pos_express_session_id.id, require_open=False)
+        return move if session else None
+
+    # -------------------------------------------------------------------------
     # Helpers internos (Odoo 20 + SUNAT + NRUS)
     # -------------------------------------------------------------------------
     @api.model
@@ -164,14 +209,57 @@ class PosExpressSession(models.Model):
         })
         return f'https://apisunat.pro/consulta?{params}'
 
+    @api.model
+    def _build_sunat_qr_payload(self, move):
+        """Contenido del QR según formato SUNAT para representación impresa de CPE:
+        RUC|TIPO|SERIE|NUMERO|MTO IGV|MTO TOTAL|FECHA|TIPO DOC ADQ|NRO DOC ADQ|
+        """
+        company = move.company_id
+        doc_type = move.l10n_latam_document_type_id.code if move.l10n_latam_document_type_id else '03'
+        parts = (move.name or '').replace(' ', '').split('-')
+        serie = parts[-2][-4:].upper() if len(parts) >= 2 else ''
+        numero = parts[-1] if len(parts) >= 2 else ''
+        issue_date = (move.invoice_date or fields.Date.context_today(self)).strftime('%Y-%m-%d')
+        partner = move.partner_id
+        id_type = getattr(partner, 'l10n_latam_identification_type_id', False)
+        cust_type = getattr(id_type, 'l10n_pe_vat_code', False) or ('6' if len(partner.vat or '') == 11 else '1')
+        return '|'.join([
+            (company.vat or '').strip(),
+            doc_type,
+            serie,
+            numero,
+            f'{move.amount_tax:.2f}',
+            f'{move.amount_total:.2f}',
+            issue_date,
+            str(cust_type),
+            (partner.vat or '').strip(),
+        ]) + '|'
+
+    @api.model
+    def _build_qr_image(self, payload):
+        """PNG del QR como data URI, generado en el servidor (sin enviar datos a terceros)."""
+        png = None
+        try:
+            png = self.env['ir.actions.report'].barcode('QR', payload, width=180, height=180)
+        except Exception:
+            try:
+                import io
+                import qrcode
+                buf = io.BytesIO()
+                qrcode.make(payload, box_size=4, border=1).save(buf, format='PNG')
+                png = buf.getvalue()
+            except Exception as exc:
+                _logger.warning("POS Express: no se pudo generar QR: %s", exc)
+        return 'data:image/png;base64,' + base64.b64encode(png).decode('ascii') if png else ''
+
     # -------------------------------------------------------------------------
     # API: get_pos_data (carga ultracompacta para el terminal /pos_express)
     # -------------------------------------------------------------------------
     @api.model
     def get_pos_data(self, session_id):
-        session = self.sudo().browse(int(session_id))
-        if not session.exists() or session.state != 'opened':
-            return {'error': 'Turno no encontrado o cerrado.'}
+        session, err = self._pos_get_session(session_id)
+        if err:
+            return {'error': err}
 
         config = session.config_id
         company = config.company_id
@@ -291,22 +379,45 @@ class PosExpressSession(models.Model):
         note=False,
         second_payment_journal_id=False,
         second_payment_amount=0.0,
+        client_uuid=False,
     ):
-        session = self.sudo().browse(int(session_id))
-        if not session.exists() or session.state != 'opened':
-            return {'error': 'El turno de caja se encuentra cerrado.'}
-        if not lines:
+        session, err = self._pos_get_session(session_id)
+        if err:
+            return {'error': err}
+        if not lines or not isinstance(lines, list):
             return {'error': 'El carrito está vacío.'}
 
         config = session.config_id
         company = config.company_id
+
+        # Idempotencia: un reintento (cola offline / red caída) devuelve el mismo comprobante
+        client_uuid = (str(client_uuid).strip() if client_uuid else '') or False
+        if client_uuid:
+            if not re.fullmatch(r'[A-Za-z0-9-]{8,64}', client_uuid):
+                return {'error': 'Identificador de venta inválido.'}
+            existing = self.env['account.move'].sudo().search([
+                ('company_id', '=', company.id),
+                ('pos_express_client_uuid', '=', client_uuid),
+            ], limit=1)
+            if existing:
+                return {
+                    'success': True,
+                    'duplicate': True,
+                    'ticket': self._serialize_ticket(existing, config, amount_paid=amount_paid),
+                }
+
         is_nrus = getattr(company, 'l10n_pe_tax_regime', 'general') == 'nrus'
         is_factura = (doc_type_code == '01')
 
         if is_nrus and is_factura:
             return {'error': 'Tu empresa está en Régimen Nuevo RUS (NRUS): SUNAT no permite emitir Facturas (01). Emite una Boleta (03).'}
 
-        partner = self.env['res.partner'].sudo().browse(int(partner_id)) if partner_id else False
+        try:
+            partner = self.env['res.partner'].sudo().browse(int(partner_id)) if partner_id else False
+        except (TypeError, ValueError):
+            partner = False
+        if partner and partner.exists() and partner.company_id and partner.company_id != company:
+            partner = False  # nunca facturar a un cliente de otra empresa
         if not partner or not partner.exists():
             partner = self._get_or_create_default_partner(company)
 
@@ -327,10 +438,25 @@ class PosExpressSession(models.Model):
 
         invoice_lines = []
         total_estimate = 0.0
+        clean_lines = []
         for line in lines:
-            prod = self.env['product.product'].sudo().with_company(company).browse(int(line['product_id']))
-            if not prod.exists():
+            try:
+                prod_id = int(line['product_id'])
+                qty = float(line.get('qty', 1.0))
+                discount = float(line.get('discount', 0.0) or 0.0)
+            except (KeyError, TypeError, ValueError, AttributeError):
+                return {'error': 'Línea de carrito inválida.'}
+            if qty <= 0:
+                return {'error': 'Las cantidades deben ser mayores a cero.'}
+            prod = self.env['product.product'].sudo().with_company(company).browse(prod_id)
+            if not prod.exists() or not prod.sale_ok or (prod.company_id and prod.company_id != company):
                 return {'error': 'Uno de los productos del carrito ya no existe.'}
+            # El precio SIEMPRE sale del catálogo del servidor; el descuento solo si la caja lo permite.
+            discount = min(max(discount, 0.0), 100.0) if config.enable_discount else 0.0
+            clean_lines.append({'product': prod, 'qty': qty, 'discount': discount, 'price': float(prod.list_price)})
+
+        for cl in clean_lines:
+            prod = cl['product']
 
             if is_nrus and nrus_tax:
                 taxes = nrus_tax
@@ -339,9 +465,9 @@ class PosExpressSession(models.Model):
                 if not taxes and company.account_sale_tax_id:
                     taxes = company.account_sale_tax_id
 
-            qty = float(line.get('qty', 1.0))
-            price_unit = float(line.get('price', 0.0))
-            discount = float(line.get('discount', 0.0))
+            qty = cl['qty']
+            price_unit = cl['price']
+            discount = cl['discount']
 
             if config.price_includes_tax and taxes and not taxes[0].price_include and taxes[0].amount > 0:
                 price_unit = price_unit / (1.0 + (taxes[0].amount / 100.0))
@@ -353,7 +479,7 @@ class PosExpressSession(models.Model):
                 'discount': discount,
                 'tax_ids': [(6, 0, taxes.ids)] if taxes else False,
             }))
-            total_estimate += qty * float(line.get('price', 0.0)) * (1.0 - discount / 100.0)
+            total_estimate += qty * cl['price'] * (1.0 - discount / 100.0)
 
         if not is_factura and total_estimate > 700.0:
             vat = (partner.vat or '').strip()
@@ -380,6 +506,7 @@ class PosExpressSession(models.Model):
             'invoice_date': fields.Date.context_today(self),
             'invoice_line_ids': invoice_lines,
             'pos_express_session_id': session.id,
+            'pos_express_client_uuid': client_uuid,
         }
         if latam_doc_type:
             move_vals['l10n_latam_document_type_id'] = latam_doc_type.id
@@ -415,10 +542,10 @@ class PosExpressSession(models.Model):
         picking_name = False
         if config.auto_deduct_stock:
             storable_lines = []
-            for line in lines:
-                p = self.env['product.product'].sudo().browse(int(line['product_id']))
+            for cl in clean_lines:
+                p = cl['product']
                 if getattr(p, 'is_storable', False) or p.type == 'product':
-                    storable_lines.append((p, float(line.get('qty', 1.0))))
+                    storable_lines.append((p, cl['qty']))
             picking_type = config.picking_type_id or self.env['stock.picking.type'].sudo().search([
                 ('code', '=', 'outgoing'), ('warehouse_id.company_id', '=', company.id)
             ], limit=1)
@@ -526,11 +653,14 @@ class PosExpressSession(models.Model):
         is_factura = bool(move.l10n_latam_document_type_id and move.l10n_latam_document_type_id.code == '01')
         paid = float(amount_paid) if amount_paid is not None else move.amount_total
         phone = getattr(move.partner_id, 'mobile', False) or move.partner_id.phone or ''
+        qr_payload = self._build_sunat_qr_payload(move)
         return {
             'move_id': move.id,
             'name': move.name,
             'doc_badge': 'FACTURA ELECTRÓNICA' if is_factura else 'BOLETA DE VENTA ELECTRÓNICA',
             'cpe_url': self._build_gateway_consult_url(move),
+            'qr_payload': qr_payload,
+            'qr_image': self._build_qr_image(qr_payload),
             'sunat_status': sunat_status or ('ACEPTADO' if getattr(move, 'l10n_pe_edi_status', '') == 'sent' else 'EN COLA'),
             'sunat_msg': sunat_msg,
             'company_name': company.name,
@@ -571,8 +701,8 @@ class PosExpressSession(models.Model):
     # -------------------------------------------------------------------------
     @api.model
     def get_ticket_data(self, move_id):
-        move = self.env['account.move'].sudo().browse(int(move_id))
-        if not move.exists() or move.company_id != self.env.company:
+        move = self._pos_get_move(move_id)
+        if not move:
             return {'error': 'Comprobante no encontrado.'}
         cfg = move.pos_express_session_id.config_id if move.pos_express_session_id else None
         return {'success': True, 'ticket': self._serialize_ticket(move, config=cfg)}
@@ -583,9 +713,18 @@ class PosExpressSession(models.Model):
             ('move_type', '=', 'out_invoice'),
             ('company_id', '=', self.env.company.id),
             ('state', '=', 'posted'),
+            ('pos_express_session_id', '!=', False),
         ]
         if session_id:
-            domain.append(('pos_express_session_id', '=', int(session_id)))
+            session, err = self._pos_get_session(session_id, require_open=False)
+            if err:
+                return []
+            domain.append(('pos_express_session_id', '=', session.id))
+        elif not self._pos_is_manager():
+            # Un cajero solo ve los comprobantes de las cajas que puede usar
+            configs = self.env['pos.express.config'].sudo().search([('company_id', '=', self.env.company.id)])
+            allowed = configs.filtered(lambda c: self._pos_user_can_use_config(c))
+            domain.append(('pos_express_session_id.config_id', 'in', allowed.ids))
         if query:
             domain += ['|', ('name', 'ilike', query.strip()), ('partner_id.name', 'ilike', query.strip())]
         moves = self.env['account.move'].sudo().search(domain, order='id desc', limit=30)
@@ -601,15 +740,18 @@ class PosExpressSession(models.Model):
 
     @api.model
     def create_credit_note(self, move_id, session_id, reason=''):
-        move = self.env['account.move'].sudo().browse(int(move_id))
-        if not move.exists() or move.company_id != self.env.company:
+        move = self._pos_get_move(move_id)
+        if not move or move.move_type != 'out_invoice':
             return {'error': 'Comprobante no encontrado.'}
         if move.state != 'posted' or move.payment_state == 'reversed':
             return {'error': 'El comprobante no se puede anular o ya fue anulado.'}
+        session, err = self._pos_get_session(session_id)
+        if err:
+            return {'error': err}
         vals = {
-            'ref': (reason or '').strip() or f'Anulación de {move.name}',
+            'ref': (reason or '').strip()[:200] or f'Anulación de {move.name}',
             'journal_id': move.journal_id.id,
-            'pos_express_session_id': int(session_id) if session_id else False,
+            'pos_express_session_id': session.id,
         }
         if 'l10n_pe_edi_refund_reason' in self.env['account.move']._fields:
             vals['l10n_pe_edi_refund_reason'] = '01'
@@ -670,10 +812,15 @@ class PosExpressSession(models.Model):
 
     @api.model
     def close_session_from_pos(self, session_id, counted_cash, note=''):
-        session = self.sudo().browse(int(session_id))
-        if not session.exists() or session.state == 'closed':
-            return {'error': 'El turno ya se encuentra cerrado.'}
-        counted = float(counted_cash or 0.0)
+        session, err = self._pos_get_session(session_id)
+        if err:
+            return {'error': err}
+        try:
+            counted = float(counted_cash or 0.0)
+        except (TypeError, ValueError):
+            return {'error': 'Monto contado inválido.'}
+        if counted < 0:
+            return {'error': 'El efectivo contado no puede ser negativo.'}
         session.write({
             'cash_register_balance_end_real': counted,
             'closing_notes': (note or '').strip(),

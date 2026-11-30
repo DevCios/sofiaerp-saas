@@ -11,7 +11,23 @@ let DOC_TYPE = '03';
 let PAY_JOURNAL_ID = null;
 let CUSTOMER = null;
 let SYNCING_QUEUE = false;
+let CHECKOUT_BUSY = false;
 let toastTimer = null;
+
+// Identificador único por venta: el servidor lo usa para no emitir dos comprobantes al reintentar
+function newClientUuid() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+  const b = new Uint8Array(16);
+  window.crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+function currencySym() {
+  return (POS && POS.company_info && POS.company_info.currency_symbol) || 'S/';
+}
 
 function escapeHtml(val) {
   return String(val == null ? '' : val)
@@ -85,8 +101,10 @@ async function postApi(ep, payload) {
     body: JSON.stringify(payload || {})
   });
   if (r.status === 401) {
-    doLogout();
-    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+    handleSessionExpired();
+    const err = new Error('Sesión expirada. Inicia sesión nuevamente.');
+    err.isAuthError = true;
+    throw err;
   }
   const data = await r.json().catch(() => ({ error: `Error HTTP ${r.status}` }));
   if (!r.ok) {
@@ -108,16 +126,24 @@ async function doAppLogin(e) {
     const serverUrl = document.getElementById('fServer').value.trim().replace(/\/+$/, '');
     const login = document.getElementById('fLogin').value.trim();
     const password = document.getElementById('fPass').value;
+    const totp = (document.getElementById('fTotp').value || '').trim();
 
     const r = await fetch(serverUrl + '/pos_express/api/app_login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ login, password })
+      body: JSON.stringify(totp ? { login, password, totp } : { login, password })
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok || !data.success) {
+      if (data.totp_required) {
+        document.getElementById('fTotpWrap').classList.remove('hidden');
+        setTimeout(() => document.getElementById('fTotp').focus(), 50);
+      }
       throw new Error(data.error || 'No se pudo conectar al servidor SOFIA ERP.');
     }
+    document.getElementById('fPass').value = '';
+    document.getElementById('fTotp').value = '';
+    document.getElementById('fTotpWrap').classList.add('hidden');
 
     AUTH = { serverUrl, token: data.token, sessionId: data.session_id, login };
     POS = data.pos_data;
@@ -133,12 +159,31 @@ async function doAppLogin(e) {
   }
 }
 
-function doLogout() {
-  if (getQueue().length > 0 && !confirm('Hay ventas offline sin sincronizar. ¿Salir de todas formas?')) return;
+function showLoginView() {
   AUTH = null;
   localStorage.removeItem(STORAGE_AUTH);
   document.getElementById('appView').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
+}
+
+function doLogout() {
+  if (getQueue().length > 0 && !confirm('Hay ventas offline sin sincronizar. ¿Salir de todas formas?')) return;
+  showLoginView();
+}
+
+// Token vencido/revocado: volver al login SIN diálogos (puede ocurrir en la sincronización en segundo plano).
+// La cola offline se conserva en localStorage y se reenvía al iniciar sesión otra vez.
+function handleSessionExpired() {
+  if (!AUTH) return;
+  const serverUrl = AUTH.serverUrl;
+  const login = AUTH.login;
+  showLoginView();
+  if (serverUrl) document.getElementById('fServer').value = serverUrl;
+  if (login) document.getElementById('fLogin').value = login;
+  const errEl = document.getElementById('loginErr');
+  const pending = getQueue().length;
+  errEl.textContent = 'Tu sesión expiró. Inicia sesión nuevamente' + (pending ? ` (${pending} venta(s) offline se enviarán al reconectar).` : '.');
+  errEl.classList.remove('hidden');
 }
 
 async function refreshFromServer() {
@@ -297,7 +342,7 @@ document.addEventListener('keydown', (e) => {
     if (inp) { inp.focus(); inp.select(); }
   } else if (e.key === 'F4') {
     e.preventDefault();
-    submitCheckout();
+    if (!e.repeat) submitCheckout();
   } else if (e.key === 'F8') {
     e.preventDefault();
     const c = document.getElementById('custDocInput');
@@ -422,6 +467,8 @@ async function consultCustomer() {
 }
 
 async function submitCheckout() {
+  // Evita doble cobro (F4 repetido, doble clic) mientras hay una emisión en curso
+  if (CHECKOUT_BUSY) return;
   if (!CART.length) { showToast('Agrega al menos un producto al carrito.', 'warn'); return; }
   const tot = cartTotalAmount();
   const rawPaid = document.getElementById('paidInput').value.trim();
@@ -429,12 +476,13 @@ async function submitCheckout() {
   if (rawPaid && activePay && activePay.code === 'cash') {
     const entered = parseFloat(rawPaid) || 0;
     if (entered + 0.001 < tot) {
-      showToast(`Efectivo insuficiente: faltan S/ ${(tot - entered).toFixed(2)}`, 'err');
+      showToast(`Efectivo insuficiente: faltan ${currencySym()} ${(tot - entered).toFixed(2)}`, 'err');
       document.getElementById('paidInput').focus();
       return;
     }
   }
 
+  CHECKOUT_BUSY = true;
   const btn = document.getElementById('btnPay');
   btn.disabled = true;
   btn.querySelector('span').textContent = 'Procesando...';
@@ -448,7 +496,8 @@ async function submitCheckout() {
     doc_type_code: DOC_TYPE,
     payment_journal_id: PAY_JOURNAL_ID,
     sales_journal_id: sj ? sj.id : null,
-    note: (document.getElementById('payRefInput').value || '').trim()
+    note: (document.getElementById('payRefInput').value || '').trim(),
+    client_uuid: newClientUuid()
   };
 
   try {
@@ -470,7 +519,7 @@ async function submitCheckout() {
       return;
     }
     const q = getQueue();
-    q.push({ id: Date.now(), created_at: new Date().toISOString(), total: tot, doc_type: DOC_TYPE, payload, last_error: null });
+    q.push({ id: payload.client_uuid, created_at: new Date().toISOString(), total: tot, doc_type: DOC_TYPE, payload, last_error: null });
     saveQueue(q);
 
     const offlineTicket = {
@@ -480,7 +529,7 @@ async function submitCheckout() {
       currency_symbol: POS.company_info.currency_symbol,
       is_nrus: POS.company_info.is_nrus,
       doc_badge: DOC_TYPE === '01' ? 'FACTURA (PENDIENTE SYNC)' : 'BOLETA (PENDIENTE SYNC)',
-      name: `OFFLINE-${String(q.length).padStart(4, '0')}`,
+      name: `OFFLINE-${payload.client_uuid.slice(0, 8).toUpperCase()}`,
       sunat_status: 'COLA OFFLINE LOCAL',
       date: new Date().toLocaleDateString('es-PE'),
       time: new Date().toLocaleTimeString('es-PE'),
@@ -492,8 +541,9 @@ async function submitCheckout() {
       amount_total: tot,
       amount_paid: paid,
       change: Math.max(0, paid - tot),
-      ticket_footer: 'Venta registrada en modo offline. Se enviará a SUNAT automáticamente al restablecer Internet.',
-      cpe_url: 'https://apisunat.pro/consulta'
+      ticket_footer: 'Venta registrada en modo offline. Se enviará a SUNAT automáticamente al restablecer Internet. Montos de IGV referenciales.',
+      cpe_url: 'https://apisunat.pro/consulta',
+      qr_image: ''
     };
     CART = [];
     document.getElementById('paidInput').value = '';
@@ -503,6 +553,7 @@ async function submitCheckout() {
     showTicket(offlineTicket);
     showToast('Guardado en cola offline (se enviará al volver Internet)', 'warn');
   } finally {
+    CHECKOUT_BUSY = false;
     btn.disabled = false;
     btn.querySelector('span').textContent = 'Cobrar y Emitir SUNAT [F4]';
   }
@@ -532,22 +583,31 @@ async function syncOfflineQueue(manual = false) {
   const syncBtn = document.getElementById('btnSyncQueueNow');
   if (syncBtn) { syncBtn.disabled = true; syncBtn.textContent = 'Sincronizando...'; }
   try {
-    const remaining = [];
+    // Ventas antiguas sin identificador: asignar uno estable y persistirlo ANTES de reenviar
+    if (q.some(it => !it.payload.client_uuid)) {
+      q.forEach(it => { if (!it.payload.client_uuid) it.payload.client_uuid = newClientUuid(); });
+      saveQueue(q);
+    }
+    const synced = new Set();
+    const errors = {};
     for (const item of q) {
       try {
         const res = await postApi('checkout', item.payload);
-        if (res.error) {
-          item.last_error = res.error;
-          remaining.push(item);
-        }
+        if (res.error) errors[item.id] = res.error;
+        else synced.add(item.id);
       } catch (e) {
-        item.last_error = e.message || 'Sin conexión';
-        remaining.push(item);
+        errors[item.id] = e.message || 'Sin conexión';
+        if (e.isAuthError) break;
       }
     }
+    // Releer la cola: pudo recibir ventas nuevas mientras se sincronizaba (no sobrescribirlas)
+    const remaining = getQueue().filter(it => !synced.has(it.id)).map(it => {
+      if (errors[it.id]) it.last_error = errors[it.id];
+      return it;
+    });
     saveQueue(remaining);
-    if (remaining.length < q.length) {
-      showToast(`Sincronizadas ${q.length - remaining.length} venta(s) con SUNAT`, 'ok');
+    if (synced.size) {
+      showToast(`Sincronizadas ${synced.size} venta(s) con SUNAT`, 'ok');
       refreshFromServer();
     } else if (manual) {
       showToast('No se pudieron sincronizar los pendientes; revisa el detalle.', 'warn');
@@ -575,7 +635,10 @@ function showTicket(t) {
     ? `<div>Op. Inafecta (NRUS): ${escapeHtml(sym)} ${Number(t.amount_total).toFixed(2)}</div>`
     : `<div>Op. Gravada: ${escapeHtml(sym)} ${Number(t.amount_untaxed).toFixed(2)}</div><div>IGV 18%: ${escapeHtml(sym)} ${Number(t.amount_tax).toFixed(2)}</div>`;
   const cpeUrl = t.cpe_url || 'https://apisunat.pro/consulta';
-  const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(cpeUrl)}`;
+  // QR SUNAT generado por el servidor (data URI); sin servicios externos. Offline: se imprime al sincronizar.
+  const qrHtml = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(t.qr_image || '')
+    ? `<img class="tk-qr" src="${t.qr_image}" alt="QR SUNAT ${escapeHtml(t.name)}" />`
+    : '<div style="font-size:10px;margin:6px 0">QR SUNAT disponible al sincronizar el comprobante.</div>';
   document.getElementById('ticketContent').innerHTML = `
     <div class="center">
       <strong>${escapeHtml(t.company_name)}</strong><br/>
@@ -600,7 +663,7 @@ function showTicket(t) {
     <div>Pagado: ${escapeHtml(sym)} ${Number(t.amount_paid).toFixed(2)} | Vuelto: ${escapeHtml(sym)} ${Number(t.change).toFixed(2)}</div>
     <hr/>
     <div class="center" style="font-size:10.5px">
-      <img class="tk-qr" src="${qrSrc}" alt="QR Consulta SUNAT" onerror="this.style.display='none'" />
+      ${qrHtml}
       ${escapeHtml(t.ticket_footer || '')}<br/>
       Consulta: ${escapeHtml(cpeUrl)}
     </div>
@@ -637,7 +700,7 @@ async function openHistoryModal() {
         <div><strong>${escapeHtml(tk.name)}</strong> · ${escapeHtml(tk.partner)}<br/><span style="font-size:12px;color:var(--muted)">${escapeHtml(tk.date)} · ${escapeHtml(sym)} ${Number(tk.amount || 0).toFixed(2)}</span></div>
         <div style="display:flex;gap:6px">
           <button type="button" class="btn btn-sec btn-touch-sm" onclick="reprint(${tk.id})">Ver</button>
-          ${tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" onclick="voidDoc(${tk.id}, '${escapeHtml(tk.name)}')">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
+          ${tk.payment_state !== 'reversed' ? `<button type="button" class="btn btn-err btn-touch-sm" data-name="${escapeHtml(tk.name)}" onclick="voidDoc(${Number(tk.id)}, this.dataset.name)">NC</button>` : '<span style="font-size:12px;color:var(--err);font-weight:700;align-self:center">Anulado</span>'}
         </div>
       </div>
     `).join('') || '<div style="color:var(--muted);padding:16px">Sin comprobantes en este turno.</div>';
@@ -684,7 +747,7 @@ async function confirmCloseSession() {
       note: document.getElementById('clNote').value
     });
     if (res.error) { showToast(res.error, 'err'); return; }
-    showToast(`Turno ${res.session_name} cerrado. Diferencia: S/ ${Number(res.difference || 0).toFixed(2)}`, 'ok');
+    showToast(`Turno ${res.session_name} cerrado. Diferencia: ${currencySym()} ${Number(res.difference || 0).toFixed(2)}`, 'ok');
     doLogout();
   } catch (e) {
     showToast(e.message || 'Error al cerrar turno', 'err');

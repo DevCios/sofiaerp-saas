@@ -33,6 +33,10 @@
           <label for="fPass">Contraseña</label>
           <input id="fPass" type="password" required placeholder="••••••••" autocomplete="current-password" />
         </div>
+        <div class="field hidden" id="fTotpWrap">
+          <label for="fTotp">Código de verificación (2FA)</label>
+          <input id="fTotp" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" placeholder="123456" autocomplete="one-time-code" />
+        </div>
         <div id="loginErr" class="alert-err hidden" role="alert"></div>
         <button id="btnLogin" type="submit" class="btn btn-lg" style="width:100%">Conectar y Abrir Caja</button>
       </form>

@@ -26,10 +26,13 @@ class PosExpressCashMove(models.Model):
 
     @api.model
     def register_cash_move(self, session_id, amount, move_type, note=''):
-        session = self.env['pos.express.session'].browse(int(session_id))
-        if not session.exists() or session.state != 'opened':
-            return {'error': 'El turno está cerrado. No se puede registrar el movimiento.'}
-        val = float(amount or 0.0)
+        session, err = self.env['pos.express.session']._pos_get_session(session_id)
+        if err:
+            return {'error': err}
+        try:
+            val = float(amount or 0.0)
+        except (TypeError, ValueError):
+            return {'error': 'Monto inválido.'}
         if val <= 0:
             return {'error': 'El monto debe ser mayor a cero.'}
         if move_type not in ('in', 'out'):

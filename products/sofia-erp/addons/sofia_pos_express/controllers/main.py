@@ -4,7 +4,10 @@ import hashlib
 import hmac
 import json
 import logging
+import re
+import threading
 import time
+from urllib.parse import urlparse
 
 from odoo import http
 from odoo.http import request
@@ -13,20 +16,88 @@ _logger = logging.getLogger(__name__)
 
 TOKEN_TTL_SECONDS = 86400  # 24 horas para sesiones de app .exe / .apk
 
+CASHIER_GROUP = 'sofia_pos_express.group_pos_express_user'
+
+# Orígenes de las apps nativas (Tauri .exe / Capacitor .apk). Orígenes adicionales
+# se configuran en ir.config_parameter `sofia_pos_express.allowed_origins` (CSV).
+DEFAULT_APP_ORIGINS = frozenset({
+    'tauri://localhost',
+    'http://tauri.localhost',
+    'https://tauri.localhost',
+    'capacitor://localhost',
+    'http://localhost',
+    'https://localhost',
+})
+
+# Límite de intentos fallidos de login de app (por worker): 5 intentos / 15 min
+LOGIN_MAX_FAILURES = 5
+LOGIN_WINDOW_SECONDS = 900
+_LOGIN_FAILURES = {}
+_LOGIN_LOCK = threading.Lock()
+
+
+def _login_key(login, ip):
+    db = request.db or ''
+    return (db, (login or '').lower(), ip or '')
+
+
+def _login_blocked(key):
+    now = time.time()
+    with _LOGIN_LOCK:
+        hits = [t for t in _LOGIN_FAILURES.get(key, []) if now - t < LOGIN_WINDOW_SECONDS]
+        _LOGIN_FAILURES[key] = hits
+        return len(hits) >= LOGIN_MAX_FAILURES
+
+
+def _login_failed(key):
+    with _LOGIN_LOCK:
+        _LOGIN_FAILURES.setdefault(key, []).append(time.time())
+
+
+def _login_succeeded(key):
+    with _LOGIN_LOCK:
+        _LOGIN_FAILURES.pop(key, None)
+
+
+def _user_can_use_pos(user):
+    """Solo usuarios internos con grupo Cajero POS Express (nunca usuarios portal/públicos)."""
+    if not user or not user.exists() or not user.active or user.share:
+        return False
+    return user.has_group(CASHIER_GROUP)
+
 
 class PosExpressController(http.Controller):
 
     # -------------------------------------------------------------------------
     # Helpers de CORS y Token HMAC para POS Express Desktop (.exe) / Android (.apk)
     # -------------------------------------------------------------------------
+    def _allowed_origins(self):
+        extra = request.env['ir.config_parameter'].sudo().get_param('sofia_pos_express.allowed_origins') or ''
+        return DEFAULT_APP_ORIGINS | {o.strip().rstrip('/') for o in extra.split(',') if o.strip()}
+
     def _cors_headers(self):
-        origin = request.httprequest.headers.get('Origin') or '*'
-        return [
-            ('Access-Control-Allow-Origin', origin),
-            ('Access-Control-Allow-Credentials', 'true'),
-            ('Access-Control-Allow-Headers', 'Content-Type, X-POS-Token, Authorization'),
-            ('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'),
-        ]
+        """CORS por lista blanca y SIN credenciales: las apps usan X-POS-Token, nunca cookies."""
+        origin = (request.httprequest.headers.get('Origin') or '').rstrip('/')
+        headers = [('Vary', 'Origin')]
+        if origin and origin in self._allowed_origins():
+            headers += [
+                ('Access-Control-Allow-Origin', origin),
+                ('Access-Control-Allow-Headers', 'Content-Type, X-POS-Token'),
+                ('Access-Control-Allow-Methods', 'POST, OPTIONS'),
+                ('Access-Control-Max-Age', '600'),
+            ]
+        return headers
+
+    def _is_same_origin(self):
+        """La sesión web (cookie) solo se acepta desde el mismo host (protección CSRF)."""
+        origin = request.httprequest.headers.get('Origin')
+        if not origin:
+            # Sin Origin: navegador antiguo o petición no-CORS. Validar Referer si existe.
+            referer = request.httprequest.headers.get('Referer')
+            if not referer:
+                return True
+            return urlparse(referer).netloc == request.httprequest.host
+        return urlparse(origin).netloc == request.httprequest.host
 
     def _json_response(self, payload, status=200):
         headers = [('Content-Type', 'application/json; charset=utf-8')] + self._cors_headers()
@@ -39,15 +110,17 @@ class PosExpressController(http.Controller):
     def _read_json_body(self):
         raw = request.httprequest.get_data(as_text=True) or '{}'
         try:
-            return json.loads(raw)
+            data = json.loads(raw)
+            return data if isinstance(data, dict) else {}
         except Exception:
             return {}
 
     def _signing_secret(self):
-        param = request.env['ir.config_parameter'].sudo().search(
-            [('key', '=', 'database.secret')], limit=1
-        )
-        return (param.value or 'sofia_pos_express_fallback_secret').encode('utf-8')
+        secret = request.env['ir.config_parameter'].sudo().get_param('database.secret')
+        if not secret:
+            # Nunca firmar con un secreto conocido: fallar cerrado.
+            raise RuntimeError('database.secret no configurado; no se pueden emitir/validar tokens POS.')
+        return ('sofia_pos_express:' + secret).encode('utf-8')
 
     def _issue_pos_token(self, uid, company_id):
         exp = int(time.time()) + TOKEN_TTL_SECONDS
@@ -59,8 +132,8 @@ class PosExpressController(http.Controller):
     def _resolve_api_env(self):
         """
         Resuelve el entorno autenticado:
-        1) Si viene sesión web Odoo activa (auth='user'), usa request.env.
-        2) Si viene header X-POS-Token (desde app .exe / .apk), valida HMAC y devuelve env del usuario.
+        1) Header X-POS-Token (app .exe / .apk): valida HMAC, expiración, usuario interno y grupo Cajero.
+        2) Sesión web Odoo (terminal /pos_express): solo mismo origen + grupo Cajero.
         """
         token = (request.httprequest.headers.get('X-POS-Token') or '').strip()
         if token:
@@ -79,7 +152,7 @@ class PosExpressController(http.Controller):
                 uid = int(uid_s)
                 cid = int(cid_s)
                 user = request.env['res.users'].sudo().browse(uid)
-                if not user.exists() or not user.active:
+                if not _user_can_use_pos(user) or cid not in user.company_ids.ids:
                     return None
                 return request.env(
                     user=uid,
@@ -88,8 +161,9 @@ class PosExpressController(http.Controller):
             except Exception:
                 return None
 
-        if request.session.uid:
-            return request.env
+        if request.session.uid and self._is_same_origin():
+            if _user_can_use_pos(request.env.user):
+                return request.env
         return None
 
     def _preflight_if_options(self):
@@ -97,23 +171,48 @@ class PosExpressController(http.Controller):
             return request.make_response('', headers=self._cors_headers(), status=204)
         return None
 
+    def _authenticated(self):
+        """Devuelve (env, None) o (None, respuesta_error)."""
+        pre = self._preflight_if_options()
+        if pre is not None:
+            return None, pre
+        env = self._resolve_api_env()
+        if not env:
+            return None, self._json_response(
+                {'error': 'Sesión expirada o sin permiso de Cajero POS Express. Inicia sesión nuevamente.'},
+                status=401,
+            )
+        return env, None
+
     # -------------------------------------------------------------------------
     # Terminal Web Standalone (/pos_express)
     # -------------------------------------------------------------------------
     @http.route('/pos_express', type='http', auth='user', website=False)
     def pos_express_terminal(self, pos_session_id=None, **kw):
-        Session = request.env['pos.express.session'].sudo()
+        if not _user_can_use_pos(request.env.user):
+            return request.make_response(
+                'Tu usuario no tiene el permiso "POS Express: Cajero".',
+                headers=[('Content-Type', 'text/plain; charset=utf-8')],
+                status=403,
+            )
+        Session = request.env['pos.express.session']
         session = False
         if pos_session_id and str(pos_session_id).isdigit():
-            cand = Session.browse(int(pos_session_id))
-            if cand.exists() and cand.state == 'opened' and cand.company_id == request.env.company:
+            cand, _err = Session._pos_get_session(int(pos_session_id))
+            if cand:
                 session = cand
 
         if not session:
             cfg = request.env['pos.express.config'].sudo().ensure_default_config(request.env.company)
+            if not Session._pos_user_can_use_config(cfg):
+                return request.make_response(
+                    'La caja está asignada a otro cajero.',
+                    headers=[('Content-Type', 'text/plain; charset=utf-8')],
+                    status=403,
+                )
             session = cfg.current_session_id
             if not session:
-                session = Session.create({'config_id': cfg.id, 'user_id': request.env.uid})
+                session = Session.sudo().create({'config_id': cfg.id, 'user_id': request.env.uid})
 
         action = request.env.ref('sofia_pos_express.action_pos_express_config', raise_if_not_found=False)
         back_url = f'/odoo/action-{action.id}' if action else '/odoo'
@@ -127,6 +226,25 @@ class PosExpressController(http.Controller):
     # -------------------------------------------------------------------------
     # Login por Token para App Instalable Windows (.exe) y Android (.apk)
     # -------------------------------------------------------------------------
+    def _check_totp(self, user, body):
+        """Exige el segundo factor (TOTP) si el usuario lo tiene activo. Devuelve mensaje de error o None."""
+        if not getattr(user, 'totp_enabled', False):
+            return None
+        code = re.sub(r'\s', '', str(body.get('totp') or ''))
+        if not code:
+            return 'TOTP_REQUIRED'
+        if not code.isdigit():
+            return 'Código de verificación inválido.'
+        try:
+            u = user.with_user(user)
+            if hasattr(u, '_totp_check'):
+                u._totp_check(int(code))
+            else:
+                u._check_credentials({'type': 'totp', 'token': code}, {'interactive': False})
+        except Exception:
+            return 'Código de verificación inválido.'
+        return None
+
     @http.route('/pos_express/api/app_login', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_app_login(self, **kw):
         pre = self._preflight_if_options()
@@ -138,11 +256,20 @@ class PosExpressController(http.Controller):
         if not login or not password:
             return self._json_response({'error': 'Ingresa correo/usuario y contraseña.'}, status=400)
 
+        key = _login_key(login, request.httprequest.remote_addr)
+        if _login_blocked(key):
+            return self._json_response(
+                {'error': 'Demasiados intentos fallidos. Espera 15 minutos e inténtalo de nuevo.'},
+                status=429,
+            )
+
+        bad_credentials = self._json_response({'error': 'Usuario o contraseña incorrectos.'}, status=401)
         user = request.env['res.users'].sudo().search(
             [('login', '=', login), ('active', '=', True)], limit=1
         )
         if not user:
-            return self._json_response({'error': 'Usuario o contraseña incorrectos.'}, status=401)
+            _login_failed(key)
+            return bad_credentials
 
         try:
             credential = {'login': login, 'password': password, 'type': 'password'}
@@ -153,27 +280,48 @@ class PosExpressController(http.Controller):
                 request.env.cr.execute("SELECT password FROM res_users WHERE id = %s", (user.id,))
                 row = request.env.cr.fetchone()
                 if not row or not row[0] or not user._crypt_context().verify(password, row[0]):
-                    return self._json_response({'error': 'Usuario o contraseña incorrectos.'}, status=401)
+                    _login_failed(key)
+                    return bad_credentials
         except Exception as exc:
             _logger.warning("POS Express app_login falló para '%s': %s", login, exc)
-            return self._json_response({'error': 'Usuario o contraseña incorrectos.'}, status=401)
+            _login_failed(key)
+            return bad_credentials
+
+        totp_err = self._check_totp(user, body)
+        if totp_err == 'TOTP_REQUIRED':
+            return self._json_response(
+                {'error': 'Ingresa el código de verificación (2FA) de tu app autenticadora.', 'totp_required': True},
+                status=401,
+            )
+        if totp_err:
+            _login_failed(key)
+            return self._json_response({'error': totp_err, 'totp_required': True}, status=401)
+
+        if not _user_can_use_pos(user):
+            return self._json_response(
+                {'error': 'Tu usuario no tiene el permiso "POS Express: Cajero". Solicítalo al administrador.'},
+                status=403,
+            )
+        _login_succeeded(key)
 
         company = user.company_id
         user_env = request.env(
             user=user.id,
             context=dict(request.env.context, allowed_company_ids=[company.id]),
         )
-
+        Session = user_env['pos.express.session']
         cfg = user_env['pos.express.config'].sudo().ensure_default_config(company)
+        if not Session._pos_user_can_use_config(cfg):
+            return self._json_response({'error': 'La caja está asignada a otro cajero.'}, status=403)
         session = cfg.current_session_id
         if not session:
-            session = user_env['pos.express.session'].sudo().create({
+            session = Session.sudo().create({
                 'config_id': cfg.id,
                 'user_id': user.id,
             })
 
         token = self._issue_pos_token(user.id, company.id)
-        pos_data = user_env['pos.express.session'].get_pos_data(session.id)
+        pos_data = Session.get_pos_data(session.id)
         return self._json_response({
             'success': True,
             'token': token,
@@ -187,24 +335,18 @@ class PosExpressController(http.Controller):
     # -------------------------------------------------------------------------
     @http.route('/pos_express/api/data', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_get_data(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'Sesión expirada. Inicia sesión nuevamente.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         res = env['pos.express.session'].get_pos_data(body.get('session_id'))
         return self._json_response(res)
 
     @http.route('/pos_express/api/checkout', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_checkout(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'Sesión expirada. Inicia sesión nuevamente.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         try:
             res = env['pos.express.session'].submit_checkout(
@@ -218,6 +360,7 @@ class PosExpressController(http.Controller):
                 note=body.get('note', ''),
                 second_payment_journal_id=body.get('second_payment_journal_id'),
                 second_payment_amount=body.get('second_payment_amount', 0.0),
+                client_uuid=body.get('client_uuid'),
             )
             return self._json_response(res)
         except Exception as exc:
@@ -226,36 +369,27 @@ class PosExpressController(http.Controller):
 
     @http.route('/pos_express/api/customers', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_customers(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'No autenticado.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         res = env['pos.express.session'].search_customers(body.get('query', ''))
         return self._json_response({'customers': res})
 
     @http.route('/pos_express/api/consult_doc', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_consult_doc(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'No autenticado.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         res = env['pos.express.session'].consult_and_create_customer(body.get('doc_number', ''))
         return self._json_response(res)
 
     @http.route('/pos_express/api/tickets', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_tickets(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'No autenticado.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         res = env['pos.express.session'].search_tickets(
             session_id=body.get('session_id'),
@@ -265,24 +399,18 @@ class PosExpressController(http.Controller):
 
     @http.route('/pos_express/api/ticket_detail', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_ticket_detail(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'No autenticado.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         res = env['pos.express.session'].get_ticket_data(body.get('move_id'))
         return self._json_response(res)
 
     @http.route('/pos_express/api/credit_note', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_credit_note(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'No autenticado.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         res = env['pos.express.session'].create_credit_note(
             move_id=body.get('move_id'),
@@ -293,12 +421,9 @@ class PosExpressController(http.Controller):
 
     @http.route('/pos_express/api/cash_move', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_cash_move(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'No autenticado.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         res = env['pos.express.cash.move'].register_cash_move(
             session_id=body.get('session_id'),
@@ -310,12 +435,9 @@ class PosExpressController(http.Controller):
 
     @http.route('/pos_express/api/close_session', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
     def api_close_session(self, **kw):
-        pre = self._preflight_if_options()
-        if pre is not None:
-            return pre
-        env = self._resolve_api_env()
-        if not env:
-            return self._json_response({'error': 'No autenticado.'}, status=401)
+        env, resp = self._authenticated()
+        if resp is not None:
+            return resp
         body = self._read_json_body()
         res = env['pos.express.session'].close_session_from_pos(
             session_id=body.get('session_id'),
