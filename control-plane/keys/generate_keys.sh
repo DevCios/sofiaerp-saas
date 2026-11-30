@@ -13,4 +13,9 @@ openssl rsa -pubout -in "$DIR/jwt_private.pem" -out "$DIR/jwt_public.pem"
 chmod 600 "$DIR/jwt_private.pem"
 chmod 644 "$DIR/jwt_public.pem"
 
+# Copia de la clave pública para el runtime Odoo (solo se monta esta carpeta en Odoo; ADR-016)
+mkdir -p "$DIR/public"
+cp "$DIR/jwt_public.pem" "$DIR/public/jwt_public.pem"
+chmod 644 "$DIR/public/jwt_public.pem"
+
 echo "Claves generadas exitosamente."

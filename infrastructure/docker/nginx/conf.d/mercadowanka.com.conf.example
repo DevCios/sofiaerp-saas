@@ -26,6 +26,8 @@ server {
     listen 443 ssl;
     http2 on;
     server_name mercadowanka.com;
+    # Gestor de bases de Odoo nunca expuesto a Internet (ADR-016)
+    location ^~ /web/database { return 404; }
 
     ssl_certificate /etc/letsencrypt/live/mercadowanka.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/mercadowanka.com/privkey.pem;

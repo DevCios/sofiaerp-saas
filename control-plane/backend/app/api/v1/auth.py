@@ -2,13 +2,16 @@
 Endpoints de Identidad, Autenticación Central, MFA y OIDC con PKCE.
 """
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, status, Header
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Header
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, EmailStr
 from app.core.database import get_db_session
 from app.core.security import verify_password, create_access_token, decode_token
 from app.core.config import settings
+from app.core.login_guard import LoginGuard, client_ip
+
+_login_guard = LoginGuard(settings.REDIS_URL, "cp")
 from app.api.deps import get_current_user
 from app.models.user import User, UserTenantMembership
 from app.models.tenant import Tenant
@@ -60,12 +63,15 @@ class TokenExchangeRequest(BaseModel):
 # Endpoints de Login y JWKS
 # ------------------------------------------------------------------------------
 @router.post("/login", response_model=Token, summary="Inicio de sesión centralizado con soporte MFA")
-async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db_session)):
+async def login(credentials: UserLogin, request: Request, db: AsyncSession = Depends(get_db_session)):
+    ip = client_ip(request)
+    await _login_guard.check(credentials.email, ip)
     stmt = select(User).where(User.email == credentials.email)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(credentials.password, user.password_hash):
+        await _login_guard.register_failure(credentials.email, ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenciales de acceso inválidas.",
@@ -83,6 +89,7 @@ async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db_sessio
                 detail="MFA_REQUIRED: Ingrese el código de su aplicación autenticadora.",
             )
         if not MFAService.verify_totp_code(user.mfa_secret, credentials.mfa_code):
+            await _login_guard.register_failure(credentials.email, ip)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Código MFA inválido o expirado.",
@@ -110,6 +117,7 @@ async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db_sessio
         if membership:
             roles.append(membership.role)
 
+    await _login_guard.register_success(credentials.email)
     token = create_access_token(
         subject=str(user.id),
         tenant_id=tenant_id,

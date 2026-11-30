@@ -28,6 +28,25 @@ def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
 
 
+class JWTKeysMissingError(RuntimeError):
+    """Faltan las claves RSA del JWT en producción (no se permite degradar a HS256)."""
+
+
+def _require_dev_fallback(action: str) -> None:
+    """En producción los tokens solo se firman/validan con RS256 (ADR-004): sin claves, falla cerrado."""
+    if settings.is_production:
+        raise JWTKeysMissingError(
+            f"No se puede {action} el token: faltan las claves RS256 "
+            f"({settings.JWT_PRIVATE_KEY_PATH} / {settings.JWT_PUBLIC_KEY_PATH}). "
+            "Genérelas con control-plane/keys/generate_keys.sh."
+        )
+
+
+def jwt_keys_present() -> bool:
+    import os
+    return os.path.isfile(settings.JWT_PRIVATE_KEY_PATH) and os.path.isfile(settings.JWT_PUBLIC_KEY_PATH)
+
+
 def create_access_token(
     subject: str,
     tenant_id: Optional[str] = None,
@@ -72,7 +91,8 @@ def create_access_token(
             headers={"kid": "sofia-auth-key-1"},
         )
     except (FileNotFoundError, IOError):
-        # Fallback de desarrollo seguro con HMAC-SHA256
+        _require_dev_fallback("firmar")
+        # Fallback SOLO de desarrollo/pruebas con HMAC-SHA256
         return jwt.encode(payload, settings.APP_SECRET_KEY, algorithm="HS256")
 
 
@@ -88,6 +108,7 @@ def decode_token(token: str) -> Dict[str, Any]:
             audience="sofia-platform",
         )
     except (FileNotFoundError, IOError):
+        _require_dev_fallback("validar")
         return jwt.decode(
             token,
             settings.APP_SECRET_KEY,

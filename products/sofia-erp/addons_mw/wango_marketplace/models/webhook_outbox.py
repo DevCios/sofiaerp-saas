@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 import json
 import logging
-import os
 from datetime import timedelta
+from urllib.parse import urlparse
 
 import requests
 from odoo import api, fields, models
+
+from .. import webhook_signature
 
 _logger = logging.getLogger(__name__)
 
@@ -45,21 +47,22 @@ class MarketplaceWebhookOutbox(models.Model):
     delivered_at = fields.Datetime(string='Entregado el')
 
     def action_deliver_now(self):
-        internal_key = os.getenv('INTERNAL_SERVICE_KEY', '')
         now = fields.Datetime.now()
         for rec in self:
             if rec.state == 'sent':
                 continue
             rec.attempt_count += 1
-            headers = {
-                'Content-Type': 'application/json',
-                'X-Internal-Service-Key': internal_key,
-                'X-Marketplace-Seller-Token': rec.seller_token or '',
-            }
+            body = (rec.payload_json or '{}').encode('utf-8')
             try:
+                # Firma HMAC ligada al host destino (ADR-016): nunca se envía la clave maestra
+                headers = {
+                    'Content-Type': 'application/json',
+                    'X-Marketplace-Seller-Token': rec.seller_token or '',
+                    **webhook_signature.sign(urlparse(rec.target_url).hostname, body),
+                }
                 resp = requests.post(
                     rec.target_url,
-                    data=(rec.payload_json or '{}').encode('utf-8'),
+                    data=body,
                     headers=headers,
                     timeout=10,
                 )

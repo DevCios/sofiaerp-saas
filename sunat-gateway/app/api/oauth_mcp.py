@@ -12,6 +12,8 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
+
+from app.core.login_guard import LoginGuard, client_ip
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +26,7 @@ from app.models import ApiClient, GatewayUser, Issuer, OAuthAuthCode, OAuthClien
 
 router = APIRouter(tags=["OAuth 2.1 MCP"])
 settings = get_settings()
+_login_guard = LoginGuard(settings.REDIS_URL, "gw")
 
 
 # ==============================================================================
@@ -200,6 +203,7 @@ async def oauth_authorize_form(
 
 @router.post("/oauth/authorize")
 async def oauth_authorize_submit(
+    request: Request,
     client_id: str = Form(...),
     redirect_uri: str = Form(...),
     state: str = Form(default=""),
@@ -227,6 +231,8 @@ async def oauth_authorize_submit(
             allowed_rucs = list(ac.allowed_rucs) if ac.allowed_rucs else None
     elif email.strip() and password:
         clean_email = email.strip().lower()
+        ip = client_ip(request)
+        await _login_guard.check(clean_email, ip)
         email_ok = hmac.compare_digest(clean_email, settings.GATEWAY_ADMIN_EMAIL.strip().lower())
         pass_ok = bool(settings.GATEWAY_ADMIN_PASSWORD) and hmac.compare_digest(password, settings.GATEWAY_ADMIN_PASSWORD)
         if email_ok and pass_ok:
@@ -245,6 +251,10 @@ async def oauth_authorize_submit(
                         select(Issuer.ruc).where(Issuer.workspace_id == ws.id, Issuer.is_active.is_(True))
                     )
                     allowed_rucs = [r[0] for r in ws_rows.all()]
+        if subject:
+            await _login_guard.register_success(clean_email)
+        else:
+            await _login_guard.register_failure(clean_email, ip)
 
     if not subject:
         return HTMLResponse(

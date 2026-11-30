@@ -9,7 +9,7 @@ from typing import Optional
 from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,7 @@ from app.api.deps import (
 )
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.login_guard import LoginGuard, client_ip
 from app.core.security import (
     create_admin_jwt,
     create_workspace_user_jwt,
@@ -66,6 +67,7 @@ from app.tasks.dispatcher import _next_retry_time, dispatch_document_task, recov
 
 router = APIRouter(prefix="/api/v1")
 settings = get_settings()
+_login_guard = LoginGuard(settings.REDIS_URL, "gw")
 
 
 # ==============================================================================
@@ -140,12 +142,15 @@ async def _assert_actor_ruc_access(
 # 2. Autenticación del Panel Web (Superadmin + Usuarios de Workspace)
 # ==============================================================================
 @router.post("/auth/login", tags=["Auth"])
-async def admin_login(body: AdminLoginRequest, db: AsyncSession = Depends(get_db)):
+async def admin_login(body: AdminLoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
     email = body.email.strip().lower()
+    ip = client_ip(request)
+    await _login_guard.check(email, ip)
     email_ok = hmac.compare_digest(email, settings.GATEWAY_ADMIN_EMAIL.strip().lower())
     # Sin contraseña configurada el login de superadmin queda deshabilitado (nunca comparar "" == "")
     pass_ok = bool(settings.GATEWAY_ADMIN_PASSWORD) and hmac.compare_digest(body.password, settings.GATEWAY_ADMIN_PASSWORD)
     if email_ok and pass_ok:
+        await _login_guard.register_success(email)
         token = create_admin_jwt(settings.GATEWAY_ADMIN_EMAIL)
         return {"access_token": token, "token_type": "bearer", "email": settings.GATEWAY_ADMIN_EMAIL, "role": "gateway_admin"}
 
@@ -165,6 +170,7 @@ async def admin_login(body: AdminLoginRequest, db: AsyncSession = Depends(get_db
             )
         ).scalar_one_or_none()
         ws_role = mem.role if mem else ("owner" if user.role == "workspace_owner" else "member")
+        await _login_guard.register_success(email)
         token = create_workspace_user_jwt(
             email=user.email,
             user_id=user.id,
@@ -182,6 +188,7 @@ async def admin_login(body: AdminLoginRequest, db: AsyncSession = Depends(get_db
             "workspace": {"id": ws.id, "name": ws.name, "slug": ws.slug, "plan_name": ws.plan_name, "monthly_quota": ws.monthly_quota},
         }
 
+    await _login_guard.register_failure(email, ip)
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales incorrectas.")
 
 

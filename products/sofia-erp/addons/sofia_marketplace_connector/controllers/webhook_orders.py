@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-import hmac
 import json
 import logging
-import os
 
 from odoo import http
 from odoo.http import request, Response
+
+from .. import webhook_signature
 
 _logger = logging.getLogger(__name__)
 
@@ -18,13 +18,17 @@ class SofiaMarketplaceOrderWebhook(http.Controller):
 
     @http.route('/api/sofia_marketplace/webhook/order', type='http', auth='public', methods=['POST'], csrf=False)
     def receive_marketplace_order(self, **kwargs):
-        expected_key = os.getenv('INTERNAL_SERVICE_KEY', '')
-        provided_key = request.httprequest.headers.get('X-Internal-Service-Key', '')
-        if not provided_key or not hmac.compare_digest(provided_key, expected_key):
+        # Firma HMAC por host + timestamp (ADR-016): la clave maestra nunca viaja en la petición
+        headers = request.httprequest.headers
+        raw_body = request.httprequest.get_data(cache=True) or b''
+        if not webhook_signature.verify(
+                request.httprequest.host, raw_body,
+                headers.get('X-Sofia-Timestamp'), headers.get('X-Sofia-Signature')):
+            _logger.warning("Webhook Mercado Wanka rechazado: firma inválida o vencida (host=%s)", request.httprequest.host)
             return Response(json.dumps({'error': 'Unauthorized'}), status=403, mimetype='application/json')
 
         try:
-            data = json.loads(request.httprequest.data.decode('utf-8') or '{}')
+            data = json.loads(raw_body.decode('utf-8') or '{}')
         except Exception:
             return Response(json.dumps({'error': 'Invalid JSON'}), status=400, mimetype='application/json')
 

@@ -27,6 +27,14 @@ async def lifespan(app: FastAPI):
             _logger.critical("[SECURITY-P0] %s", err)
         if settings.is_production:
             raise RuntimeError("Arranque abortado por secretos inseguros: " + "; ".join(secret_errors))
+    # Tokens: en producción solo RS256. Sin claves no se emite ni valida ningún token (falla cerrado).
+    from app.core.security import jwt_keys_present
+    if settings.is_production and not jwt_keys_present():
+        _logger.critical(
+            "[SECURITY-P0] Faltan las claves RS256 del JWT (%s / %s): el login quedará bloqueado. "
+            "Ejecute control-plane/keys/generate_keys.sh.",
+            settings.JWT_PRIVATE_KEY_PATH, settings.JWT_PUBLIC_KEY_PATH,
+        )
 
     # Inicialización segura de tablas del Control Plane si no existen
     async with engine.begin() as conn:

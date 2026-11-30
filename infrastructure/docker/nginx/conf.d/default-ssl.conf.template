@@ -41,6 +41,8 @@ server {
 server {
     listen 443 ssl;
     server_name api.sofiaerp.com auth.sofiaerp.com admin.sofiaerp.com localhost;
+    # Gestor de bases de Odoo nunca expuesto a Internet (ADR-016)
+    location ^~ /web/database { return 404; }
 
     ssl_certificate /etc/letsencrypt/live/sofiaerp.com-0001/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/sofiaerp.com-0001/privkey.pem;
@@ -92,6 +94,8 @@ server {
 server {
     listen 443 ssl;
     server_name sofiaerp.com www.sofiaerp.com;
+    # Gestor de bases de Odoo nunca expuesto a Internet (ADR-016)
+    location ^~ /web/database { return 404; }
 
     ssl_certificate /etc/letsencrypt/live/sofiaerp.com-0001/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/sofiaerp.com-0001/privkey.pem;
@@ -143,6 +147,8 @@ server {
 server {
     listen 443 ssl default_server;
     server_name _;
+    # Gestor de bases de Odoo nunca expuesto a Internet (ADR-016)
+    location ^~ /web/database { return 404; }
 
     ssl_certificate /etc/letsencrypt/live/sofiaerp.com-0001/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/sofiaerp.com-0001/privkey.pem;
@@ -153,6 +159,19 @@ server {
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
+
+    # Webhook de pedidos Mercado Wanka -> Odoo del tenant (firmado con HMAC, ADR-016)
+    location ^~ /api/sofia_marketplace/ {
+        auth_request /_sofia_resolve_tenant;
+        auth_request_set $dynamic_dbfilter $upstream_http_x_odoo_dbfilter;
+        proxy_pass http://odoo_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Odoo-dbfilter $dynamic_dbfilter;
+    }
 
     location /api/ {
         proxy_pass http://control_plane_backend;
