@@ -35,3 +35,13 @@ class TestPeTaxes(TransactionCase):
         count = Tax.with_context(active_test=False).search_count([('company_id', '=', company.id)])
         company._sofia_ensure_pe_taxes()
         self.assertEqual(Tax.with_context(active_test=False).search_count([('company_id', '=', company.id)]), count)
+
+    def test_fiscal_country_is_peru(self):
+        company = self.env.company
+        if company.country_id and company.country_id.code != 'PE':
+            self.skipTest('La empresa de pruebas no es peruana')
+        company._sofia_ensure_pe_taxes()
+        pe = self.env.ref('base.pe')
+        self.assertEqual(company.account_fiscal_country_id, pe)
+        igv = company.account_sale_tax_id
+        self.assertEqual(igv.country_id, pe)

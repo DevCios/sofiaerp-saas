@@ -109,6 +109,16 @@ class ResCompany(models.Model):
         for company in self.sudo():
             if not company._sofia_is_peru():
                 continue
+            # Los impuestos son de Perú: el país (si falta) y el país fiscal de la empresa deben ser Perú;
+            # si no, Odoo rechaza los asientos ("impuestos no compatibles con su país fiscal").
+            if pe:
+                company_vals = {}
+                if not company.country_id:
+                    company_vals['country_id'] = pe.id
+                if 'account_fiscal_country_id' in company._fields and company.account_fiscal_country_id != pe:
+                    company_vals['account_fiscal_country_id'] = pe.id
+                if company_vals:
+                    company.write(company_vals)
             created, groups = [], {}
             for key, name, edi in PE_TAX_GROUPS:
                 groups[key] = company._sofia_pe_tax_group(key, name, edi)

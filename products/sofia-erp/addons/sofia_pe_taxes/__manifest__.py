@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'SOFIA ERP - Impuestos SUNAT Perú (IGV 18%, Exonerado, Inafecto, ICBPER)',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Accounting/Localizations',
     'summary': 'Completa los impuestos SUNAT (catálogo 05) en empresas con el plan contable genérico',
     'description': """
