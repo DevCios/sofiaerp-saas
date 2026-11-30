@@ -99,9 +99,12 @@
             <button type="button" id="btnDoc01" class="doc-btn" aria-pressed="false" onclick="selectDocType('01')">Factura (01)</button>
           </div>
           <div class="cust-row">
-            <label for="custDocInput" class="sr-only">DNI o RUC del cliente</label>
-            <input id="custDocInput" inputmode="numeric" maxlength="11" placeholder="DNI (8) o RUC (11) SUNAT [F8]..." />
-            <button type="button" class="btn btn-sec btn-touch-sm" onclick="consultCustomer()">Buscar</button>
+            <label for="custDocInput" class="sr-only">Buscar cliente por nombre, DNI o RUC</label>
+            <div class="cust-ac">
+              <input id="custDocInput" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="custAcList" aria-expanded="false" placeholder="Nombre, DNI o RUC..."/>
+              <div id="custAcList" class="cust-ac-list hidden" role="listbox" aria-label="Clientes sugeridos"></div>
+            </div>
+            <button type="button" class="btn btn-sec btn-touch-sm" onclick="custQuickSearch()">Buscar</button>
             <button type="button" class="btn btn-sec btn-touch-sm cust-open-btn" onclick="openCustomerModal()" aria-label="Clientes: buscar o crear" title="Clientes (F8)">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
               <span class="cust-open-label">Clientes</span>

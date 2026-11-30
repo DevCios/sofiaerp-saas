@@ -320,13 +320,6 @@ document.getElementById('searchInput').addEventListener('keydown', (e) => {
   }
 });
 
-document.getElementById('custDocInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    consultCustomer();
-  }
-});
-
 // Atajos globales de cajero: F2 Buscar, F4 Cobrar, F8 Cliente, Esc Cerrar/Limpiar
 document.addEventListener('keydown', (e) => {
   if (document.getElementById('appView').classList.contains('hidden')) return;
@@ -857,6 +850,7 @@ function custSyncDocType() {
 
 // Abre el formulario "Nuevo cliente"; si se buscó un número o un nombre, lo usa como punto de partida
 function custNew(prefill) {
+  document.getElementById('customerModal').classList.remove('hidden');
   const p = (prefill || '').trim();
   const digits = /^\d+$/.test(p);
   CUST_FORM_ID = null;
@@ -978,6 +972,124 @@ document.getElementById('cfDocType').addEventListener('change', () => { CUST_FOR
 document.getElementById('cfDocNumber').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); custLookup(); }
 });
+
+// ---------------------------------------------------------------------------
+// Autocompletado del campo rápido de cliente: nombre, DNI o RUC
+// ---------------------------------------------------------------------------
+let AC_TIMER = null;
+let AC_SEQ = 0;
+let AC_ITEMS = [];
+let AC_INDEX = -1;
+
+function custAcInput() { return document.getElementById('custDocInput'); }
+function custAcList() { return document.getElementById('custAcList'); }
+
+function custAcClose() {
+  clearTimeout(AC_TIMER);
+  AC_SEQ++; // descarta respuestas en vuelo
+  AC_ITEMS = [];
+  AC_INDEX = -1;
+  custAcList().classList.add('hidden');
+  custAcList().innerHTML = '';
+  custAcInput().setAttribute('aria-expanded', 'false');
+  custAcInput().removeAttribute('aria-activedescendant');
+}
+
+function custAcHighlight(i) {
+  const nodes = custAcList().querySelectorAll('.cust-ac-item');
+  if (!nodes.length) return;
+  AC_INDEX = (i + nodes.length) % nodes.length;
+  nodes.forEach((n, k) => {
+    n.classList.toggle('active', k === AC_INDEX);
+    n.setAttribute('aria-selected', String(k === AC_INDEX));
+  });
+  custAcInput().setAttribute('aria-activedescendant', nodes[AC_INDEX].id);
+  nodes[AC_INDEX].scrollIntoView({ block: 'nearest' });
+}
+
+async function custAcSearch(q) {
+  const seq = ++AC_SEQ;
+  const res = await custApi('customers', { query: q });
+  if (seq !== AC_SEQ || custAcInput().value.trim() !== q) return; // el texto cambió mientras buscaba
+  const found = (res && !res.error && res.customers) || [];
+  AC_ITEMS = found.slice(0, 8).map((c) => ({ kind: 'cust', c }));
+  if (/^(\d{8}|\d{11})$/.test(q) && !found.some((c) => c.vat === q)) {
+    AC_ITEMS.push({ kind: 'lookup', q, label: `Consultar ${q.length === 11 ? 'SUNAT' : 'RENIEC'}: ${q}` });
+  }
+  AC_ITEMS.push({ kind: 'new', q, label: `+ Crear cliente "${q}"` });
+  let html = found.length ? '' : `<div class="cust-ac-empty">${res && res.error ? escapeHtml(res.error) : 'Sin coincidencias.'}</div>`;
+  html += AC_ITEMS.map((it, i) => (it.kind === 'cust'
+    ? `<button type="button" id="custAc${i}" class="cust-ac-item" role="option" aria-selected="false" data-i="${i}">
+         <span class="cust-ac-name">${escapeHtml(it.c.name)}</span>
+         <span class="cust-ac-meta">${it.c.vat ? (it.c.doc_type === '6' ? 'RUC ' : 'DNI ') + escapeHtml(it.c.vat) : 'Sin documento'}${it.c.phone ? ' · ' + escapeHtml(it.c.phone) : ''}</span>
+       </button>`
+    : `<button type="button" id="custAc${i}" class="cust-ac-item cust-ac-action" role="option" aria-selected="false" data-i="${i}">${escapeHtml(it.label)}</button>`
+  )).join('');
+  const list = custAcList();
+  list.innerHTML = html;
+  list.classList.remove('hidden');
+  custAcInput().setAttribute('aria-expanded', 'true');
+  AC_INDEX = -1;
+  if (found.length) custAcHighlight(0);
+}
+
+function custAcPick(i) {
+  const it = AC_ITEMS[i];
+  if (!it) return;
+  const inp = custAcInput();
+  custAcClose();
+  if (it.kind === 'cust') {
+    inp.value = '';
+    custApply(it.c);
+  } else if (it.kind === 'lookup') {
+    inp.value = it.q;
+    consultCustomer();
+  } else {
+    inp.value = '';
+    custNew(it.q);
+  }
+}
+
+// Botón "Buscar" / Enter sin selección: número completo -> SUNAT/RENIEC; texto -> ventana Clientes
+function custQuickSearch() {
+  const q = custAcInput().value.trim();
+  custAcClose();
+  if (/^(\d{8}|\d{11})$/.test(q)) {
+    consultCustomer();
+  } else {
+    document.getElementById('custSearchInput').value = q;
+    openCustomerModal('search');
+  }
+}
+
+custAcInput().addEventListener('input', (e) => {
+  const q = e.target.value.trim();
+  clearTimeout(AC_TIMER);
+  if (q.length < 2) { custAcClose(); return; }
+  AC_TIMER = setTimeout(() => custAcSearch(q), 220);
+});
+custAcInput().addEventListener('keydown', (e) => {
+  const open = !custAcList().classList.contains('hidden');
+  if (e.key === 'ArrowDown' && open) { e.preventDefault(); custAcHighlight(AC_INDEX + 1); }
+  else if (e.key === 'ArrowUp' && open) { e.preventDefault(); custAcHighlight(AC_INDEX - 1); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (open && AC_INDEX >= 0) custAcPick(AC_INDEX);
+    else custQuickSearch();
+  } else if (e.key === 'Escape' && open) {
+    e.preventDefault();
+    e.stopPropagation();
+    custAcClose();
+  }
+});
+// mousedown (no click) para elegir antes de que el blur cierre la lista; funciona igual con el dedo
+custAcList().addEventListener('mousedown', (e) => {
+  const btn = e.target.closest('.cust-ac-item');
+  if (!btn) return;
+  e.preventDefault();
+  custAcPick(Number(btn.dataset.i));
+});
+custAcInput().addEventListener('blur', () => setTimeout(custAcClose, 150));
 
 if (AUTH && POS) {
   document.getElementById('fServer').value = AUTH.serverUrl;
