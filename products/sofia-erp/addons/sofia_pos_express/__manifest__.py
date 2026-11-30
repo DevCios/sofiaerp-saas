@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'SOFIA POS Express (Ultraligero + SUNAT)',
-    'version': '20.0.1.4.0',
+    'version': '20.0.1.5.0',
     'category': 'Sales/Point of Sale',
     'summary': 'POS ultraligero de bajo consumo integrado con Facturación SUNAT, Sofia Gateway, NRUS, Diarios y Stock',
     'description': """

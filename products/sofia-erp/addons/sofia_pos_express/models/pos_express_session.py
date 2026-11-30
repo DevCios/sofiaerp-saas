@@ -314,6 +314,41 @@ class PosExpressSession(models.Model):
             ))
         return partner
 
+    # -------------------------------------------------------------------------
+    # Diarios de venta: Boleta (03), Factura (01) y Ticket interno (00, sin SUNAT)
+    # -------------------------------------------------------------------------
+    @api.model
+    def _pos_sale_journals(self, config):
+        company = config.company_id
+        journals = config.journal_ids.filtered(lambda x: x.company_id == company and x.active and x.type == 'sale')
+        if not journals:
+            journals = self.env['account.journal'].sudo().search([
+                ('company_id', '=', company.id), ('type', '=', 'sale'), ('active', '=', True)
+            ])
+        return journals
+
+    @api.model
+    def _pos_journal_doc_codes(self, journal):
+        """Tipos de documento que emite un diario de ventas: ['03'], ['01'], ['03', '01'] o ['00'] (interno)."""
+        if 'l10n_latam_use_documents' in journal._fields and not journal.l10n_latam_use_documents:
+            return ['00']
+        codes = []
+        if 'sequence_latam_ids' in journal._fields:
+            seq_codes = set(journal.sequence_latam_ids.mapped('l10n_latam_document_type_id.code'))
+            codes = [c for c in ('03', '01') if c in seq_codes]
+        if not codes:
+            # Sin series configuradas: deducir por nombre/código del diario
+            nl, jcode = (journal.name or '').lower(), (journal.code or '').upper()
+            is_fac = ('factura' in nl or jcode.startswith('F')) and not ('boleta' in nl or jcode.startswith('B'))
+            codes = ['01' if is_fac else '03']
+        return codes
+
+    @api.model
+    def _pos_is_internal(self, move):
+        """Ticket interno: comprobante de un diario sin documentos LATAM (no es CPE, nunca va a SUNAT)."""
+        journal = move.journal_id
+        return bool('l10n_latam_use_documents' in journal._fields and not journal.l10n_latam_use_documents)
+
     @api.model
     def _build_gateway_consult_url(self, move):
         """Genera enlace directo al Portal Público de Consulta de Sofia Gateway (/consulta)."""
@@ -409,20 +444,15 @@ class PosExpressSession(models.Model):
 
         # Diarios de venta SUNAT (en NRUS excluye Facturas 01)
         sales = []
-        active_journals = config.journal_ids.filtered(lambda x: x.company_id == company and x.active)
-        if not active_journals:
-            active_journals = self.env['account.journal'].sudo().search([
-                ('company_id', '=', company.id), ('type', '=', 'sale'), ('active', '=', True)
-            ])
-        for j in active_journals:
-            nl = j.name.lower()
-            jcode = (j.code or '').upper()
-            is_fac = ('factura' in nl or jcode.startswith('F')) and not ('boleta' in nl or jcode.startswith('B'))
-            code_type = '01' if is_fac else '03'
-            if is_nrus and code_type == '01':
-                continue
-            sales.append({'id': j.id, 'name': j.name, 'code': j.code, 'code_type': code_type})
-        sales.sort(key=lambda x: 0 if x['code_type'] == '03' else 1)
+        for j in self._pos_sale_journals(config):
+            # Un diario puede emitir Boleta y Factura (series B001 y F001); el ticket interno no usa documentos
+            for code_type in self._pos_journal_doc_codes(j):
+                if is_nrus and code_type == '01':
+                    continue
+                if any(s['code_type'] == code_type for s in sales):
+                    continue
+                sales.append({'id': j.id, 'name': j.name, 'code': j.code, 'code_type': code_type})
+        sales.sort(key=lambda x: {'03': 0, '01': 1}.get(x['code_type'], 2))
 
         # Catálogo de productos (hasta 1500 para respuesta < 50ms), sin productos técnicos
         stock_loc = self._get_stock_location(company, config=config)
@@ -603,7 +633,11 @@ class PosExpressSession(models.Model):
                     'En Contabilidad > Configuración > Diarios debe ser de tipo Efectivo o Banco.')}
 
         is_nrus = getattr(company, 'l10n_pe_tax_regime', 'general') == 'nrus'
+        doc_type_code = str(doc_type_code or '03')
+        if doc_type_code not in ('00', '01', '03'):
+            return {'error': 'Tipo de documento inválido.'}
         is_factura = (doc_type_code == '01')
+        is_internal = (doc_type_code == '00')  # Ticket interno: nunca se envía a SUNAT
 
         if is_nrus and is_factura:
             return {'error': 'Tu empresa está en Régimen Nuevo RUS (NRUS): SUNAT no permite emitir Facturas (01). Emite una Boleta (03).'}
@@ -710,22 +744,27 @@ class PosExpressSession(models.Model):
             }))
             total_estimate += qty * cl['price'] * (1.0 - discount / 100.0) + qty * fixed
 
-        if not is_factura and total_estimate > 700.0:
+        if not is_factura and not is_internal and total_estimate > 700.0:
             _doc_type, doc_number = self._pos_partner_doc(partner)
             if not doc_number or doc_number == '00000000':
                 return {'error': 'Por norma SUNAT, las Boletas mayores a S/ 700.00 requieren DNI o RUC del cliente.'}
 
         # Diario y tipo de documento LATAM
         journal = self.env['account.journal'].sudo().browse(int(sales_journal_id)) if sales_journal_id else False
-        if not journal or not journal.exists() or journal.company_id != company:
-            journal = config.journal_ids.filtered(lambda j: j.company_id == company and j.active)[:1]
+        if not journal or not journal.exists() or journal.company_id != company \
+                or doc_type_code not in self._pos_journal_doc_codes(journal):
+            # El diario elegido no emite ese tipo de documento: usar el de la caja que sí lo emite
+            journal = self._pos_sale_journals(config).filtered(
+                lambda j: doc_type_code in self._pos_journal_doc_codes(j))[:1]
         if not journal:
-            return {'error': 'No hay un diario de ventas activo configurado en la caja.'}
+            label = {'00': 'Ticket interno', '01': 'Factura'}.get(doc_type_code, 'Boleta')
+            return {'error': f'No hay un diario de ventas para {label} en la caja. '
+                             'En la configuración de la caja usa "Crear diarios Boleta / Factura / Ticket".'}
 
         latam_doc_type = self.env['l10n_latam.document.type'].sudo().search([
             ('country_id.code', '=', 'PE'),
             ('code', '=', doc_type_code),
-        ], limit=1)
+        ], limit=1) if not is_internal else False
 
         move_vals = {
             'move_type': 'out_invoice',
@@ -745,7 +784,7 @@ class PosExpressSession(models.Model):
             move_vals['invoice_payment_term_id'] = config.credit_payment_term_id.id
         if latam_doc_type:
             move_vals['l10n_latam_document_type_id'] = latam_doc_type.id
-        if 'l10n_pe_edi_operation_type' in self.env['account.move']._fields:
+        if not is_internal and 'l10n_pe_edi_operation_type' in self.env['account.move']._fields:
             move_vals['l10n_pe_edi_operation_type'] = '0101'
         if note:
             move_vals['narration'] = note
@@ -812,9 +851,9 @@ class PosExpressSession(models.Model):
                 payment_breakdown.append(f'{pj.name}: {company.currency_id.symbol or "S/"} {p_amt:.2f}')
 
         # Envío automático a SUNAT / Sofia Gateway (último paso) sin bloquear el cobro si SUNAT está saturado
-        sunat_status = 'PENDIENTE'
+        sunat_status = 'INTERNO' if self._pos_is_internal(move) else 'PENDIENTE'
         sunat_msg = ''
-        if config.auto_send_sunat and hasattr(move, '_l10n_pe_edi_post_invoice'):
+        if sunat_status != 'INTERNO' and config.auto_send_sunat and hasattr(move, '_l10n_pe_edi_post_invoice'):
             try:
                 edi_res = move._l10n_pe_edi_post_invoice() or {}
                 st = getattr(move, 'l10n_pe_edi_status', False)
@@ -973,15 +1012,24 @@ class PosExpressSession(models.Model):
         is_factura = bool(move.l10n_latam_document_type_id and move.l10n_latam_document_type_id.code == '01')
         paid = float(amount_paid) if amount_paid is not None else move.amount_total
         phone = getattr(move.partner_id, 'mobile', False) or move.partner_id.phone or ''
-        qr_payload = self._build_sunat_qr_payload(move)
+        is_internal = self._pos_is_internal(move)
+        qr_payload = '' if is_internal else self._build_sunat_qr_payload(move)
+        if is_internal:
+            badge = 'TICKET INTERNO'
+        else:
+            badge = 'FACTURA ELECTRÓNICA' if is_factura else 'BOLETA DE VENTA ELECTRÓNICA'
+        default_status = 'INTERNO' if is_internal else (
+            'ACEPTADO' if getattr(move, 'l10n_pe_edi_status', '') == 'sent' else 'EN COLA')
         return {
             'move_id': move.id,
             'name': move.name,
-            'doc_badge': 'FACTURA ELECTRÓNICA' if is_factura else 'BOLETA DE VENTA ELECTRÓNICA',
-            'cpe_url': self._build_gateway_consult_url(move),
+            'doc_badge': badge,
+            'is_internal': is_internal,
+            'internal_note': 'Documento interno: no válido como comprobante de pago SUNAT.' if is_internal else '',
+            'cpe_url': '' if is_internal else self._build_gateway_consult_url(move),
             'qr_payload': qr_payload,
-            'qr_image': self._build_qr_image(qr_payload),
-            'sunat_status': sunat_status or ('ACEPTADO' if getattr(move, 'l10n_pe_edi_status', '') == 'sent' else 'EN COLA'),
+            'qr_image': self._build_qr_image(qr_payload) if qr_payload else '',
+            'sunat_status': sunat_status or default_status,
             'sunat_msg': sunat_msg,
             'company_name': company.name,
             'company_vat': company.vat or '',
@@ -1120,16 +1168,26 @@ class PosExpressSession(models.Model):
             'journal_id': move.journal_id.id,
             'pos_express_session_id': session.id,
         }
-        if 'l10n_pe_edi_refund_reason' in self.env['account.move']._fields:
+        is_internal = self._pos_is_internal(move)
+        if not is_internal and 'l10n_pe_edi_refund_reason' in self.env['account.move']._fields:
             # Catálogo SUNAT 09: 01 Anulación de la operación / 07 Devolución por ítem
             vals['l10n_pe_edi_refund_reason'] = '01' if is_total else '07'
-        if 'l10n_latam_document_type_id' in self.env['account.move']._fields:
-            # La NC no puede heredar el tipo 01/03 de la factura (l10n_latam lo rechaza): tipo 07
-            nc_type = self.env['l10n_latam.document.type'].sudo().search([
+        if not is_internal and 'l10n_latam_document_type_id' in self.env['account.move']._fields:
+            # La NC no puede heredar el tipo 01/03 de la factura (l10n_latam lo rechaza): tipo 07.
+            # Se elige la NC de la misma familia (FC.. para facturas, BC.. para boletas) que tenga serie en el diario.
+            nc_types = self.env['l10n_latam.document.type'].sudo().search([
                 ('country_id.code', '=', 'PE'), ('code', '=', '07'),
-            ], limit=1)
+            ])
+            letter = (move.l10n_latam_document_type_id.doc_code_prefix or '')[:1]
+            with_series = nc_types
+            if 'sequence_latam_ids' in move.journal_id._fields and move.journal_id.sequence_latam_ids:
+                with_series = move.journal_id.sequence_latam_ids.mapped('l10n_latam_document_type_id') & nc_types
+            candidates = with_series or nc_types
+            nc_type = candidates.filtered(lambda t: (t.doc_code_prefix or '')[:1] == letter)[:1] or candidates[:1]
             if nc_type:
                 vals['l10n_latam_document_type_id'] = nc_type.id
+        elif is_internal:
+            vals['ref'] = vals['ref'].replace('Anulación', 'Devolución')
         move = move.sudo().with_company(move.company_id)
         paid_journal = self._pos_paid_journal(move)
         # NC estándar en borrador (sin cancel=True: una factura cobrada no se concilia contra la NC)
@@ -1167,7 +1225,7 @@ class PosExpressSession(models.Model):
         stock_warning = self._pos_return_stock_for(move, session, [
             (orig.product_id, wanted[orig.id]) for orig in product_lines if wanted.get(orig.id)])
 
-        if cn and hasattr(cn, '_l10n_pe_edi_post_invoice'):
+        if cn and not is_internal and hasattr(cn, '_l10n_pe_edi_post_invoice'):
             try:
                 cn._l10n_pe_edi_post_invoice()
             except Exception as exc:
@@ -1250,6 +1308,8 @@ class PosExpressSession(models.Model):
     # -------------------------------------------------------------------------
     @api.model
     def _pos_can_void(self, move):
+        if self._pos_is_internal(move):
+            return False, 'Los tickets internos se anulan con una devolución.'
         doc = move.l10n_latam_document_type_id.code if move.l10n_latam_document_type_id else ''
         if doc != '01':
             return False, 'Las boletas se anulan con nota de crédito.'
@@ -1611,7 +1671,10 @@ class PosExpressSession(models.Model):
         by_doc = {}
         for m in invoices:
             code = m.l10n_latam_document_type_id.code if m.l10n_latam_document_type_id else '03'
-            label = 'Facturas' if code == '01' else 'Boletas'
+            if self._pos_is_internal(m):
+                label = 'Tickets internos'
+            else:
+                label = 'Facturas' if code == '01' else 'Boletas'
             row = by_doc.setdefault(label, {'label': label, 'count': 0, 'total': 0.0})
             row['count'] += 1
             row['total'] += m.amount_total
@@ -1669,7 +1732,9 @@ class PosExpressSession(models.Model):
 
     @api.model
     def _pos_sunat_info(self, move):
-        """Estado SUNAT legible para el historial: ('ACEPTADO'|'PENDIENTE'|'ANULADO', mensaje)."""
+        """Estado SUNAT legible para el historial: ('ACEPTADO'|'PENDIENTE'|'ANULADO'|'INTERNO', mensaje)."""
+        if self._pos_is_internal(move):
+            return 'INTERNO', ''
         status = getattr(move, 'l10n_pe_edi_status', False)
         if status == 'sent':
             return 'ACEPTADO', ''
@@ -1693,6 +1758,8 @@ class PosExpressSession(models.Model):
         if move.state != 'posted':
             return {'error': 'Solo se pueden enviar comprobantes publicados.'}
         status, _msg = self._pos_sunat_info(move)
+        if status == 'INTERNO':
+            return {'error': 'Los tickets internos no se envían a SUNAT.'}
         if status == 'ACEPTADO':
             return {'success': True, 'sunat_status': status, 'message': 'El comprobante ya fue aceptado por SUNAT.'}
         if not hasattr(move, '_l10n_pe_edi_post_invoice'):

@@ -233,6 +233,10 @@ function renderTerminalState() {
     document.getElementById('badgeRegime').classList.add('hidden');
     document.getElementById('btnDoc01').classList.remove('hidden');
   }
+  const hasTicket = (POS.sales_journals || []).some((j) => j.code_type === '00');
+  const bTk = document.getElementById('btnDoc00');
+  if (bTk) bTk.classList.toggle('hidden', !hasTicket);
+  if (!hasTicket && DOC_TYPE === '00') selectDocType('03');
 
   if (!CUSTOMER) CUSTOMER = POS.default_partner;
   renderCustomer();
@@ -257,12 +261,12 @@ function resetCustomer() {
 function selectDocType(t) {
   if (POS && POS.company_info.is_nrus && t === '01') return;
   DOC_TYPE = t;
-  const b03 = document.getElementById('btnDoc03');
-  const b01 = document.getElementById('btnDoc01');
-  b03.classList.toggle('active', t === '03');
-  b03.setAttribute('aria-pressed', String(t === '03'));
-  b01.classList.toggle('active', t === '01');
-  b01.setAttribute('aria-pressed', String(t === '01'));
+  ['03', '01', '00'].forEach((code) => {
+    const b = document.getElementById('btnDoc' + code);
+    if (!b) return;
+    b.classList.toggle('active', t === code);
+    b.setAttribute('aria-pressed', String(t === code));
+  });
 }
 
 function renderCategories() {
@@ -480,7 +484,8 @@ async function submitCheckout() {
       company_address: POS.company_info.street,
       currency_symbol: POS.company_info.currency_symbol,
       is_nrus: POS.company_info.is_nrus,
-      doc_badge: DOC_TYPE === '01' ? 'FACTURA (PENDIENTE SYNC)' : 'BOLETA (PENDIENTE SYNC)',
+      doc_badge: DOC_TYPE === '01' ? 'FACTURA (PENDIENTE SYNC)' : DOC_TYPE === '00' ? 'TICKET INTERNO (PENDIENTE SYNC)' : 'BOLETA (PENDIENTE SYNC)',
+      is_internal: DOC_TYPE === '00',
       name: `OFFLINE-${payload.client_uuid.slice(0, 8).toUpperCase()}`,
       sunat_status: 'COLA OFFLINE LOCAL',
       date: new Date().toLocaleDateString('es-PE'),
@@ -591,9 +596,9 @@ function showTicket(t) {
     </tr>
   `).join('');
   const taxHtml = ticketTaxHtml(t, sym);
-  const cpeUrl = t.cpe_url || 'https://apisunat.pro/consulta';
+  const cpeUrl = t.is_internal ? '' : (t.cpe_url || 'https://apisunat.pro/consulta');
   // QR SUNAT generado por el servidor (data URI); sin servicios externos. Offline: se imprime al sincronizar.
-  const qrHtml = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(t.qr_image || '')
+  const qrHtml = t.is_internal ? '' : /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(t.qr_image || '')
     ? `<img class="tk-qr" src="${t.qr_image}" alt="QR SUNAT ${escapeHtml(t.name)}" />`
     : '<div style="font-size:10px;margin:6px 0">QR SUNAT disponible al sincronizar el comprobante.</div>';
   document.getElementById('ticketContent').innerHTML = `
@@ -604,7 +609,7 @@ function showTicket(t) {
       <hr/>
       <strong>${escapeHtml(t.doc_badge)}</strong><br/>
       <strong>${escapeHtml(t.name)}</strong><br/>
-      <span style="font-size:11px">SUNAT: ${escapeHtml(t.sunat_status)}</span>
+      ${t.is_internal ? `<span style="font-size:11px">${escapeHtml(t.internal_note || 'Documento interno: no válido como comprobante SUNAT.')}</span>` : `<span style="font-size:11px">SUNAT: ${escapeHtml(t.sunat_status)}</span>`}
     </div>
     <hr/>
     <div>Fecha: ${escapeHtml(t.date)} ${escapeHtml(t.time)}</div>
@@ -1879,7 +1884,7 @@ function renderHistory() {
   });
   document.getElementById('historyList').innerHTML = list.map((tk) => {
     const st = tk.sunat_status || 'PENDIENTE';
-    const cls = st === 'ACEPTADO' ? 'sunat-ok' : st === 'ANULADO' ? 'sunat-muted' : 'sunat-warn';
+    const cls = st === 'ACEPTADO' ? 'sunat-ok' : (st === 'ANULADO' || st === 'INTERNO') ? 'sunat-muted' : 'sunat-warn';
     const voided = tk.reversed || tk.payment_state === 'reversed';
     const resend = st === 'PENDIENTE'
       ? `<button type="button" class="btn btn-teal" onclick="resendSunat(${Number(tk.id)}, this)">Reenviar</button>` : '';
@@ -1890,7 +1895,7 @@ function renderHistory() {
       <article class="hist-item ${voided ? 'is-void' : ''}">
         <div class="hist-top">
           <span class="hist-name">${escapeHtml(tk.name)}</span>
-          <span class="sunat-badge ${cls}">SUNAT: ${escapeHtml(st)}</span>
+          <span class="sunat-badge ${cls}">${st === 'INTERNO' ? 'Ticket interno' : 'SUNAT: ' + escapeHtml(st)}</span>
           <span class="hist-amount">${money(tk.amount)}</span>
         </div>
         <div class="hist-meta">${escapeHtml(tk.partner)} · ${escapeHtml(tk.date)}</div>

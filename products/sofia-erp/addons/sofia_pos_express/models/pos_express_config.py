@@ -251,11 +251,95 @@ class PosExpressConfig(models.Model):
             },
         }
 
+    # Diarios de venta del POS: (clave, nombre, código, usa documentos, [(serie, xmlid del tipo de documento)])
+    PE_SALE_JOURNALS = [
+        ('03', 'Boletas de Venta', 'BOL', True,
+         [('B001', 'l10n_pe.document_type02'), ('BC01', 'l10n_pe.document_type07b')]),
+        ('01', 'Facturas', 'FAC', True,
+         [('F001', 'l10n_pe.document_type01'), ('FC01', 'l10n_pe.document_type07')]),
+        ('00', 'Ticket interno (no SUNAT)', 'TKT', False, []),
+    ]
+
+    @api.model
+    def ensure_pe_sale_journals(self, company=None):
+        """Garantiza los diarios de venta Boleta (03), Factura (01) y Ticket interno (sin SUNAT).
+
+        Idempotente: si la empresa ya emite boletas o facturas en algún diario (tiene la serie del tipo
+        de documento), lo reutiliza. El ticket interno es un diario de ventas SIN documentos LATAM:
+        Odoo nunca lo envía a SUNAT. Los diarios quedan vinculados a las cajas POS Express de la empresa.
+        """
+        company = company or self.env.company
+        Journal = self.env['account.journal'].sudo().with_company(company)
+        if 'l10n_latam_use_documents' not in Journal._fields:
+            return Journal.browse()
+        Seq = self.env['account.journal.sequence'].sudo() if 'account.journal.sequence' in self.env else None
+        sale_journals = Journal.search([('company_id', '=', company.id), ('type', '=', 'sale')])
+        found = Journal.browse()
+        for key, name, code, use_docs, series in self.PE_SALE_JOURNALS:
+            if use_docs:
+                doc_codes = {key}
+                existing = sale_journals.filtered(
+                    lambda j: j.active and j.l10n_latam_use_documents and Seq is not None and any(
+                        s.l10n_latam_document_type_id.code in doc_codes for s in j.sequence_latam_ids))
+            else:
+                existing = sale_journals.filtered(lambda j: j.active and not j.l10n_latam_use_documents
+                                                  and (j.code or '').upper() == code)
+            if existing:
+                found |= existing[:1]
+                continue
+            if use_docs and Seq is None:
+                continue
+            final_code = code
+            n = 2
+            while Journal.with_context(active_test=False).search_count(
+                    [('company_id', '=', company.id), ('code', '=', final_code)]):
+                final_code = f'{code[:3]}{n}'
+                n += 1
+            try:
+                with self.env.cr.savepoint():
+                    journal = Journal.create({
+                        'name': name, 'code': final_code, 'type': 'sale',
+                        'company_id': company.id, 'l10n_latam_use_documents': use_docs,
+                    })
+                    for prefix, xmlid in series:
+                        doc_type = self.env.ref(xmlid, raise_if_not_found=False)
+                        if not doc_type:
+                            raise exceptions.UserError(f'Falta el tipo de documento {xmlid}.')
+                        line = Seq.create({'name': prefix, 'journal_id': journal.id,
+                                           'l10n_latam_document_type_id': doc_type.id})
+                        line.create_sequence_latam()
+            except Exception as exc:
+                _logger.warning("POS Express: no se pudo crear el diario %s para %s: %s", name, company.name, exc)
+                continue
+            found |= journal
+        if found:
+            for cfg in self.sudo().search([('company_id', '=', company.id)]):
+                if cfg.journal_ids:
+                    missing = found - cfg.journal_ids
+                    if missing:
+                        cfg.write({'journal_ids': [(4, j.id) for j in missing]})
+        return found
+
+    def action_sync_sale_journals(self):
+        self.ensure_one()
+        journals = self.ensure_pe_sale_journals(self.company_id)
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': 'Diarios de venta listos',
+                'message': ', '.join(journals.mapped('name')) or 'No se pudieron crear los diarios (revisa el registro).',
+                'type': 'success' if journals else 'warning',
+                'sticky': False,
+            },
+        }
+
     @api.model
     def ensure_default_config(self, company=None):
         """Garantiza que exista al menos una Caja POS Express lista para usar en la empresa."""
         company = company or self.env.company
         self.ensure_peru_digital_wallets(company)
+        self.ensure_pe_sale_journals(company)
         cfg = self.sudo().search([('company_id', '=', company.id), ('active', '=', True)], limit=1)
         if cfg:
             return cfg
