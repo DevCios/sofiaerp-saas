@@ -83,6 +83,12 @@
                             <field name="allow_price_edit" widget="boolean_toggle"/>
                             <field name="pin_for_credit_note" widget="boolean_toggle"/>
                             <field name="pin_for_close" widget="boolean_toggle"/>
+                            <field name="use_pricelists" widget="boolean_toggle"/>
+                            <field name="pricelist_id" invisible="not use_pricelists"/>
+                            <field name="allow_credit_sale" widget="boolean_toggle"/>
+                            <field name="credit_payment_term_id" invisible="not allow_credit_sale" required="allow_credit_sale"/>
+                            <field name="show_product_images" widget="boolean_toggle"/>
+                            <field name="scale_barcode_prefix"/>
                         </group>
                         <group string="Diarios y Stock">
                             <field name="journal_ids" widget="many2many_tags"/>

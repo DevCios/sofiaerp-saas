@@ -290,3 +290,71 @@ class TestPosExpressSecurity(TransactionCase):
         Session = self.env['pos.express.session']
         self.assertEqual(Session._pos_line_taxes(product, self.company, nrus), nrus | icbper)
         self.assertEqual(Session._pos_line_taxes(product, self.company), icbper | igv)
+
+    # ---- Fase 3 ----
+    def test_pricelists_disabled_use_list_price(self):
+        self.config.sudo().use_pricelists = False
+        product = self.env['product.product'].create({'name': 'Prod Lista', 'list_price': 12.5, 'sale_ok': True})
+        Session = self.env['pos.express.session']
+        self.assertFalse(Session._pos_pricelist(self.env['res.partner'], self.config))
+        self.assertEqual(Session._pos_price(product, Session._pos_pricelist(self.env['res.partner'], self.config)), 12.5)
+        res = self._model(self.cashier).customer_prices(self.session.id, False)
+        self.assertEqual(res.get('prices'), {})
+
+    def test_pricelist_price_used_by_checkout_helper(self):
+        pricelist = self.env['product.pricelist'].create({
+            'name': 'Mayorista test', 'company_id': self.company.id,
+            'item_ids': [(0, 0, {'applied_on': '3_global', 'compute_price': 'percentage', 'percent_price': 10})],
+        })
+        self.config.sudo().write({'use_pricelists': True, 'pricelist_id': pricelist.id})
+        product = self.env['product.product'].create({'name': 'Prod Mayorista', 'list_price': 100.0, 'sale_ok': True})
+        Session = self.env['pos.express.session']
+        default = Session._get_or_create_default_partner(self.company)
+        pl = Session._pos_pricelist(default, self.config)
+        self.assertEqual(pl, pricelist)
+        self.assertAlmostEqual(Session._pos_price(product, pl), 90.0)
+        prices = self._model(self.cashier).customer_prices(self.session.id, False)['prices']
+        self.assertAlmostEqual(prices[str(product.id)], 90.0)
+
+    def test_credit_sale_requires_identified_customer(self):
+        term = self.env['account.payment.term'].search([], limit=1)
+        if not term:
+            self.skipTest('Sin plazos de pago en la base')
+        self.config.sudo().write({'allow_credit_sale': True, 'credit_payment_term_id': term.id})
+        product = self.env['product.product'].create({'name': 'Prod Crédito', 'list_price': 10.0, 'sale_ok': True})
+        res = self._model(self.cashier).submit_checkout(
+            session_id=self.session.id, partner_id=False, lines=[{'product_id': product.id, 'qty': 1}],
+            amount_paid=0, doc_type_code='03', payment_journal_id='credit', sales_journal_id=False)
+        self.assertIn('identificado', res.get('error', ''))
+        self.config.sudo().allow_credit_sale = False
+        res = self._model(self.cashier).submit_checkout(
+            session_id=self.session.id, partner_id=False, lines=[{'product_id': product.id, 'qty': 1}],
+            amount_paid=0, doc_type_code='03', payment_journal_id='credit', sales_journal_id=False)
+        self.assertIn('no están habilitadas', res.get('error', ''))
+
+    def test_credit_limit_message(self):
+        partner = self.env['res.partner'].create({'name': 'Cliente con límite', 'credit_limit': 50.0})
+        if 'use_partner_credit_limit' in partner._fields:
+            partner.use_partner_credit_limit = True
+        Session = self.env['pos.express.session']
+        self.assertFalse(Session._pos_credit_limit_exceeded(partner, 20.0))
+        self.assertIn('límite', Session._pos_credit_limit_exceeded(partner, 80.0))
+
+    def test_weight_uom_detection(self):
+        kg = self.env['uom.uom'].search([('name', 'in', ('kg', 'Kg', 'KG'))], limit=1)
+        units = self.env.ref('uom.product_uom_unit')
+        Session = self.env['pos.express.session']
+        if kg:
+            self.assertTrue(Session._pos_is_weight_uom(kg))
+        self.assertFalse(Session._pos_is_weight_uom(units))
+
+    def test_images_and_dashboard(self):
+        product = self.env['product.product'].create({'name': 'Prod Sin Imagen', 'list_price': 1.0, 'sale_ok': True})
+        res = self._model(self.cashier).product_images([product.id, 'x'])
+        self.assertIn('error', res)
+        res = self._model(self.cashier).product_images([product.id])
+        self.assertEqual(res.get('images'), {})
+        dash = self._model(self.cashier).day_dashboard(self.session.id)
+        self.assertTrue(dash.get('success'), dash)
+        for key in ('net_total', 'avg_ticket', 'by_hour', 'top_products', 'by_method'):
+            self.assertIn(key, dash)

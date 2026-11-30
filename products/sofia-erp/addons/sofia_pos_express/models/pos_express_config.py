@@ -89,6 +89,32 @@ class PosExpressConfig(models.Model):
         default=100.0,
         help='Tope de descuento por línea para cajeros. Los administradores de POS Express no tienen tope.',
     )
+    # ---- Fase 3: precios, crédito, balanza e imágenes ----
+    use_pricelists = fields.Boolean(
+        string='Usar Listas de Precios',
+        default=False,
+        help='Aplica la lista de precios del cliente (o la de la caja) en el POS: mayorista, minorista, etc.',
+    )
+    pricelist_id = fields.Many2one(
+        'product.pricelist', string='Lista de Precios de la Caja',
+        help='Se usa para clientes sin lista propia (p. ej. Consumidor Final).',
+    )
+    allow_credit_sale = fields.Boolean(
+        string='Permitir Ventas al Crédito',
+        default=False,
+        help='Agrega el medio "Crédito": la factura queda pendiente de cobro (cuentas por cobrar).',
+    )
+    credit_payment_term_id = fields.Many2one(
+        'account.payment.term', string='Plazo de Pago del Crédito',
+        help='Obligatorio para facturar al crédito ante SUNAT (forma de pago "Crédito" con cuotas).',
+    )
+    show_product_images = fields.Boolean(string='Mostrar Imágenes de Productos', default=True)
+    scale_barcode_prefix = fields.Char(
+        string='Prefijo de Códigos de Balanza',
+        default='20',
+        size=2,
+        help='Códigos EAN-13 de balanza: prefijo (2) + código de producto (5) + peso en gramos (5) + dígito de control.',
+    )
     pin_for_credit_note = fields.Boolean(
         string='PIN de Supervisor para Notas de Crédito y Bajas',
         default=True,

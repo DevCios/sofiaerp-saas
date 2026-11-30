@@ -14,6 +14,15 @@ from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
 
+
+def _m2o_id(value):
+    """Id de un many2one leído con search_read (tupla, dict o entero según la versión de Odoo)."""
+    if isinstance(value, (list, tuple)):
+        return value[0] if value else False
+    if isinstance(value, dict):
+        return value.get('id')
+    return value or False
+
 # PIN de supervisor: 5 intentos fallidos por usuario bloquean 5 minutos (por worker)
 PIN_MAX_FAILURES = 5
 PIN_WINDOW_SECONDS = 300
@@ -393,6 +402,10 @@ class PosExpressSession(models.Model):
             methods.append({'id': j.id, 'name': j.name, 'type': j.type, 'code': self._pos_payment_code(j)})
         prio = {'cash': 0, 'yape': 1, 'plin': 2, 'card': 3, 'bank': 4}
         methods.sort(key=lambda m: prio.get(m['code'], 9))
+        if config.allow_credit_sale and config.credit_payment_term_id:
+            # Venta al crédito: sin diario de cobro, la factura queda en cuentas por cobrar
+            methods.append({'id': 'credit', 'name': 'Crédito', 'type': 'credit', 'code': 'credit',
+                            'term': config.credit_payment_term_id.name})
 
         # Diarios de venta SUNAT (en NRUS excluye Facturas 01)
         sales = []
@@ -421,12 +434,19 @@ class PosExpressSession(models.Model):
         technical_ids = self._pos_technical_product_ids()
         if technical_ids:
             domain.append(('id', 'not in', technical_ids))
-        prod_fields = ['id', 'name', 'list_price', 'qty_available', 'default_code', 'barcode', 'categ_id', 'type', 'taxes_id']
+        prod_fields = ['id', 'name', 'list_price', 'qty_available', 'default_code', 'barcode', 'categ_id', 'type', 'taxes_id', 'uom_id', 'product_tmpl_id']
         has_storable = 'is_storable' in prod_env._fields
         if has_storable:
             prod_fields.append('is_storable')
         products = prod_env.search_read(domain, fields=prod_fields, limit=1500, order='name asc')
         tax_ids = {tid for p in products for tid in (p.get('taxes_id') or [])}
+        uoms = {u.id: u for u in self.env['uom.uom'].sudo().browse(list({_m2o_id(p.get('uom_id')) for p in products if p.get('uom_id')})).exists()}
+        tmpl_with_image = set()
+        if config.show_product_images and products:
+            tmpl_with_image = {a['res_id'] for a in self.env['ir.attachment'].sudo().search_read([
+                ('res_model', '=', 'product.template'), ('res_field', '=', 'image_128'),
+                ('res_id', 'in', list({_m2o_id(p.get('product_tmpl_id')) for p in products if p.get('product_tmpl_id')})),
+            ], ['res_id'])}
         taxes_by_id = {t.id: t for t in self.env['account.tax'].sudo().browse(list(tax_ids)).exists()}
         for p in products:
             # ICBPER y otros impuestos fijos por unidad se suman al precio; marca de exonerado/inafecto
@@ -435,6 +455,12 @@ class PosExpressSession(models.Model):
             codes = {self._pos_tax_code(t) for t in ptaxes}
             p['fixed_tax'] = round(sum(t.amount for t in ptaxes if t.amount_type == 'fixed'), 2)
             p['tax_note'] = '' if is_nrus else ('Exonerado' if 'EXO' in codes else ('Inafecto' if 'INA' in codes else ''))
+            uom = uoms.get(_m2o_id(p.get('uom_id')))
+            p['uom_name'] = uom.name if uom else ''
+            p['is_weighted'] = bool(uom and self._pos_is_weight_uom(uom))
+            tmpl = p.pop('product_tmpl_id', None)
+            p['has_image'] = bool(tmpl and _m2o_id(tmpl) in tmpl_with_image)
+            p.pop('uom_id', None)
             # Solo los productos almacenables controlan stock (servicios/consumibles nunca están "Sin stock")
             p['track_stock'] = bool(p.get('is_storable')) if has_storable else p.get('type') == 'product'
             # Normaliza la categoría a [id, nombre] (según versión: tupla, dict o id); en Odoo 20 es opcional
@@ -492,6 +518,9 @@ class PosExpressSession(models.Model):
             'is_manager': self._pos_is_manager(),
             'opening_balance': session.opening_balance,
             'opening_confirmed': session.opening_confirmed,
+            'use_pricelists': config.use_pricelists,
+            'show_product_images': config.show_product_images,
+            'scale_barcode_prefix': (config.scale_barcode_prefix or '').strip(),
             'sales_count': len(invoices),
             'sales_total': round(sales_total, 2),
             'cash_total': round(session.cash_real_transaction, 2),
@@ -550,6 +579,16 @@ class PosExpressSession(models.Model):
                     'ticket': self._serialize_ticket(existing, config, amount_paid=amount_paid),
                 }
 
+        # Venta al crédito: sin cobro (cuentas por cobrar) con plazo de pago de la caja
+        is_credit = payment_journal_id == 'credit'
+        if is_credit:
+            if not (config.allow_credit_sale and config.credit_payment_term_id):
+                return {'error': 'Las ventas al crédito no están habilitadas en esta caja.'}
+            if second_payment_journal_id:
+                return {'error': 'Una venta al crédito no se puede combinar con otro medio de pago.'}
+            payment_journal_id = False
+            amount_paid = 0.0
+
         # Validar el medio de pago ANTES de crear el comprobante
         if payment_journal_id:
             try:
@@ -583,6 +622,10 @@ class PosExpressSession(models.Model):
             if len(vat) != 11 or not vat.isdigit():
                 return {'error': f'Para Factura (01) es obligatorio un cliente con RUC válido de 11 dígitos (actual: "{vat or "ninguno"}").'}
 
+        if is_credit and (partner == self._get_or_create_default_partner(company) or not self._pos_partner_doc(partner)[1]):
+            return {'error': 'Para vender al crédito selecciona un cliente identificado (DNI o RUC).'}
+        pricelist = self._pos_pricelist(partner, config)
+
         # Impuesto NRUS 0% Inafecto si aplica
         nrus_tax = False
         if is_nrus:
@@ -614,7 +657,7 @@ class PosExpressSession(models.Model):
                 return {'error': 'Uno de los productos del carrito ya no existe.'}
             # Precio de catálogo salvo que la caja permita editarlo (o lo autorice un supervisor);
             # descuento solo si está habilitado y dentro del tope del cajero (o con PIN de supervisor).
-            price = float(prod.list_price)
+            price = self._pos_price(prod, pricelist, qty)
             if line.get('price') is not None:
                 try:
                     asked = round(float(line.get('price')), 6)
@@ -622,7 +665,9 @@ class PosExpressSession(models.Model):
                     return {'error': f'Precio inválido para "{prod.display_name}".'}
                 if asked < 0:
                     return {'error': f'El precio de "{prod.display_name}" no puede ser negativo.'}
-                if abs(asked - price) > 0.0001:
+                # El POS muestra el precio de lista para 1 unidad; se aceptan ambos sin autorización
+                unit_ref = self._pos_price(prod, pricelist, 1.0)
+                if abs(asked - price) > 0.0001 and abs(asked - unit_ref) > 0.0001:
                     if not config.allow_price_edit and not self._pos_is_manager():
                         needs_supervisor.append(f'cambiar el precio de "{prod.display_name}"')
                     price = asked
@@ -633,6 +678,10 @@ class PosExpressSession(models.Model):
                 needs_supervisor.append(f'descuento de {discount:g}% en "{prod.display_name}" (tope {max_discount:g}%)')
             clean_lines.append({'product': prod, 'qty': qty, 'discount': discount, 'price': price})
 
+        credit_warning = self._pos_credit_limit_exceeded(
+            partner, sum(cl['qty'] * cl['price'] * (1 - cl['discount'] / 100.0) for cl in clean_lines)) if is_credit else ''
+        if credit_warning:
+            needs_supervisor.append(credit_warning)
         if needs_supervisor:
             supervisor, pin_error = self._pos_require_supervisor(supervisor_pin, 'Autoriza: ' + '; '.join(needs_supervisor))
             if pin_error:
@@ -692,6 +741,8 @@ class PosExpressSession(models.Model):
         cashier = self._pos_cashier_from_token(cashier_token, session)
         if cashier:
             move_vals['invoice_user_id'] = cashier.id
+        if is_credit:
+            move_vals['invoice_payment_term_id'] = config.credit_payment_term_id.id
         if latam_doc_type:
             move_vals['l10n_latam_document_type_id'] = latam_doc_type.id
         if 'l10n_pe_edi_operation_type' in self.env['account.move']._fields:
@@ -730,6 +781,9 @@ class PosExpressSession(models.Model):
 
         # Registro y conciliación de pago(s) (Odoo 20: account_type)
         payment_breakdown = []
+        if is_credit:
+            due = move.invoice_date_due.strftime('%d/%m/%Y') if move.invoice_date_due else ''
+            payment_breakdown.append(f'CRÉDITO {config.credit_payment_term_id.name}' + (f' · vence {due}' if due else ''))
         if move.amount_total > 0 and payment_journal_id:
             pj1 = self.env['account.journal'].sudo().browse(int(payment_journal_id))
             if not pj1.exists() or pj1.company_id != company:
@@ -1652,3 +1706,140 @@ class PosExpressSession(models.Model):
             status = 'ACEPTADO'
         return {'success': True, 'sunat_status': status,
                 'message': msg or ('Aceptado por SUNAT.' if status == 'ACEPTADO' else 'Sigue pendiente.')}
+
+    # -------------------------------------------------------------------------
+    # Fase 3: listas de precios, crédito, productos por peso, imágenes y resumen del día
+    # -------------------------------------------------------------------------
+    @api.model
+    def _pos_pricelist(self, partner, config):
+        """Lista de precios aplicable: la del cliente (si no es Consumidor Final) o la de la caja."""
+        if not config.use_pricelists:
+            return self.env['product.pricelist']
+        company = config.company_id
+        pricelist = self.env['product.pricelist']
+        default = self._get_or_create_default_partner(company)
+        if partner and partner != default and 'property_product_pricelist' in partner._fields:
+            pricelist = partner.sudo().with_company(company).property_product_pricelist
+        if not pricelist and config.pricelist_id:
+            pricelist = config.pricelist_id
+        return pricelist.sudo()
+
+    @api.model
+    def _pos_price(self, product, pricelist, qty=1.0):
+        if not pricelist:
+            return float(product.list_price)
+        try:
+            return float(pricelist._get_product_price(product, qty or 1.0))
+        except Exception as exc:
+            _logger.warning("POS Express: no se pudo calcular el precio de %s con %s: %s",
+                            product.display_name, pricelist.display_name, exc)
+            return float(product.list_price)
+
+    @api.model
+    def customer_prices(self, session_id, partner_id=False):
+        """Precios (por 1 unidad) para el cliente: solo los que difieren del precio de lista."""
+        session, err = self._pos_get_session(session_id)
+        if err:
+            return {'error': err}
+        config = session.config_id
+        if not config.use_pricelists:
+            return {'success': True, 'prices': {}, 'pricelist': ''}
+        company = config.company_id
+        try:
+            partner = self.env['res.partner'].sudo().browse(int(partner_id)) if partner_id else False
+        except (TypeError, ValueError):
+            partner = False
+        if not partner or not partner.exists():
+            partner = self._get_or_create_default_partner(company)
+        pricelist = self._pos_pricelist(partner, config)
+        if not pricelist:
+            return {'success': True, 'prices': {}, 'pricelist': ''}
+        products = self.env['product.product'].sudo().with_company(company).search([
+            ('sale_ok', '=', True), '|', ('company_id', '=', False), ('company_id', '=', company.id)], limit=1500)
+        try:
+            computed = pricelist._get_products_price(products, 1.0)
+        except Exception:
+            computed = {p.id: self._pos_price(p, pricelist) for p in products}
+        prices = {str(p.id): round(computed[p.id], 6) for p in products
+                  if p.id in computed and abs(computed[p.id] - p.list_price) > 0.0001}
+        return {'success': True, 'prices': prices, 'pricelist': pricelist.display_name}
+
+    @api.model
+    def _pos_credit_limit_exceeded(self, partner, amount):
+        """Motivo de autorización si la venta al crédito supera el límite del cliente (credit_limit)."""
+        if not partner or 'credit_limit' not in partner._fields:
+            return ''
+        if 'use_partner_credit_limit' in partner._fields:
+            uses_limit = partner.use_partner_credit_limit
+        else:
+            uses_limit = bool(partner.credit_limit)
+        if not uses_limit or not partner.credit_limit:
+            return ''
+        exposure = (partner.credit or 0.0) + amount
+        if exposure > partner.credit_limit + 0.005:
+            return (f'venta al crédito que supera el límite de {partner.name} '
+                    f'({exposure:.2f} de {partner.credit_limit:.2f})')
+        return ''
+
+    @api.model
+    def _pos_is_weight_uom(self, uom):
+        """Unidad de peso (kg, g, lb...): la cantidad se ingresa o se lee de la balanza."""
+        category = getattr(uom, 'category_id', False)
+        if category and getattr(category, 'measure_type', '') == 'weight':
+            return True
+        return (uom.name or '').strip().lower() in {
+            'kg', 'kgs', 'kilo', 'kilos', 'kilogramo', 'kilogramos', 'g', 'gr', 'gramo', 'gramos',
+            'lb', 'lbs', 'libra', 'libras'}
+
+    @api.model
+    def product_images(self, product_ids):
+        """Miniaturas (128px, base64) de hasta 24 productos vendibles de la empresa."""
+        try:
+            ids = [int(i) for i in (product_ids or [])][:24]
+        except (TypeError, ValueError):
+            return {'error': 'Productos inválidos.'}
+        company = self.env.company
+        products = self.env['product.product'].sudo().with_company(company).browse(ids).exists().filtered(
+            lambda p: p.sale_ok and (not p.company_id or p.company_id == company))
+        images = {}
+        for p in products:
+            data = p.image_128
+            if data:
+                images[str(p.id)] = data.decode() if isinstance(data, bytes) else data
+        return {'success': True, 'images': images}
+
+    @api.model
+    def day_dashboard(self, session_id):
+        """Resumen del turno: ventas, ticket promedio, ventas por hora, más vendidos y medios de pago."""
+        session, err = self._pos_get_session(session_id, require_open=False)
+        if err:
+            return {'error': err}
+        moves = session.move_ids.filtered(lambda m: m.state == 'posted')
+        invoices = moves.filtered(lambda m: m.move_type == 'out_invoice')
+        refunds = moves.filtered(lambda m: m.move_type == 'out_refund')
+        gross = sum(invoices.mapped('amount_total'))
+        by_hour = {}
+        for m in invoices:
+            hour = fields.Datetime.context_timestamp(self, m.create_date).hour
+            by_hour[hour] = by_hour.get(hour, 0.0) + m.amount_total
+        products = {}
+        for line in invoices.invoice_line_ids.filtered(lambda l: l.display_type == 'product' and l.product_id):
+            row = products.setdefault(line.product_id.id, {'name': line.product_id.display_name, 'qty': 0.0, 'total': 0.0})
+            row['qty'] += line.quantity
+            row['total'] += line.price_total
+        top = sorted(products.values(), key=lambda r: r['total'], reverse=True)[:5]
+        report = self._pos_session_report(session)
+        return {
+            'success': True,
+            'session_name': session.name,
+            'currency_symbol': session.company_id.currency_id.symbol or 'S/',
+            'sales_count': len(invoices),
+            'net_total': round(gross - sum(refunds.mapped('amount_total')), 2),
+            'avg_ticket': round(gross / len(invoices), 2) if invoices else 0.0,
+            'refunds_total': round(sum(refunds.mapped('amount_total')), 2),
+            'by_hour': [{'hour': h, 'total': round(t, 2)} for h, t in sorted(by_hour.items())],
+            'top_products': [dict(r, qty=round(r['qty'], 3), total=round(r['total'], 2)) for r in top],
+            'by_method': report['by_method'],
+            'by_cashier': report.get('by_cashier', []),
+            'cash_expected': report['cash_expected'],
+        }

@@ -322,6 +322,38 @@
                   .pin-card { max-width: none; }
                   .rf-qty, #rfReason { font-size: 16px; }
                 }
+                /* ===== Fase 3: cámara, imágenes, peso, crédito, resumen y offline ===== */
+                #scanModal, #dashModal { z-index: 65; }
+                #searchInput { padding-right: 50px; }
+                .scan-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: none; border-radius: 8px; background: #F1F2F6; color: var(--o20-primary); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+                .scan-btn:hover { background: var(--o20-primary-soft, #EAE6F8); }
+                .scan-frame { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #111827; border-radius: 10px; overflow: hidden; }
+                .scan-frame video { width: 100%; height: 100%; object-fit: cover; }
+                .scan-line { position: absolute; left: 10%; right: 10%; top: 50%; height: 2px; background: #EF4444; box-shadow: 0 0 8px #EF4444; }
+                .prod-img { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: #F3F4F6 center / contain no-repeat; margin-bottom: 6px; }
+                .prod-uom { font-size: 10.5px; font-weight: 700; color: #92400E; background: #FEF3C7; border-radius: 6px; padding: 0 5px; }
+                .dash-card { max-width: 720px; }
+                .dash-body { overflow-y: auto; }
+                .dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+                .dash-kpi { border-radius: 10px; padding: 10px 12px; background: #F4F1FB; }
+                .dash-kpi:nth-child(2) { background: #D9F2EE; }
+                .dash-kpi:nth-child(3) { background: #FEF3C7; }
+                .dash-kpi:nth-child(4) { background: #E0F2FE; }
+                .dash-kpi span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 700; }
+                .dash-kpi strong { font-size: 17px; }
+                .dash-sec { font-weight: 800; font-size: 13px; margin: 12px 0 6px 0; color: var(--o20-primary); }
+                .dash-bar { display: grid; grid-template-columns: 54px 1fr 86px; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 4px; }
+                .dash-bar .track { height: 12px; background: #F1F2F6; border-radius: 6px; overflow: hidden; }
+                .dash-bar .fill { height: 100%; background: var(--o20-teal); border-radius: 6px; }
+                .dash-bar .val { text-align: right; font-weight: 700; }
+                .dash-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #EEF0F4; }
+                .dash-empty { color: var(--muted); font-size: 13px; padding: 6px 0; }
+                @media (max-width: 520px) {
+                  .dash-kpis { grid-template-columns: 1fr 1fr; }
+                  #dashModal { padding: 0; align-items: stretch; }
+                  #dashModal .cust-modal-card { height: 100dvh; max-height: none; border-radius: 0; }
+                  .dash-bar { grid-template-columns: 46px 1fr 76px; }
+                }
                 ]]>
             </style>
         </head>
@@ -339,9 +371,14 @@
                 <div class="nav-actions">
                     <span id="badgeRegime" class="pill hidden">NRUS</span>
                     <span id="badgeSales" class="pill">Ventas: S/ 0.00</span>
+                    <button type="button" id="webQueueBadge" class="pill pill-warn hidden" onclick="webSyncQueue(true)" title="Ventas sin conexión pendientes de envío. Toca para enviar ahora.">Pendientes: 0</button>
                     <button type="button" class="btn btn-nav" onclick="openCashModal()" title="Entradas y salidas de efectivo">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
                         <span>Caja</span>
+                    </button>
+                    <button type="button" class="btn btn-nav" onclick="openDashboard()" title="Resumen del turno">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                      <span>Resumen</span>
                     </button>
                     <button type="button" id="btnCashier" class="btn btn-nav" onclick="openCashierSwitch()" title="Cambiar de cajero con PIN">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -367,6 +404,9 @@
                         <div class="search-input-wrap">
                             <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input id="searchInput" type="search" autofocus="autofocus" placeholder="Buscar producto o escanear código de barras [F2]..." autocomplete="off"/>
+                            <button type="button" class="scan-btn" onclick="openScanner()" aria-label="Escanear con la cámara" title="Escanear con la cámara">
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+                            </button>
                         </div>
                         <span class="kbd-hint" title="Atajos: F2 Buscar · F4 Cobrar · F8 Cliente · Esc Cerrar">F2 · F4 · F8</span>
                     </div>
@@ -641,6 +681,36 @@
               </div>
             </div>
 
+            <!-- MODAL ESCÁNER CON CÁMARA -->
+            <div id="scanModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="scanModalTitle">
+              <div class="modal-card small-modal-card">
+                <div class="ticket-modal-head">
+                  <h3 id="scanModalTitle">Escanear con la cámara</h3>
+                  <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('scanModal')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+                <div class="scan-frame"><video id="scanVideo" playsinline="playsinline" muted="muted"></video><div class="scan-line"></div></div>
+                <div id="scanStatus" class="cust-msg" role="status" aria-live="polite">Apunta al código de barras.</div>
+                <div class="cust-actions">
+                  <button type="button" class="btn" onclick="closeModal('scanModal')">Listo</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODAL RESUMEN DEL TURNO -->
+            <div id="dashModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="dashModalTitle">
+              <div class="modal-card cust-modal-card dash-card">
+                <div class="ticket-modal-head">
+                  <h3 id="dashModalTitle">Resumen del turno</h3>
+                  <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('dashModal')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+                <div id="dashBody" class="dash-body"></div>
+              </div>
+            </div>
+
             <!-- MODAL CAJA IN/OUT -->
             <div id="cashModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="cashModalTitle">
                 <div class="modal-card">
@@ -795,6 +865,7 @@
                 }
 
                 function renderCustomer() {
+                    scheduleCustomerPrices();
                     document.getElementById('custName').textContent = CUSTOMER ? `${CUSTOMER.name} (${CUSTOMER.vat || 'S/D'})` : 'Consumidor Final';
                 }
 
@@ -845,22 +916,23 @@
                         const stockTxt = qty <= 0 ? 'Sin stock' : `Stock: ${qty}`;
                         return `
                             <button type="button" class="prod-card ${tracked && qty <= 0 ? 'prod-zero' : ''}" onclick="addToCart(${p.id})">
-                                <div class="prod-name">${escapeHtml(p.name)}</div>
+                                ${productImgHtml(p)}<div class="prod-name">${escapeHtml(p.name)}</div>
                                 <div class="prod-meta">
-                                    <span class="prod-price">${escapeHtml(sym)} ${Number(p.list_price || 0).toFixed(2)}</span>${p.tax_note ? `<span class="prod-tax">${escapeHtml(p.tax_note)}</span>` : ''}${p.fixed_tax ? `<span class="prod-tax">+ICBPER</span>` : ''}
+                                    <span class="prod-price">${escapeHtml(sym)} ${priceFor(p).toFixed(2)}</span>${p.tax_note ? `<span class="prod-tax">${escapeHtml(p.tax_note)}</span>` : ''}${p.fixed_tax ? `<span class="prod-tax">+ICBPER</span>` : ''}${p.is_weighted ? `<span class="prod-uom">por ${escapeHtml(p.uom_name || 'kg')}</span>` : ''}
                                     ${tracked ? `<span class="prod-stock ${stockCls}">${stockTxt}</span>` : ''}
                                 </div>
                             </button>
                         `;
                     }).join('') || '<div style="color:var(--muted);padding:20px">Sin productos encontrados.</div>';
+  observeProductImages();
                 }
 
                 document.getElementById('searchInput').addEventListener('input', renderProducts);
                 document.getElementById('searchInput').addEventListener('keydown', (e) => {
                     if (e.key === 'Enter' && POS) {
                         const q = e.target.value.trim().toLowerCase();
-                        const exact = POS.catalog.find(p => (p.barcode || '').toLowerCase() === q || (p.default_code || '').toLowerCase() === q);
-                        if (exact) { e.preventDefault(); addToCart(exact.id); e.target.value = ''; renderProducts(); }
+                        const exact = handleScannedCode(e.target.value);
+                        if (exact) { e.preventDefault(); e.target.value = ''; renderProducts(); }
                     }
                 });
 
@@ -881,16 +953,6 @@
                     else if (e.key === 'F8') { e.preventDefault(); openCustomerModal(); }
                 });
 
-                function addToCart(prodId) {
-                    const prod = POS.catalog.find(p => p.id === prodId);
-                    if (!prod) return;
-                    if (isStockTracked(prod) && Number(prod.qty_available || 0) <= 0) showToast(`Aviso: "${prod.name}" figura sin stock`, 'warn');
-                    const existing = CART.find(i => i.product_id === prodId);
-                    if (existing) existing.qty += 1;
-                    else CART.push({ product_id: prod.id, name: prod.name, price: Number(prod.list_price || 0), qty: 1, discount: 0, list_price: Number(prod.list_price || 0), fixed_tax: Number(prod.fixed_tax || 0), tax_note: prod.tax_note || '' });
-                    renderCart();
-                    focusBarcodeInput();
-                }
 
                 function chQty(idx, delta) {
                     if (!CART[idx]) return;
@@ -916,14 +978,14 @@
                 function renderPayMethods() {
                     if (POS.payment_methods.length && !PAY_JOURNAL_ID) PAY_JOURNAL_ID = POS.payment_methods[0].id;
                     document.getElementById('payMethods').innerHTML = POS.payment_methods.map(m => `
-                        <button type="button" class="pay-btn pay-${escapeHtml(m.code)} ${PAY_JOURNAL_ID === m.id ? 'active' : ''}" aria-pressed="${PAY_JOURNAL_ID === m.id}" onclick="setPayMethod(${m.id})">${escapeHtml(m.name)}</button>
+                        <button type="button" class="pay-btn pay-${escapeHtml(m.code)} ${PAY_JOURNAL_ID === m.id ? 'active' : ''}" aria-pressed="${PAY_JOURNAL_ID === m.id}" onclick="setPayMethod('${m.id}')">${escapeHtml(m.name)}</button>
                     `).join('');
                     const activeMethod = getActivePayMethod();
                     const refEl = document.getElementById('payRefInput');
                     if (refEl) refEl.classList.toggle('hidden', !activeMethod || activeMethod.code === 'cash');
                 }
 
-                function setPayMethod(id) { PAY_JOURNAL_ID = id; renderPayMethods(); updateChange(); }
+                function setPayMethod(id) { PAY_JOURNAL_ID = id === 'credit' ? id : Number(id); renderPayMethods(); updateChange(); }
                 // Yape y Plin no admiten vuelto: el monto recibido es siempre el total exacto
                 const EXACT_PAY_CODES = ['yape', 'plin'];
                 function isExactPayMethod() {
@@ -966,7 +1028,7 @@
                         const sj = POS.sales_journals.find(j => j.code_type === DOC_TYPE) || POS.sales_journals[0];
                         const due = amountDue();
   const paid = (isExactPayMethod() ? due : (rawPaid ? (parseFloat(rawPaid) || due) : due)) + (SPLIT ? SPLIT.amount : 0);
-                        const res = await postWithPin('checkout', {
+                        const __payload = {
                             session_id: SESSION_ID,
                             partner_id: CUSTOMER ? CUSTOMER.id : null,
                             lines: CART,
@@ -979,7 +1041,9 @@
                             sales_journal_id: sj ? sj.id : null,
                             note: (document.getElementById('payRefInput').value || '').trim(),
                             client_uuid: PENDING_UUID || (PENDING_UUID = newClientUuid())
-                        });
+                        };
+                        const res = await postWithPin('checkout', __payload);
+                        if (res.error && res.httpStatus === 0) { webQueueSale(__payload, tot, paid); return; }
                         if (res.error) { showToast(res.error, 'err'); return; }
                         CART = [];
                         document.getElementById('paidInput').value = '';
@@ -1413,6 +1477,7 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
 
                 function closeModal(id) {
                   if (id === 'pinModal') { pinResolve(null); return; }
+                  if (id === 'scanModal') stopScanner();
                   document.getElementById(id).classList.add('hidden');
                   if (id === 'ticketModal' && ON_TICKET_CLOSE) {
                     const fn = ON_TICKET_CLOSE;
@@ -1435,7 +1500,7 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
                       <div class="cart-item">
                         <button type="button" class="line-main" onclick="openLineModal(${idx})" aria-label="Editar ${escapeHtml(item.name)}">
                           <span class="line-name">${escapeHtml(item.name)}</span>
-                          <span class="line-sub">${fmtQty(item.qty)} × ${money(item.price)} ${disc} ${edited}${item.fixed_tax ? '<span class="line-tax">+ICBPER</span>' : ''}${item.tax_note ? `<span class="line-tax">${escapeHtml(item.tax_note)}</span>` : ''}</span>
+                          <span class="line-sub">${fmtQty(item.qty)}${item.is_weighted ? ' ' + escapeHtml(item.uom_name || 'kg') : ''} × ${money(item.price)} ${disc} ${edited}${item.fixed_tax ? '<span class="line-tax">+ICBPER</span>' : ''}${item.tax_note ? `<span class="line-tax">${escapeHtml(item.tax_note)}</span>` : ''}</span>
                         </button>
                         <div class="qty-ctrl">
                           <button type="button" class="qty-btn" aria-label="Disminuir cantidad" onclick="chQty(${idx}, -1)">−</button>
@@ -1503,6 +1568,7 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
                   item.qty = Math.round(qty * 1000) / 1000;
                   const priceChanged = Math.abs(price - item.price) > 0.0001;
                   item.price = Math.round(price * 100) / 100;
+                  if (priceChanged) item.manual_price = true;
                   if (disc > maxDiscount() || (priceChanged && !POS.allow_price_edit)) showToast('Requerirá el PIN de un supervisor al cobrar.', 'warn');
                   item.discount = Math.round(disc * 100) / 100;
                   renderCart();
@@ -1557,7 +1623,7 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
                 // ---------------- Pago dividido (mixto) ----------------
                 function splitOptions() {
                   const primary = getActivePayMethod();
-                  return (POS.payment_methods || []).filter((m) => !primary || m.id !== primary.id);
+                  return (POS.payment_methods || []).filter((m) => m.code !== 'credit' && (!primary || m.id !== primary.id));
                 }
 
                 function renderSplit() {
@@ -1565,7 +1631,7 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
                   const btn = document.getElementById('btnSplit');
                   if (!row || !btn) return;
                   const others = POS ? splitOptions() : [];
-                  btn.classList.toggle('hidden', !!SPLIT || others.length < 1 || !CART.length);
+                  btn.classList.toggle('hidden', !!SPLIT || others.length < 1 || !CART.length || isCreditMethod());
                   row.classList.toggle('hidden', !SPLIT);
                   if (!SPLIT) return;
                   if (!others.some((m) => m.id === SPLIT.journal_id)) SPLIT.journal_id = others.length ? others[0].id : null;
@@ -1637,6 +1703,13 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
                   if (!POS) return;
                   renderSplit();
                   const exact = syncExactPayment();
+                  if (syncCreditUi()) {
+                    const clbl = document.getElementById('changeLbl');
+                    clbl.classList.remove('change-short');
+                    const cm = getActivePayMethod();
+                    clbl.textContent = `Venta al crédito${cm.term ? ' · ' + cm.term : ''}`;
+                    return;
+                  }
                   const sym = posSym();
                   const due = amountDue();
                   const lbl = document.getElementById('changeLbl');
@@ -2023,6 +2096,342 @@ function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); 
                   if (e.key === 'Enter') { e.preventDefault(); pinSubmit(); }
                 });
                 renderCashier();
+                // ===========================================================================
+                // Fase 3: listas de precios, venta al crédito, productos por peso y balanza,
+                // escáner con cámara, imágenes de productos y resumen del turno
+                // ===========================================================================
+                let PRICE_MAP = {};
+                let PRICES_FOR = undefined;  // cliente para el que se cargaron los precios
+                let PRICE_TIMER = null;
+                let IMG_CACHE = {};
+                let IMG_QUEUE = new Set();
+                let IMG_TIMER = null;
+                let IMG_OBSERVER = null;
+                let SCAN_STREAM = null;
+                let SCAN_TIMER = null;
+
+                // ---------------- Precios por cliente (listas de precios) ----------------
+                function priceFor(prod) {
+                  const p = PRICE_MAP[String(prod.id)];
+                  return p !== undefined ? Number(p) : Number(prod.list_price || 0);
+                }
+
+                function scheduleCustomerPrices() {
+                  if (!POS || !POS.use_pricelists) return;
+                  const pid = CUSTOMER ? CUSTOMER.id : null;
+                  if (pid === PRICES_FOR) return;
+                  PRICES_FOR = pid;
+                  clearTimeout(PRICE_TIMER);
+                  PRICE_TIMER = setTimeout(loadCustomerPrices, 50);
+                }
+
+                async function loadCustomerPrices() {
+                  const pid = PRICES_FOR;
+                  const res = await custApi('customer_prices', { session_id: posSessionId(), partner_id: pid });
+                  if (res.error || pid !== PRICES_FOR) return;
+                  PRICE_MAP = res.prices || {};
+                  let changed = false;
+                  CART.forEach((i) => {
+                    if (i.manual_price) return;
+                    const prod = POS.catalog.find((p) => p.id === i.product_id);
+                    if (!prod) return;
+                    const np = priceFor(prod);
+                    if (Math.abs(np - i.price) > 0.0001) { i.price = np; i.list_price = np; changed = true; }
+                  });
+                  renderProducts();
+                  renderCart();
+                  if (changed) showToast(`Precios actualizados${res.pricelist ? ': ' + res.pricelist : ''}`, 'ok');
+                }
+
+                // ---------------- Carrito: peso, balanza y precio de lista ----------------
+                function addToCart(prodId, qty) {
+                  const prod = POS.catalog.find((p) => p.id === prodId);
+                  if (!prod) return;
+                  if (isStockTracked(prod) && Number(prod.qty_available || 0) <= 0) showToast(`Aviso: "${prod.name}" figura sin stock`, 'warn');
+                  const price = priceFor(prod);
+                  const add = qty || 1;
+                  // Los productos por peso van en líneas separadas (cada pesada es distinta)
+                  const existing = prod.is_weighted ? null : CART.find((i) => i.product_id === prodId && !i.manual_price);
+                  if (existing) existing.qty = Math.round((existing.qty + add) * 1000) / 1000;
+                  else {
+                    CART.push({
+                      product_id: prod.id, name: prod.name, price, qty: add, discount: 0, list_price: price,
+                      fixed_tax: Number(prod.fixed_tax || 0), tax_note: prod.tax_note || '',
+                      is_weighted: !!prod.is_weighted, uom_name: prod.uom_name || '',
+                    });
+                  }
+                  renderCart();
+                  if (prod.is_weighted && !qty) {
+                    openLineModal(CART.length - 1); // pedir el peso
+                    showToast(`Ingresa el peso en ${prod.uom_name || 'kg'}`, 'info');
+                    return;
+                  }
+                  focusBarcodeInput();
+                }
+
+                // Código leído por lector USB o cámara: código exacto o etiqueta de balanza (EAN-13 con peso)
+                function handleScannedCode(raw) {
+                  const code = String(raw || '').trim();
+                  if (!code || !POS) return false;
+                  const low = code.toLowerCase();
+                  const exact = POS.catalog.find((p) => (p.barcode || '').toLowerCase() === low || (p.default_code || '').toLowerCase() === low);
+                  if (exact) { addToCart(exact.id); return true; }
+                  const prefix = POS.scale_barcode_prefix || '';
+                  if (prefix && /^\d{13}$/.test(code) && code.startsWith(prefix)) {
+                    const item = code.substr(prefix.length, 5);
+                    const grams = parseInt(code.substr(prefix.length + 5, 5), 10);
+                    const prod = POS.catalog.find((p) => {
+                      const bc = p.barcode || '';
+                      const dc = p.default_code || '';
+                      return bc === prefix + item || bc.startsWith(prefix + item) || dc === item || dc === String(parseInt(item, 10));
+                    });
+                    if (prod && grams > 0) {
+                      const kg = Math.round(grams) / 1000;
+                      addToCart(prod.id, kg);
+                      showToast(`${prod.name}: ${kg.toFixed(3)} kg`, 'ok');
+                      return true;
+                    }
+                  }
+                  return false;
+                }
+
+                // ---------------- Escáner con la cámara (BarcodeDetector) ----------------
+                async function openScanner() {
+                  if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showToast('Este navegador no permite escanear con la cámara. Usa Chrome en Android o un lector de códigos USB.', 'warn');
+                    return;
+                  }
+                  const status = document.getElementById('scanStatus');
+                  status.className = 'cust-msg';
+                  status.textContent = 'Abriendo la cámara…';
+                  document.getElementById('scanModal').classList.remove('hidden');
+                  try {
+                    SCAN_STREAM = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+                  } catch (e) {
+                    status.className = 'cust-msg cust-msg-err';
+                    status.textContent = 'No se pudo abrir la cámara. Revisa el permiso de cámara del navegador o de la app.';
+                    return;
+                  }
+                  const video = document.getElementById('scanVideo');
+                  video.srcObject = SCAN_STREAM;
+                  try { await video.play(); } catch (e) { /* algunos navegadores reproducen solo al mostrarse */ }
+                  let formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'];
+                  try {
+                    const supported = await BarcodeDetector.getSupportedFormats();
+                    formats = formats.filter((f) => supported.includes(f));
+                  } catch (e) { /* usar la lista por defecto */ }
+                  const detector = new BarcodeDetector({ formats });
+                  status.textContent = 'Apunta al código de barras.';
+                  let last = '';
+                  const tick = async () => {
+                    if (!SCAN_STREAM) return;
+                    try {
+                      const codes = await detector.detect(video);
+                      if (codes.length && codes[0].rawValue !== last) {
+                        last = codes[0].rawValue;
+                        if (handleScannedCode(last)) {
+                          status.className = 'cust-msg cust-msg-ok';
+                          status.textContent = `Agregado: ${last}`;
+                          if (navigator.vibrate) navigator.vibrate(60);
+                        } else {
+                          status.className = 'cust-msg cust-msg-err';
+                          status.textContent = `Código ${last} no encontrado en el catálogo.`;
+                        }
+                        setTimeout(() => { last = ''; }, 1500);
+                      }
+                    } catch (e) { /* cuadro no listo */ }
+                    SCAN_TIMER = setTimeout(tick, 250);
+                  };
+                  tick();
+                }
+
+                function stopScanner() {
+                  clearTimeout(SCAN_TIMER);
+                  if (SCAN_STREAM) SCAN_STREAM.getTracks().forEach((t) => t.stop());
+                  SCAN_STREAM = null;
+                  const video = document.getElementById('scanVideo');
+                  if (video) video.srcObject = null;
+                }
+
+                // ---------------- Imágenes de productos (carga diferida) ----------------
+                function imgMime(b64) {
+                  if (b64.startsWith('/9j/')) return 'image/jpeg';
+                  if (b64.startsWith('R0lG')) return 'image/gif';
+                  if (b64.startsWith('UklG')) return 'image/webp';
+                  if (b64.startsWith('PHN2') || b64.startsWith('PD94')) return 'image/svg+xml';
+                  return 'image/png';
+                }
+
+                function productImgHtml(p) {
+                  if (!POS.show_product_images || !p.has_image) return '';
+                  const cached = IMG_CACHE[p.id];
+                  return `<div class="prod-img" data-img="${p.id}" ${cached ? `style="background-image:url('${cached}')"` : ''}></div>`;
+                }
+
+                function observeProductImages() {
+                  if (!POS || !POS.show_product_images) return;
+                  if (!IMG_OBSERVER && 'IntersectionObserver' in window) {
+                    IMG_OBSERVER = new IntersectionObserver((entries) => {
+                      entries.forEach((en) => {
+                        if (!en.isIntersecting) return;
+                        const id = en.target.dataset.img;
+                        IMG_OBSERVER.unobserve(en.target);
+                        if (!IMG_CACHE[id]) { IMG_QUEUE.add(id); clearTimeout(IMG_TIMER); IMG_TIMER = setTimeout(fetchProductImages, 80); }
+                      });
+                    }, { rootMargin: '200px' });
+                  }
+                  document.querySelectorAll('.prod-img[data-img]').forEach((el) => {
+                    if (IMG_CACHE[el.dataset.img]) return;
+                    // Las que ya están en pantalla se piden de inmediato; el resto al hacer scroll
+                    const r = el.getBoundingClientRect();
+                    if (!IMG_OBSERVER || (r.top < innerHeight + 200 && r.bottom > -200)) IMG_QUEUE.add(el.dataset.img);
+                    else IMG_OBSERVER.observe(el);
+                  });
+                  if (IMG_QUEUE.size) { clearTimeout(IMG_TIMER); IMG_TIMER = setTimeout(fetchProductImages, 30); }
+                }
+
+                async function fetchProductImages() {
+                  const ids = [...IMG_QUEUE].slice(0, 24);
+                  ids.forEach((id) => IMG_QUEUE.delete(id));
+                  if (!ids.length) return;
+                  const res = await custApi('product_images', { product_ids: ids });
+                  if (!res.error) {
+                    Object.entries(res.images || {}).forEach(([id, b64]) => {
+                      IMG_CACHE[id] = `data:${imgMime(b64)};base64,${b64}`;
+                      document.querySelectorAll(`.prod-img[data-img="${id}"]`).forEach((el) => { el.style.backgroundImage = `url('${IMG_CACHE[id]}')`; });
+                    });
+                  }
+                  if (IMG_QUEUE.size) IMG_TIMER = setTimeout(fetchProductImages, 50);
+                }
+
+                // ---------------- Venta al crédito ----------------
+                function isCreditMethod() {
+                  const m = getActivePayMethod();
+                  return !!m && m.code === 'credit';
+                }
+
+                function syncCreditUi() {
+                  const credit = isCreditMethod();
+                  document.getElementById('paidInput').classList.toggle('hidden', credit);
+                  const quick = document.querySelector('.quick-amts');
+                  if (quick && credit) quick.classList.add('hidden');
+                  if (credit && SPLIT) { SPLIT = null; const a = document.getElementById('splitAmount'); if (a) a.value = ''; }
+                  return credit;
+                }
+
+                // ---------------- Resumen del turno ----------------
+                async function openDashboard() {
+                  const res = await custApi('day_dashboard', { session_id: posSessionId() });
+                  if (res.error) { showToast(res.error, 'err'); return; }
+                  const sym = res.currency_symbol || 'S/';
+                  const m = (v) => `${escapeHtml(sym)} ${Number(v || 0).toFixed(2)}`;
+                  const maxHour = Math.max(1, ...res.by_hour.map((h) => h.total));
+                  const hours = res.by_hour.map((h) => `
+                    <div class="dash-bar"><span>${String(h.hour).padStart(2, '0')}:00</span>
+                      <div class="track"><div class="fill" style="width:${Math.max(2, Math.round(h.total / maxHour * 100))}%"></div></div>
+                      <span class="val">${m(h.total)}</span></div>`).join('') || '<div class="dash-empty">Aún no hay ventas en este turno.</div>';
+                  const top = res.top_products.map((p, i) => `<div class="dash-row"><span>${i + 1}. ${escapeHtml(p.name)} · ${fmtQty(p.qty)}</span><strong>${m(p.total)}</strong></div>`).join('')
+                    || '<div class="dash-empty">Sin productos vendidos.</div>';
+                  const methods = res.by_method.map((p) => `<div class="dash-row"><span>${escapeHtml(p.label)}</span><strong>${m(p.net)}</strong></div>`).join('')
+                    || '<div class="dash-empty">Sin cobros.</div>';
+                  const cashiers = (res.by_cashier || []).map((c) => `<div class="dash-row"><span>${escapeHtml(c.label)} (${c.count})</span><strong>${m(c.total)}</strong></div>`).join('');
+                  document.getElementById('dashModalTitle').textContent = `Resumen · ${res.session_name}`;
+                  document.getElementById('dashBody').innerHTML = `
+                    <div class="dash-kpis">
+                      <div class="dash-kpi"><span>Venta neta</span><strong>${m(res.net_total)}</strong></div>
+                      <div class="dash-kpi"><span>Comprobantes</span><strong>${res.sales_count}</strong></div>
+                      <div class="dash-kpi"><span>Ticket promedio</span><strong>${m(res.avg_ticket)}</strong></div>
+                      <div class="dash-kpi"><span>Efectivo esperado</span><strong>${m(res.cash_expected)}</strong></div>
+                    </div>
+                    <div class="dash-sec">Ventas por hora</div>${hours}
+                    <div class="dash-sec">Más vendidos</div>${top}
+                    <div class="dash-sec">Medios de pago</div>${methods}
+                    ${cashiers ? `<div class="dash-sec">Por cajero</div>${cashiers}` : ''}
+                    ${res.refunds_total ? `<div class="dash-sec">Devoluciones</div><div class="dash-row"><span>Notas de crédito</span><strong>-${m(res.refunds_total)}</strong></div>` : ''}`;
+                  document.getElementById('dashModal').classList.remove('hidden');
+                }
+
+                // ---------------------------------------------------------------------------
+                // Modo sin conexión del terminal web: si se cae Internet durante el cobro, la venta
+                // se guarda en este navegador y se envía sola al volver la conexión (idempotente por client_uuid)
+                // ---------------------------------------------------------------------------
+                let WEB_SYNCING = false;
+
+                function webQueueKey() { return `sofia_pos_web_queue_${SESSION_ID}`; }
+
+                function webQueue() {
+                  try { return JSON.parse(localStorage.getItem(webQueueKey()) || '[]'); } catch (e) { return []; }
+                }
+
+                function webSaveQueue(q) {
+                  try { localStorage.setItem(webQueueKey(), JSON.stringify(q)); } catch (e) { showToast('No se pudo guardar la venta sin conexión en este navegador.', 'err'); }
+                  renderWebQueueBadge();
+                }
+
+                function renderWebQueueBadge() {
+                  const el = document.getElementById('webQueueBadge');
+                  if (!el) return;
+                  const n = webQueue().length;
+                  el.textContent = `Pendientes: ${n}`;
+                  el.classList.toggle('hidden', !n);
+                }
+
+                function webQueueSale(payload, tot, paid) {
+                  const clean = Object.assign({}, payload);
+                  delete clean.supervisor_pin; // nunca guardar un PIN en el navegador
+                  const q = webQueue();
+                  q.push({ id: clean.client_uuid, created_at: new Date().toISOString(), total: tot, payload: clean, last_error: null });
+                  webSaveQueue(q);
+                  PENDING_UUID = null;
+                  const ci = POS.company_info;
+                  showTicket({
+                    company_name: ci.name, company_vat: ci.vat, company_address: ci.street, currency_symbol: ci.currency_symbol,
+                    is_nrus: ci.is_nrus, doc_badge: DOC_TYPE === '01' ? 'FACTURA (PENDIENTE DE ENVÍO)' : 'BOLETA (PENDIENTE DE ENVÍO)',
+                    name: `OFFLINE-${String(clean.client_uuid).slice(0, 8).toUpperCase()}`, sunat_status: 'SIN CONEXIÓN — EN COLA',
+                    date: new Date().toLocaleDateString('es-PE'), time: new Date().toLocaleTimeString('es-PE'),
+                    partner: CUSTOMER ? CUSTOMER.name : 'Consumidor Final', vat: CUSTOMER ? CUSTOMER.vat : '00000000',
+                    lines: clean.lines.map((l) => ({ name: l.name, qty: l.qty, subtotal: lineTotal(l) })),
+                    amount_untaxed: ci.is_nrus ? tot : tot / 1.18, amount_tax: ci.is_nrus ? 0 : tot - tot / 1.18,
+                    amount_total: tot, amount_paid: paid, change: Math.max(0, paid - tot),
+                    ticket_footer: 'Venta registrada sin conexión. El comprobante se emitirá ante SUNAT al volver Internet. Montos de IGV referenciales.',
+                    qr_image: '',
+                  });
+                  CART = [];
+                  document.getElementById('paidInput').value = '';
+                  document.getElementById('payRefInput').value = '';
+                  clearSplit();
+                  resetCustomer();
+                  renderCart();
+                  showToast('Sin conexión: la venta se guardó y se enviará automáticamente.', 'warn');
+                }
+
+                async function webSyncQueue(manual) {
+                  if (WEB_SYNCING || !navigator.onLine) return;
+                  const q = webQueue();
+                  if (!q.length) { if (manual) showToast('No hay ventas pendientes.', 'ok'); return; }
+                  WEB_SYNCING = true;
+                  const synced = new Set();
+                  const errors = {};
+                  try {
+                    for (const item of q) {
+                      const res = await postApi('checkout', item.payload);
+                      if (res.httpStatus === 0) break; // sigue sin conexión
+                      if (res.error) errors[item.id] = res.error;
+                      else synced.add(item.id);
+                    }
+                    webSaveQueue(webQueue().filter((it) => !synced.has(it.id)).map((it) => (errors[it.id] ? Object.assign(it, { last_error: errors[it.id] }) : it)));
+                    if (synced.size) { showToast(`Enviadas ${synced.size} venta(s) pendientes`, 'ok'); boot(); }
+                    const failed = Object.values(errors);
+                    if (failed.length && manual) showToast(`No se pudo enviar una venta: ${failed[0]}`, 'err');
+                  } finally {
+                    WEB_SYNCING = false;
+                  }
+                }
+
+                window.addEventListener('online', () => webSyncQueue(false));
+                setInterval(() => webSyncQueue(false), 30000);
+                renderWebQueueBadge();
+
 
 
 

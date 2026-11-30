@@ -223,6 +223,34 @@ try:
         if 'data' in state:
             check('Devolución parcial + desglose de impuestos', t_partial_refund)
         check('PIN de supervisor configurado', t_pin_and_cashier)
+
+        # ---- Fase 3: precios por cliente, crédito, peso, imágenes y resumen ----
+        def t_phase3_catalog():
+            data = state['data']
+            weighted = [p['name'] for p in data['catalog'] if p.get('is_weighted')]
+            with_img = sum(1 for p in data['catalog'] if p.get('has_image'))
+            credit = any(m['code'] == 'credit' for m in data['payment_methods'])
+            prices = S.customer_prices(session.id, False)
+            return (f"por peso={weighted or 'ninguno'}, con imagen={with_img}, crédito habilitado={credit}, "
+                    f"listas de precios={data.get('use_pricelists')} ({prices.get('pricelist') or 'sin lista'}), "
+                    f"prefijo balanza={data.get('scale_barcode_prefix') or '-'}")
+
+        def t_images():
+            ids = [p['id'] for p in state['data']['catalog'] if p.get('has_image')][:5]
+            res = S.product_images(ids)
+            assert res.get('success'), res
+            return f"{len(res['images'])} miniaturas de {len(ids)} pedidas"
+
+        def t_dashboard():
+            res = S.day_dashboard(session.id)
+            assert res.get('success'), res
+            return (f"neta={res['net_total']} comprobantes={res['sales_count']} promedio={res['avg_ticket']} "
+                    f"horas={len(res['by_hour'])} top={[p['name'] for p in res['top_products'][:3]]}")
+
+        if 'data' in state:
+            check('Catálogo Fase 3 (peso, imágenes, crédito, listas)', t_phase3_catalog)
+            check('Imágenes de productos', t_images)
+        check('Resumen del turno', t_dashboard)
 finally:
     if _original_edi:
         AccountMove._l10n_pe_edi_post_invoice = _original_edi

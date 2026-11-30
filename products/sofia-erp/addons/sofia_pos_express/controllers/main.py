@@ -498,3 +498,17 @@ class PosExpressController(http.Controller):
             session_id=body.get('session_id'),
             pin=body.get('pin', ''),
         ))
+
+    # ---- Fase 3 ----
+    @http.route('/pos_express/api/customer_prices', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_customer_prices(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].customer_prices(
+            session_id=body.get('session_id'), partner_id=body.get('partner_id')))
+
+    @http.route('/pos_express/api/product_images', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_product_images(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].product_images(body.get('product_ids') or []))
+
+    @http.route('/pos_express/api/day_dashboard', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_day_dashboard(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].day_dashboard(body.get('session_id')))
