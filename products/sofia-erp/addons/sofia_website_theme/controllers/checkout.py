@@ -23,7 +23,7 @@ def trigger_control_plane_provisioning(subdomain, company_name, admin_email, pla
     de forma inmediata la base de datos PostgreSQL aislada y filestore del tenant.
     """
     control_plane_url = os.getenv("CONTROL_PLANE_API_URL", "http://control-plane-api:8000").rstrip("/")
-    internal_key = os.getenv("INTERNAL_SERVICE_KEY", "sofia_internal_mesh_key_change_in_prod")
+    internal_key = os.getenv("INTERNAL_SERVICE_KEY", "")
     endpoint = f"{control_plane_url}/api/v1/tenants"
 
     # Generar clave temporal robusta para el administrador del tenant

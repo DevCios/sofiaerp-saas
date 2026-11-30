@@ -6,6 +6,12 @@ from typing import List
 from pydantic import AnyHttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Fragmentos de valores de ejemplo/por defecto que nunca deben llegar a producción
+INSECURE_SECRET_MARKERS = (
+    "change_me", "change_in_prod", "change_this", "changeme", "sofia_change_",
+    "insecure", "generate_", "sofiaadmin2026", "sofiagateway2026",
+)
+
 
 class Settings(BaseSettings):
     # Identidad y entorno
@@ -14,11 +20,32 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "INFO"
     APP_SECRET_KEY: str = "temporary_insecure_key_must_be_overridden_in_production"
-    INTERNAL_SERVICE_KEY: str = "sofia_internal_mesh_key_change_in_prod"
+    INTERNAL_SERVICE_KEY: str = ""  # Obligatorio; vacío = acceso interno deshabilitado (falla cerrado)
     
     # Dominios y CORS
     ALLOWED_HOSTS: str = "*"
     
+    SOFIA_SUPERADMIN_EMAIL: str = "admin@sofiaerp.com"
+    SOFIA_SUPERADMIN_PASSWORD: str = ""
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.lower() == "production"
+
+    def get_insecure_secret_errors(self) -> List[str]:
+        """Secretos vacíos, cortos o con valores de ejemplo. En producción impiden el arranque."""
+        errors: List[str] = []
+        checks = {
+            "APP_SECRET_KEY": (self.APP_SECRET_KEY, 32),
+            "INTERNAL_SERVICE_KEY": (self.INTERNAL_SERVICE_KEY, 32),
+            "SOFIA_SUPERADMIN_PASSWORD": (self.SOFIA_SUPERADMIN_PASSWORD, 16),
+        }
+        for key, (val, min_len) in checks.items():
+            low = (val or "").lower()
+            if not val or len(val) < min_len or any(m in low for m in INSECURE_SECRET_MARKERS):
+                errors.append(f"{key} está vacío, es demasiado corto (<{min_len}) o es un valor de ejemplo")
+        return errors
+
     @property
     def allowed_hosts_list(self) -> List[str]:
         return [h.strip() for h in self.ALLOWED_HOSTS.split(",")]

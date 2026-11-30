@@ -228,7 +228,7 @@ async def oauth_authorize_submit(
     elif email.strip() and password:
         clean_email = email.strip().lower()
         email_ok = hmac.compare_digest(clean_email, settings.GATEWAY_ADMIN_EMAIL.strip().lower())
-        pass_ok = hmac.compare_digest(password, settings.GATEWAY_ADMIN_PASSWORD)
+        pass_ok = bool(settings.GATEWAY_ADMIN_PASSWORD) and hmac.compare_digest(password, settings.GATEWAY_ADMIN_PASSWORD)
         if email_ok and pass_ok:
             subject = settings.GATEWAY_ADMIN_EMAIL
         else:

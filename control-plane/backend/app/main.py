@@ -1,6 +1,7 @@
 """
 Punto de Entrada Principal de la Aplicación SOFIA Platform API.
 """
+import logging
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -13,10 +14,20 @@ import app.models  # Asegura registro de todos los modelos ORM en Base.metadata
 from app.api.v1.router import api_v1_router
 from app.api.admin_ui import admin_ui_router
 
+_logger = logging.getLogger("sofia.control_plane")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Ciclo de vida de la aplicación: inicialización de recursos y tablas."""
+    # Falla cerrado: nunca arrancar producción con secretos por defecto o débiles
+    secret_errors = settings.get_insecure_secret_errors()
+    if secret_errors:
+        for err in secret_errors:
+            _logger.critical("[SECURITY-P0] %s", err)
+        if settings.is_production:
+            raise RuntimeError("Arranque abortado por secretos inseguros: " + "; ".join(secret_errors))
+
     # Inicialización segura de tablas del Control Plane si no existen
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -40,12 +51,15 @@ async def lifespan(app: FastAPI):
         from sqlalchemy import select
         from app.models.user import User
         from app.core.security import get_password_hash
-        admin_email = os.getenv("SOFIA_SUPERADMIN_EMAIL", "admin@sofiaerp.com")
-        admin_pass = os.getenv("SOFIA_SUPERADMIN_PASSWORD", "SofiaAdmin2026!")
+        admin_email = settings.SOFIA_SUPERADMIN_EMAIL
+        admin_pass = settings.SOFIA_SUPERADMIN_PASSWORD
         stmt = select(User).where(User.email == admin_email)
         res = await session.execute(stmt)
         existing_admin = res.scalar_one_or_none()
-        if not existing_admin:
+        if not admin_pass:
+            # Sin contraseña configurada no se crea ni se modifica el superadmin (nunca una clave por defecto)
+            _logger.warning("SOFIA_SUPERADMIN_PASSWORD vacío: se omite el seed del superadmin.")
+        elif not existing_admin:
             superadmin = User(
                 email=admin_email,
                 password_hash=get_password_hash(admin_pass),

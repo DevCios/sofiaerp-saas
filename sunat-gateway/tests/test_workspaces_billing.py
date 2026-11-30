@@ -139,3 +139,14 @@ def test_insecure_secret_warnings_detection():
         GATEWAY_ADMIN_PASSWORD="SuperStrongProdPass#2026!",
     )
     assert strong.get_insecure_secret_warnings() == []
+
+
+def test_admin_login_disabled_without_password():
+    """Sin GATEWAY_ADMIN_PASSWORD no debe existir login de superadmin con contraseña vacía (ADR-015)."""
+    from app.core.config import Settings
+
+    s = Settings(_env_file=None)
+    assert s.GATEWAY_ADMIN_PASSWORD == ""
+    assert s.INTERNAL_SERVICE_KEY == ""
+    assert s.STRICT_SECRET_VALIDATION is True
+    assert len(s.get_insecure_secret_warnings()) == 4

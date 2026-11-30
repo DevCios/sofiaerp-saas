@@ -18,7 +18,7 @@ class SofiaMarketplaceOrderWebhook(http.Controller):
 
     @http.route('/api/sofia_marketplace/webhook/order', type='http', auth='public', methods=['POST'], csrf=False)
     def receive_marketplace_order(self, **kwargs):
-        expected_key = os.getenv('INTERNAL_SERVICE_KEY', 'sofia_internal_mesh_key_change_in_prod')
+        expected_key = os.getenv('INTERNAL_SERVICE_KEY', '')
         provided_key = request.httprequest.headers.get('X-Internal-Service-Key', '')
         if not provided_key or not hmac.compare_digest(provided_key, expected_key):
             return Response(json.dumps({'error': 'Unauthorized'}), status=403, mimetype='application/json')

@@ -45,7 +45,7 @@ class MarketplaceWebhookOutbox(models.Model):
     delivered_at = fields.Datetime(string='Entregado el')
 
     def action_deliver_now(self):
-        internal_key = os.getenv('INTERNAL_SERVICE_KEY', 'sofia_internal_mesh_key_change_in_prod')
+        internal_key = os.getenv('INTERNAL_SERVICE_KEY', '')
         now = fields.Datetime.now()
         for rec in self:
             if rec.state == 'sent':

@@ -24,11 +24,11 @@ class Settings(BaseSettings):
     # Seguridad y Vault de secretos (.pfx / Claves SOL / GRE)
     SUNAT_VAULT_MASTER_KEY: str = "CHANGE_ME_GENERATE_32_BYTE_URLSAFE_KEY_IN_PROD"
     GATEWAY_JWT_SECRET: str = "CHANGE_ME_GATEWAY_JWT_SECRET_IN_PROD"
-    INTERNAL_SERVICE_KEY: str = "sofia_internal_mesh_key_change_in_prod"
+    INTERNAL_SERVICE_KEY: str = ""  # Obligatorio; vacío = acceso interno deshabilitado (falla cerrado)
     GATEWAY_ADMIN_EMAIL: str = "admin@sofiaerp.com"
-    GATEWAY_ADMIN_PASSWORD: str = "SofiaGateway2026!"
+    GATEWAY_ADMIN_PASSWORD: str = ""  # Obligatorio; vacío = login de superadmin deshabilitado
     JWT_EXPIRE_MINUTES: int = 720
-    STRICT_SECRET_VALIDATION: bool = False
+    STRICT_SECRET_VALIDATION: bool = True  # En producción aborta el arranque con secretos inseguros
     SYNC_DISPATCH_TIMEOUT_SECONDS: int = 12
 
     # Almacenamiento persistente de XML firmados y CDRs (.zip)
@@ -70,7 +70,7 @@ class Settings(BaseSettings):
             "INTERNAL_SERVICE_KEY": (self.INTERNAL_SERVICE_KEY, 24),
             "GATEWAY_ADMIN_PASSWORD": (self.GATEWAY_ADMIN_PASSWORD, 12),
         }
-        markers = ("change_me", "change_in_prod", "sofia_change_", "sofiaadmin2026", "sofiagateway2026", "changeme")
+        markers = ("change_me", "change_in_prod", "sofia_change_", "sofiaadmin2026", "sofiagateway2026", "changeme", "generate_")
         for key, (val, min_len) in checks.items():
             low = (val or "").lower()
             if not val or len(val) < min_len or any(m in low for m in markers):

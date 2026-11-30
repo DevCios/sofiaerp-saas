@@ -20,7 +20,7 @@ def _json_response(payload, status=200):
 
 
 def _verify_internal_key():
-    expected = os.getenv("INTERNAL_SERVICE_KEY", "sofia_internal_mesh_key_change_in_prod")
+    expected = os.getenv("INTERNAL_SERVICE_KEY", "")
     provided = request.httprequest.headers.get("X-Internal-Service-Key", "")
     return bool(provided and expected and hmac.compare_digest(provided, expected))
 

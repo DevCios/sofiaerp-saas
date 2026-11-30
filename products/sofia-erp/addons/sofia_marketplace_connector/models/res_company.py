@@ -24,7 +24,7 @@ class ResCompany(models.Model):
         Usa red interna Docker por defecto (latencia <20ms) o MARKETPLACE_HUB_URL.
         """
         hub_url = os.getenv('MARKETPLACE_HUB_URL', 'http://127.0.0.1:8069').rstrip('/')
-        internal_key = os.getenv('INTERNAL_SERVICE_KEY', 'sofia_internal_mesh_key_change_in_prod')
+        internal_key = os.getenv('INTERNAL_SERVICE_KEY', '')
         headers = {
             'Content-Type': 'application/json',
             'X-Internal-Service-Key': internal_key,

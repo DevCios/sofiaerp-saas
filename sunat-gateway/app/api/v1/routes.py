@@ -143,7 +143,8 @@ async def _assert_actor_ruc_access(
 async def admin_login(body: AdminLoginRequest, db: AsyncSession = Depends(get_db)):
     email = body.email.strip().lower()
     email_ok = hmac.compare_digest(email, settings.GATEWAY_ADMIN_EMAIL.strip().lower())
-    pass_ok = hmac.compare_digest(body.password, settings.GATEWAY_ADMIN_PASSWORD)
+    # Sin contraseña configurada el login de superadmin queda deshabilitado (nunca comparar "" == "")
+    pass_ok = bool(settings.GATEWAY_ADMIN_PASSWORD) and hmac.compare_digest(body.password, settings.GATEWAY_ADMIN_PASSWORD)
     if email_ok and pass_ok:
         token = create_admin_jwt(settings.GATEWAY_ADMIN_EMAIL)
         return {"access_token": token, "token_type": "bearer", "email": settings.GATEWAY_ADMIN_EMAIL, "role": "gateway_admin"}
