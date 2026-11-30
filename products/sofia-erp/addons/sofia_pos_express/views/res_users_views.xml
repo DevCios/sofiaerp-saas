@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PIN de POS Express en la ficha del usuario (solo administradores de POS Express) -->
+    <record id="view_users_form_pos_express_pin" model="ir.ui.view">
+        <field name="name">res.users.form.pos.express.pin</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="POS Express" name="pos_express" groups="sofia_pos_express.group_pos_express_manager">
+                    <group>
+                        <group string="PIN de supervisor / cajero">
+                            <field name="pos_express_has_pin" readonly="1"/>
+                            <field name="pos_express_pin" password="True" placeholder="4 a 6 dígitos (0 para quitar)"/>
+                        </group>
+                        <group>
+                            <div class="text-muted">
+                                El PIN autoriza acciones de supervisor (descuentos sobre el tope, cambios de precio,
+                                notas de crédito, bajas y cierre de turno) y permite cambiar de cajero en la misma caja.
+                                Se guarda cifrado y debe ser único por empresa.
+                            </div>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'SOFIA POS Express (Ultraligero + SUNAT)',
-    'version': '20.0.1.2.0',
+    'version': '20.0.1.3.0',
     'category': 'Sales/Point of Sale',
     'summary': 'POS ultraligero de bajo consumo integrado con Facturación SUNAT, Sofia Gateway, NRUS, Diarios y Stock',
     'description': """
@@ -30,6 +30,7 @@ POS Express — Punto de Venta Ultraligero para SOFIA ERP (Odoo 20)
         'data/pos_express_sequence.xml',
         'views/pos_express_views.xml',
         'views/pos_express_terminal.xml',
+        'views/res_users_views.xml',
     ],
     'post_init_hook': 'post_init_create_yape_plin',
     'installable': True,

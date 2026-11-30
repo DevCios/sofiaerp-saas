@@ -189,6 +189,40 @@ try:
             check('Descuento con tope', t_discount_cap)
         check('Reporte X', t_report)
         check('Estado SUNAT en historial', t_sunat_status)
+
+        # ---- Fase 2: devolución parcial, desglose de impuestos, PIN y cajero ----
+        def t_partial_refund():
+            data = state['data']
+            prods = [p for p in data['catalog'] if p['list_price'] > 0]
+            methods = data['payment_methods']
+            assert prods and methods, 'se necesita un producto con precio y un medio de pago'
+            sale = S.submit_checkout(
+                session_id=session.id, partner_id=False, lines=[{'product_id': prods[0]['id'], 'qty': 2}],
+                amount_paid=0, doc_type_code='03', payment_journal_id=methods[0]['id'], sales_journal_id=False,
+                client_uuid='smoke-test-partial-0001')
+            assert sale.get('success'), sale.get('error')
+            move_id = sale['ticket']['move_id']
+            info = S.credit_note_info(move_id)
+            assert info.get('success'), info
+            line = info['lines'][0]
+            res = S.create_credit_note(move_id, session.id, 'smoke parcial', lines=[{'line_id': line['line_id'], 'qty': 1}])
+            assert res.get('success'), res
+            after = S.credit_note_info(move_id)['lines'][0]
+            tb = sale['ticket'].get('tax_breakdown') or {}
+            return (f"NC {res['credit_note_name']} parcial={res['partial']} monto={res['refund_amount']} "
+                    f"disponible antes={line['refundable']} después={after['refundable']} "
+                    f"desglose={{gravada:{tb.get('gravada')}, igv:{tb.get('igv')}, icbper:{tb.get('icbper')}}}")
+
+        def t_pin_and_cashier():
+            Users = env['res.users'].sudo()  # noqa: F821
+            with_pin = Users.search([('pos_express_pin_hash', '!=', False), ('company_ids', 'in', company.id)])
+            managers = with_pin.filtered(lambda u: u.has_group('sofia_pos_express.group_pos_express_manager'))
+            return (f"usuarios con PIN={len(with_pin)} (supervisores={len(managers)}). "
+                    + ('' if managers else 'AVISO: asigna un PIN a un Administrador POS para autorizar NC/descuentos.'))
+
+        if 'data' in state:
+            check('Devolución parcial + desglose de impuestos', t_partial_refund)
+        check('PIN de supervisor configurado', t_pin_and_cashier)
 finally:
     if _original_edi:
         AccountMove._l10n_pe_edi_post_invoice = _original_edi

@@ -386,3 +386,30 @@ header {
   .hist-row { flex-direction: column; align-items: stretch; }
   .hist-actions { justify-content: flex-start; }
 }
+
+/* ===== Fase 2: devoluciones parciales, baja, PIN, cajero e impuestos ===== */
+#refundModal { z-index: 70; }
+#pinModal { z-index: 80; }
+.rf-lines { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 40dvh; margin-bottom: 8px; }
+.rf-line { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid #E5E7EB; border-radius: 10px; }
+.rf-line.rf-done { opacity: .55; }
+.rf-name { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
+.rf-name small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.rf-qty { width: 74px; min-height: 40px; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 4px 8px; font-size: 15px; font-weight: 700; text-align: center; }
+.rf-tools { display: flex; gap: 14px; margin-bottom: 8px; }
+.rf-void { margin-top: 12px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: 10px; background: #FAFAFB; }
+.rf-void .modal-help { margin: 4px 0 8px 0; }
+.pin-card { max-width: 340px; }
+.pin-input { width: 100%; min-height: 52px; text-align: center; font-size: 26px; letter-spacing: 10px; border: 1.5px solid #CBD5E1; border-radius: 10px; margin-bottom: 10px; }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pin-pad button { min-height: 54px; border: 1.5px solid #E5E7EB; border-radius: 10px; background: #FFFFFF; font-size: 20px; font-weight: 800; cursor: pointer; color: var(--text); }
+.pin-pad button:active { background: var(--o20-primary-soft, #EAE6F8); }
+.prod-tax { font-size: 10.5px; font-weight: 700; color: #075985; background: #E0F2FE; border-radius: 6px; padding: 0 5px; }
+.line-tax { background: #E0F2FE; color: #075985; border-radius: 6px; padding: 0 5px; font-weight: 700; font-size: 11px; }
+@media (max-width: 520px) {
+  #refundModal { padding: 0; align-items: stretch; }
+  #refundModal .cust-modal-card { height: 100dvh; max-height: none; border-radius: 0; }
+  .rf-lines { max-height: none; flex: 1 1 auto; }
+  .pin-card { max-width: none; }
+  .rf-qty, #rfReason { font-size: 16px; }
+}

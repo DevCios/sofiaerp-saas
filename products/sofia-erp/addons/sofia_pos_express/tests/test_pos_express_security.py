@@ -216,3 +216,77 @@ class TestPosExpressSecurity(TransactionCase):
         self.assertTrue(line)
         self.assertEqual(line.journal_id, journal)
         self.assertEqual(Session._pos_payment_method_line(journal, 'inbound'), line)  # no duplica
+
+    # ---- Fase 2 ----
+    def _make_manager_with_pin(self, pin='4321'):
+        Users = self.env['res.users'].with_context(no_reset_password=True)
+        group_field = 'group_ids' if 'group_ids' in Users._fields else 'groups_id'
+        manager = Users.create({
+            'name': 'Supervisor POS', 'login': 'supervisor_pos_test',
+            'company_id': self.company.id, 'company_ids': [(6, 0, self.company.ids)],
+            group_field: [(6, 0, [self.env.ref('sofia_pos_express.group_pos_express_manager').id])],
+        })
+        manager.sudo().write({'pos_express_pin': pin})
+        return manager
+
+    def test_pin_is_hashed_and_verified(self):
+        manager = self._make_manager_with_pin('4321')
+        stored = manager.sudo().pos_express_pin_hash
+        self.assertTrue(stored.startswith('pbkdf2$'))
+        self.assertNotIn('4321', stored)
+        self.assertTrue(manager._pos_check_pin('4321'))
+        self.assertFalse(manager._pos_check_pin('1234'))
+        model = self._model(self.cashier)
+        self.assertEqual(model._pos_verify_pin('4321', manager_only=True), manager)
+        self.assertFalse(model._pos_verify_pin('9999', manager_only=True))
+
+    def test_pin_must_be_unique_and_numeric(self):
+        self._make_manager_with_pin('5555')
+        with self.assertRaises(Exception):
+            self.cashier.sudo().write({'pos_express_pin': '5555'})
+        with self.assertRaises(Exception):
+            self.cashier.sudo().write({'pos_express_pin': '12ab'})
+
+    def test_supervisor_required_for_cashier_credit_note(self):
+        model = self._model(self.cashier)
+        sup, err = model._pos_require_supervisor(False, 'NC')
+        self.assertTrue(err and err.get('need_pin'))
+        self._make_manager_with_pin('2468')
+        sup, err = model._pos_require_supervisor('2468', 'NC')
+        self.assertIsNone(err)
+        self.assertEqual(sup.login, 'supervisor_pos_test')
+
+    def test_cashier_token_roundtrip(self):
+        self.cashier.sudo().write({'pos_express_pin': '7777'})
+        model = self._model(self.cashier)
+        res = model.switch_cashier(self.session.id, '7777')
+        self.assertTrue(res.get('success'), res)
+        self.assertEqual(model._pos_cashier_from_token(res['cashier_token'], self.session), self.cashier)
+        self.assertFalse(model._pos_cashier_from_token(res['cashier_token'] + 'x', self.session))
+        self.assertIn('error', model.switch_cashier(self.session.id, '0000'))
+
+    def test_partial_refundable_lines(self):
+        partner = self.env['res.partner'].create({'name': 'Cliente NC Parcial'})
+        product = self.env['product.product'].create({'name': 'Prod NC', 'list_price': 10.0})
+        move = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': partner.id, 'pos_express_session_id': self.session.id,
+            'invoice_line_ids': [(0, 0, {'product_id': product.id, 'quantity': 3, 'price_unit': 10})],
+        })
+        move.action_post()
+        remaining = self._model(self.cashier)._pos_refundable_lines(move)
+        line_id = move.invoice_line_ids.id
+        self.assertEqual(remaining[line_id]['refundable'], 3)
+        self.assertFalse(self._model(self.cashier)._pos_is_reversed(move))
+
+    def test_nrus_keeps_fixed_taxes(self):
+        Tax = self.env['account.tax']
+        icbper = Tax.create({'name': 'ICBPER test', 'amount_type': 'fixed', 'amount': 0.5,
+                             'type_tax_use': 'sale', 'company_id': self.company.id})
+        igv = Tax.create({'name': 'IGV test', 'amount_type': 'percent', 'amount': 18,
+                          'type_tax_use': 'sale', 'company_id': self.company.id})
+        nrus = Tax.create({'name': 'Inafecto test', 'amount_type': 'percent', 'amount': 0,
+                           'type_tax_use': 'sale', 'company_id': self.company.id})
+        product = self.env['product.product'].create({'name': 'Bolsa', 'taxes_id': [(6, 0, (icbper | igv).ids)]})
+        Session = self.env['pos.express.session']
+        self.assertEqual(Session._pos_line_taxes(product, self.company, nrus), nrus | icbper)
+        self.assertEqual(Session._pos_line_taxes(product, self.company), icbper | igv)

@@ -89,6 +89,16 @@ class PosExpressConfig(models.Model):
         default=100.0,
         help='Tope de descuento por línea para cajeros. Los administradores de POS Express no tienen tope.',
     )
+    pin_for_credit_note = fields.Boolean(
+        string='PIN de Supervisor para Notas de Crédito y Bajas',
+        default=True,
+        help='Los cajeros necesitan el PIN de un Administrador POS para emitir notas de crédito o '
+             'comunicar bajas. Los administradores no lo necesitan.',
+    )
+    pin_for_close = fields.Boolean(
+        string='PIN de Supervisor para Cerrar Turno',
+        default=False,
+    )
     allow_price_edit = fields.Boolean(
         string='Permitir Cambiar Precio en el POS',
         default=False,

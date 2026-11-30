@@ -296,6 +296,32 @@
                   .hist-row { flex-direction: column; align-items: stretch; }
                   .hist-actions { justify-content: flex-start; }
                 }
+                /* ===== Fase 2: devoluciones parciales, baja, PIN, cajero e impuestos ===== */
+                #refundModal { z-index: 70; }
+                #pinModal { z-index: 80; }
+                .rf-lines { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 40dvh; margin-bottom: 8px; }
+                .rf-line { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid #E5E7EB; border-radius: 10px; }
+                .rf-line.rf-done { opacity: .55; }
+                .rf-name { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
+                .rf-name small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+                .rf-qty { width: 74px; min-height: 40px; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 4px 8px; font-size: 15px; font-weight: 700; text-align: center; }
+                .rf-tools { display: flex; gap: 14px; margin-bottom: 8px; }
+                .rf-void { margin-top: 12px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: 10px; background: #FAFAFB; }
+                .rf-void .modal-help { margin: 4px 0 8px 0; }
+                .pin-card { max-width: 340px; }
+                .pin-input { width: 100%; min-height: 52px; text-align: center; font-size: 26px; letter-spacing: 10px; border: 1.5px solid #CBD5E1; border-radius: 10px; margin-bottom: 10px; }
+                .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+                .pin-pad button { min-height: 54px; border: 1.5px solid #E5E7EB; border-radius: 10px; background: #FFFFFF; font-size: 20px; font-weight: 800; cursor: pointer; color: var(--text); }
+                .pin-pad button:active { background: var(--o20-primary-soft, #EAE6F8); }
+                .prod-tax { font-size: 10.5px; font-weight: 700; color: #075985; background: #E0F2FE; border-radius: 6px; padding: 0 5px; }
+                .line-tax { background: #E0F2FE; color: #075985; border-radius: 6px; padding: 0 5px; font-weight: 700; font-size: 11px; }
+                @media (max-width: 520px) {
+                  #refundModal { padding: 0; align-items: stretch; }
+                  #refundModal .cust-modal-card { height: 100dvh; max-height: none; border-radius: 0; }
+                  .rf-lines { max-height: none; flex: 1 1 auto; }
+                  .pin-card { max-width: none; }
+                  .rf-qty, #rfReason { font-size: 16px; }
+                }
                 ]]>
             </style>
         </head>
@@ -316,6 +342,10 @@
                     <button type="button" class="btn btn-nav" onclick="openCashModal()" title="Entradas y salidas de efectivo">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
                         <span>Caja</span>
+                    </button>
+                    <button type="button" id="btnCashier" class="btn btn-nav" onclick="openCashierSwitch()" title="Cambiar de cajero con PIN">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      <span id="cashierLabel">Cajero</span>
                     </button>
                     <button type="button" class="btn btn-nav" onclick="openHistoryModal()" title="Comprobantes del turno">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg>
@@ -556,6 +586,61 @@
               </div>
             </div>
 
+            <!-- MODAL DEVOLUCIÓN / NOTA DE CRÉDITO (total o parcial) Y COMUNICACIÓN DE BAJA -->
+            <div id="refundModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="refundModalTitle">
+              <div class="modal-card cust-modal-card">
+                <div class="ticket-modal-head">
+                  <h3 id="refundModalTitle">Devolución</h3>
+                  <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('refundModal')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+                <p id="rfInfo" class="modal-help"></p>
+                <div id="rfLines" class="rf-lines"></div>
+                <div class="rf-tools">
+                  <button type="button" class="link-btn" onclick="refundSetAll(true)">Devolver todo</button>
+                  <button type="button" class="link-btn" onclick="refundSetAll(false)">Nada</button>
+                </div>
+                <label class="cust-field"><span>Motivo</span><input id="rfReason" autocomplete="off" placeholder="Ej.: producto defectuoso, error de cobro..."/></label>
+                <div id="rfTotal" class="lm-total"></div>
+                <div id="rfMsg" class="cust-msg" role="status" aria-live="polite"></div>
+                <div id="rfVoidBox" class="rf-void hidden">
+                  <strong>Comunicación de baja (factura)</strong>
+                  <p class="modal-help">Anula la factura ante SUNAT sin nota de crédito (hasta 7 días). Se anulan el cobro y la salida de stock.</p>
+                  <button type="button" id="rfVoidBtn" class="btn btn-sec" onclick="voidSelected()">Comunicar baja a SUNAT</button>
+                </div>
+                <div class="cust-actions">
+                  <button type="button" class="btn btn-sec" onclick="closeModal('refundModal')">Cancelar</button>
+                  <button type="button" id="rfSubmit" class="btn btn-err" onclick="submitRefund()">Emitir nota de crédito</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODAL PIN (autorización de supervisor / cambio de cajero) -->
+            <div id="pinModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+              <div class="modal-card small-modal-card pin-card">
+                <div class="ticket-modal-head">
+                  <h3 id="pinModalTitle">Autorización de supervisor</h3>
+                  <button type="button" class="modal-close" aria-label="Cancelar" title="Cancelar (Esc)" onclick="pinResolve(null)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+                <p id="pinMsg" class="modal-help"></p>
+                <label for="pinInput" class="sr-only">PIN</label>
+                <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="PIN"/>
+                <div class="pin-pad" role="group" aria-label="Teclado numérico">
+                  <button type="button" onclick="pinKey('1')">1</button><button type="button" onclick="pinKey('2')">2</button><button type="button" onclick="pinKey('3')">3</button>
+                  <button type="button" onclick="pinKey('4')">4</button><button type="button" onclick="pinKey('5')">5</button><button type="button" onclick="pinKey('6')">6</button>
+                  <button type="button" onclick="pinKey('7')">7</button><button type="button" onclick="pinKey('8')">8</button><button type="button" onclick="pinKey('9')">9</button>
+                  <button type="button" onclick="pinKey('C')" aria-label="Borrar todo">C</button><button type="button" onclick="pinKey('0')">0</button><button type="button" onclick="pinKey('B')" aria-label="Borrar último dígito">⌫</button>
+                </div>
+                <div class="cust-actions">
+                  <button type="button" class="btn btn-sec" onclick="pinResolve(null)">Cancelar</button>
+                  <button type="button" class="btn" onclick="pinSubmit()">Confirmar</button>
+                </div>
+              </div>
+            </div>
+
             <!-- MODAL CAJA IN/OUT -->
             <div id="cashModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="cashModalTitle">
                 <div class="modal-card">
@@ -706,6 +791,7 @@
                     renderCart();
                     setTimeout(focusBarcodeInput, 120);
                     checkOpening();
+                    renderCashier();
                 }
 
                 function renderCustomer() {
@@ -761,7 +847,7 @@
                             <button type="button" class="prod-card ${tracked && qty <= 0 ? 'prod-zero' : ''}" onclick="addToCart(${p.id})">
                                 <div class="prod-name">${escapeHtml(p.name)}</div>
                                 <div class="prod-meta">
-                                    <span class="prod-price">${escapeHtml(sym)} ${Number(p.list_price || 0).toFixed(2)}</span>
+                                    <span class="prod-price">${escapeHtml(sym)} ${Number(p.list_price || 0).toFixed(2)}</span>${p.tax_note ? `<span class="prod-tax">${escapeHtml(p.tax_note)}</span>` : ''}${p.fixed_tax ? `<span class="prod-tax">+ICBPER</span>` : ''}
                                     ${tracked ? `<span class="prod-stock ${stockCls}">${stockTxt}</span>` : ''}
                                 </div>
                             </button>
@@ -780,7 +866,7 @@
 
                 document.addEventListener('keydown', (e) => {
                     if (e.key === 'Escape') {
-                        const openModal = document.querySelector('.modal-bg:not(.hidden)');
+                        const openModal = topOpenModal();
                         if (openModal) { e.preventDefault(); closeModal(openModal.id); }
                         else {
                             const inp = document.getElementById('searchInput');
@@ -801,7 +887,7 @@
                     if (isStockTracked(prod) && Number(prod.qty_available || 0) <= 0) showToast(`Aviso: "${prod.name}" figura sin stock`, 'warn');
                     const existing = CART.find(i => i.product_id === prodId);
                     if (existing) existing.qty += 1;
-                    else CART.push({ product_id: prod.id, name: prod.name, price: Number(prod.list_price || 0), qty: 1, discount: 0, list_price: Number(prod.list_price || 0) });
+                    else CART.push({ product_id: prod.id, name: prod.name, price: Number(prod.list_price || 0), qty: 1, discount: 0, list_price: Number(prod.list_price || 0), fixed_tax: Number(prod.fixed_tax || 0), tax_note: prod.tax_note || '' });
                     renderCart();
                     focusBarcodeInput();
                 }
@@ -820,9 +906,6 @@
                     showToast(`Quitado: ${removed.name}`, 'info');
                 }
 
-                function cartTotalAmount() {
-                    return CART.reduce((s, i) => s + (i.qty * i.price * (1 - (i.discount || 0) / 100)), 0);
-                }
 
 
                 function getActivePayMethod() {
@@ -883,13 +966,14 @@
                         const sj = POS.sales_journals.find(j => j.code_type === DOC_TYPE) || POS.sales_journals[0];
                         const due = amountDue();
   const paid = (isExactPayMethod() ? due : (rawPaid ? (parseFloat(rawPaid) || due) : due)) + (SPLIT ? SPLIT.amount : 0);
-                        const res = await postApi('checkout', {
+                        const res = await postWithPin('checkout', {
                             session_id: SESSION_ID,
                             partner_id: CUSTOMER ? CUSTOMER.id : null,
                             lines: CART,
                             amount_paid: paid,
                             second_payment_journal_id: SPLIT ? SPLIT.journal_id : null,
                             second_payment_amount: SPLIT ? SPLIT.amount : 0,
+                            cashier_token: activeCashierToken(),
                             doc_type_code: DOC_TYPE,
                             payment_journal_id: PAY_JOURNAL_ID,
                             sales_journal_id: sj ? sj.id : null,
@@ -928,9 +1012,7 @@
                             <td class="num">${escapeHtml(sym)} ${Number(l.subtotal || 0).toFixed(2)}</td>
                         </tr>
                     `).join('');
-                    const taxHtml = t.is_nrus
-                        ? `<div>Op. Inafecta (NRUS): ${escapeHtml(sym)} ${Number(t.amount_total).toFixed(2)}</div>`
-                        : `<div>Op. Gravada: ${escapeHtml(sym)} ${Number(t.amount_untaxed).toFixed(2)}</div><div>IGV 18%: ${escapeHtml(sym)} ${Number(t.amount_tax).toFixed(2)}</div>`;
+                    const taxHtml = ticketTaxHtml(t, sym);
                     const cpeUrl = t.cpe_url || 'https://apisunat.pro/consulta';
                     const qrHtml = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(t.qr_image || '')
                         ? `<img class="tk-qr" src="${t.qr_image}" alt="QR SUNAT ${escapeHtml(t.name)}"/>`
@@ -991,14 +1073,6 @@
                     if (res.ticket) { closeModal('historyModal'); showTicket(res.ticket); }
                 }
 
-                async function voidDoc(id, name) {
-                    if (!confirm(`¿Emitir Nota de Crédito para anular ${name}?`)) return;
-                    const res = await postApi('credit_note', { move_id: id, session_id: SESSION_ID, reason: 'Anulación desde POS Express' });
-                    if (res.error) { showToast(res.error, 'err'); return; }
-                    showToast(`Nota de Crédito emitida: ${res.credit_note_name}`, 'ok');
-                    openHistoryModal();
-                    boot();
-                }
 
                 function openCloseModal() {
                     const sym = POS.company_info.currency_symbol || 'S/';
@@ -1328,7 +1402,8 @@
                 function posSym() { return (POS && POS.company_info && POS.company_info.currency_symbol) || 'S/'; }
                 function money(v) { return `${escapeHtml(posSym())} ${Number(v || 0).toFixed(2)}`; }
                 function fmtQty(q) { return Number.isInteger(q) ? String(q) : String(Number(q.toFixed(3))); }
-                function lineTotal(i) { return i.qty * i.price * (1 - (i.discount || 0) / 100); }
+                function lineTotal(i) { return i.qty * i.price * (1 - (i.discount || 0) / 100) + i.qty * (i.fixed_tax || 0); }
+function cartTotalAmount() { return CART.reduce((s, i) => s + lineTotal(i), 0); }
                 function maxDiscount() { return Number(POS && POS.max_discount_pct != null ? POS.max_discount_pct : 100); }
                 // Monto que cubre el medio de pago principal (el total menos la parte del segundo medio)
                 function amountDue() {
@@ -1337,6 +1412,7 @@
                 }
 
                 function closeModal(id) {
+                  if (id === 'pinModal') { pinResolve(null); return; }
                   document.getElementById(id).classList.add('hidden');
                   if (id === 'ticketModal' && ON_TICKET_CLOSE) {
                     const fn = ON_TICKET_CLOSE;
@@ -1359,7 +1435,7 @@
                       <div class="cart-item">
                         <button type="button" class="line-main" onclick="openLineModal(${idx})" aria-label="Editar ${escapeHtml(item.name)}">
                           <span class="line-name">${escapeHtml(item.name)}</span>
-                          <span class="line-sub">${fmtQty(item.qty)} × ${money(item.price)} ${disc} ${edited}</span>
+                          <span class="line-sub">${fmtQty(item.qty)} × ${money(item.price)} ${disc} ${edited}${item.fixed_tax ? '<span class="line-tax">+ICBPER</span>' : ''}${item.tax_note ? `<span class="line-tax">${escapeHtml(item.tax_note)}</span>` : ''}</span>
                         </button>
                         <div class="qty-ctrl">
                           <button type="button" class="qty-btn" aria-label="Disminuir cantidad" onclick="chQty(${idx}, -1)">−</button>
@@ -1390,11 +1466,11 @@
                   document.getElementById('lmQty').value = item.qty;
                   const price = document.getElementById('lmPrice');
                   price.value = Number(item.price).toFixed(2);
-                  price.disabled = !POS.allow_price_edit;
-                  price.title = POS.allow_price_edit ? '' : 'El cambio de precio está deshabilitado en esta caja';
+                  price.disabled = false;
+                  price.title = POS.allow_price_edit ? '' : 'Cambiar el precio requerirá el PIN de un supervisor al cobrar';
                   document.getElementById('lmDiscWrap').classList.toggle('hidden', !POS.enable_discount);
                   document.getElementById('lmDisc').value = item.discount || 0;
-                  document.getElementById('lmDiscLabel').textContent = `Descuento % (máx. ${fmtQty(maxDiscount())}%)`;
+                  document.getElementById('lmDiscLabel').textContent = `Descuento % (máx. ${fmtQty(maxDiscount())}% sin PIN)`;
                   document.getElementById('lmMsg').textContent = '';
                   lineModalPreview();
                   document.getElementById('lineModal').classList.remove('hidden');
@@ -1412,7 +1488,7 @@
                 function lineModalPreview() {
                   const { qty, price, disc } = lineModalRead();
                   const el = document.getElementById('lmTotal');
-                  el.textContent = qty > 0 && price >= 0 ? `Total de la línea: ${posSym()} ${(qty * price * (1 - disc / 100)).toFixed(2)}` : '';
+                  el.textContent = qty > 0 && price >= 0 ? `Total de la línea: ${posSym()} ${(qty * price * (1 - disc / 100) + qty * ((CART[LINE_EDIT_IDX] || {}).fixed_tax || 0)).toFixed(2)}` : '';
                 }
 
                 function lineApply() {
@@ -1423,9 +1499,11 @@
                   msg.className = 'cust-msg cust-msg-err';
                   if (!(qty > 0)) { msg.textContent = 'La cantidad debe ser mayor a cero.'; return; }
                   if (!(price >= 0)) { msg.textContent = 'Ingresa un precio válido.'; return; }
-                  if (disc < 0 || disc > maxDiscount()) { msg.textContent = `El descuento debe estar entre 0% y ${fmtQty(maxDiscount())}%.`; return; }
+                  if (disc < 0 || disc > 100) { msg.textContent = 'El descuento debe estar entre 0% y 100%.'; return; }
                   item.qty = Math.round(qty * 1000) / 1000;
-                  if (POS.allow_price_edit) item.price = Math.round(price * 100) / 100;
+                  const priceChanged = Math.abs(price - item.price) > 0.0001;
+                  item.price = Math.round(price * 100) / 100;
+                  if (disc > maxDiscount() || (priceChanged && !POS.allow_price_edit)) showToast('Requerirá el PIN de un supervisor al cobrar.', 'warn');
                   item.discount = Math.round(disc * 100) / 100;
                   renderCart();
                   closeModal('lineModal');
@@ -1443,7 +1521,7 @@
                   const inp = document.getElementById('gdPct');
                   const same = CART.every((i) => (i.discount || 0) === (CART[0].discount || 0));
                   inp.value = same ? (CART[0].discount || 0) : '';
-                  document.getElementById('gdLabel').textContent = `Descuento % (máx. ${fmtQty(maxDiscount())}%)`;
+                  document.getElementById('gdLabel').textContent = `Descuento % (máx. ${fmtQty(maxDiscount())}% sin PIN)`;
                   document.getElementById('gdMsg').textContent = '';
                   globalDiscountPreview();
                   document.getElementById('discModal').classList.remove('hidden');
@@ -1457,18 +1535,19 @@
 
                 function globalDiscountPreview() {
                   const p = parseFloat(document.getElementById('gdPct').value) || 0;
-                  const total = CART.reduce((s, i) => s + i.qty * i.price * (1 - p / 100), 0);
+                  const total = CART.reduce((s, i) => s + i.qty * i.price * (1 - p / 100) + i.qty * (i.fixed_tax || 0), 0);
                   document.getElementById('gdPreview').textContent = `Nuevo total: ${posSym()} ${total.toFixed(2)}`;
                 }
 
                 function applyGlobalDiscount(value) {
                   const p = value !== undefined ? value : (parseFloat(document.getElementById('gdPct').value) || 0);
                   const msg = document.getElementById('gdMsg');
-                  if (p < 0 || p > maxDiscount()) {
+                  if (p < 0 || p > 100) {
                     msg.className = 'cust-msg cust-msg-err';
-                    msg.textContent = `El descuento debe estar entre 0% y ${fmtQty(maxDiscount())}%.`;
+                    msg.textContent = 'El descuento debe estar entre 0% y 100%.';
                     return;
                   }
+                  if (p > maxDiscount()) showToast('Requerirá el PIN de un supervisor al cobrar.', 'warn');
                   CART.forEach((i) => { i.discount = Math.round(p * 100) / 100; });
                   renderCart();
                   closeModal('discModal');
@@ -1673,7 +1752,7 @@
                   const counted = parseFloat(document.getElementById('clCounted').value || '0');
                   if (!(counted >= 0)) { showToast('Ingresa el efectivo contado.', 'err'); return; }
                   if (!confirm(`¿Cerrar el turno ${POS.session_name}? Esta acción no se puede deshacer.`)) return;
-                  const res = await custApi('close_session', {
+                  const res = await apiWithPin('close_session', {
                     session_id: posSessionId(),
                     counted_cash: counted,
                     note: document.getElementById('clNote').value,
@@ -1740,6 +1819,211 @@
                 document.getElementById('gdPct').addEventListener('input', globalDiscountPreview);
                 document.getElementById('gdPct').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyGlobalDiscount(); } });
                 document.getElementById('opAmount').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confirmOpening(); } });
+                // Integración de la Fase 2 con el terminal web
+                function reloadPosData() { boot(); }
+
+                // ===========================================================================
+                // Fase 2: PIN de supervisor, cambio de cajero, devoluciones parciales,
+                // comunicación de baja e impuestos (ICBPER / exonerado / inafecto)
+                // ===========================================================================
+                let PIN_RESOLVE = null;
+                let REFUND = null; // { move_id, name, lines, can_void }
+
+                // Modal abierto de mayor prioridad (z-index y luego orden en el DOM): Esc cierra ese
+                function topOpenModal() {
+                  const open = [...document.querySelectorAll('.modal-bg:not(.hidden)')];
+                  open.sort((a, b) => (parseInt(getComputedStyle(a).zIndex, 10) || 0) - (parseInt(getComputedStyle(b).zIndex, 10) || 0));
+                  return open.length ? open[open.length - 1] : null;
+                }
+
+                // ---------------- PIN ----------------
+                function askPin(message, title) {
+                  if (PIN_RESOLVE) PIN_RESOLVE(null);
+                  document.getElementById('pinModalTitle').textContent = title || 'Autorización de supervisor';
+                  document.getElementById('pinMsg').textContent = message || 'Ingresa el PIN de un supervisor.';
+                  const inp = document.getElementById('pinInput');
+                  inp.value = '';
+                  document.getElementById('pinModal').classList.remove('hidden');
+                  setTimeout(() => inp.focus(), 60);
+                  return new Promise((resolve) => { PIN_RESOLVE = resolve; });
+                }
+
+                function pinResolve(value) {
+                  document.getElementById('pinModal').classList.add('hidden');
+                  document.getElementById('pinInput').value = '';
+                  const fn = PIN_RESOLVE;
+                  PIN_RESOLVE = null;
+                  if (fn) fn(value);
+                }
+
+                function pinKey(k) {
+                  const inp = document.getElementById('pinInput');
+                  if (k === 'C') inp.value = '';
+                  else if (k === 'B') inp.value = inp.value.slice(0, -1);
+                  else if (inp.value.length < 6) inp.value += k;
+                  inp.focus();
+                }
+
+                function pinSubmit() {
+                  const pin = document.getElementById('pinInput').value.replace(/\D/g, '');
+                  if (pin.length < 4) { document.getElementById('pinMsg').textContent = 'El PIN tiene entre 4 y 6 dígitos.'; return; }
+                  pinResolve(pin);
+                }
+
+                // Repite la llamada pidiendo PIN de supervisor mientras el servidor lo exija (máx. 3 intentos)
+                async function apiWithPin(ep, payload) {
+                  let res = await custApi(ep, payload);
+                  for (let i = 0; i < 3 && res && res.need_pin; i++) {
+                    const pin = await askPin(res.error);
+                    if (!pin) return res;
+                    res = await custApi(ep, Object.assign({}, payload, { supervisor_pin: pin }));
+                  }
+                  return res;
+                }
+
+                // Igual que apiWithPin pero conserva el comportamiento de postApi (errores de red se propagan: cola offline)
+                async function postWithPin(ep, payload) {
+                  let res = await postApi(ep, payload);
+                  for (let i = 0; i < 3 && res && res.need_pin; i++) {
+                    const pin = await askPin(res.error);
+                    if (!pin) return res;
+                    res = await postApi(ep, Object.assign({}, payload, { supervisor_pin: pin }));
+                  }
+                  return res;
+                }
+
+                // ---------------- Cajero activo (cambio de cajero con PIN) ----------------
+                function cashierStoreKey() { return `sofia_pos_cashier_${posSessionId()}`; }
+
+                function activeCashier() {
+                  try { return JSON.parse(sessionStorage.getItem(cashierStoreKey()) || 'null'); } catch (e) { return null; }
+                }
+
+                function activeCashierToken() {
+                  const c = activeCashier();
+                  return c ? c.token : null;
+                }
+
+                function renderCashier() {
+                  const el = document.getElementById('cashierLabel');
+                  if (!el) return;
+                  const c = activeCashier();
+                  el.textContent = c ? c.name.split(' ')[0] : 'Cajero';
+                  document.getElementById('btnCashier').title = c ? `Cajero activo: ${c.name}. Toca para cambiar.` : 'Cambiar de cajero con PIN';
+                }
+
+                async function openCashierSwitch() {
+                  const current = activeCashier();
+                  const pin = await askPin(current ? `Cajero actual: ${current.name}. Ingresa el PIN del nuevo cajero.` : 'Ingresa tu PIN de cajero.', 'Cambiar de cajero');
+                  if (!pin) return;
+                  const res = await custApi('switch_cashier', { session_id: posSessionId(), pin });
+                  if (res.error) { showToast(res.error, 'err'); return; }
+                  try {
+                    sessionStorage.setItem(cashierStoreKey(), JSON.stringify({ id: res.cashier_id, name: res.cashier_name, token: res.cashier_token }));
+                  } catch (e) { /* almacenamiento no disponible: el cajero activo dura hasta recargar */ }
+                  renderCashier();
+                  showToast(`Cajero activo: ${res.cashier_name}`, 'ok');
+                }
+
+                // ---------------- Impuestos en el ticket ----------------
+                function ticketTaxHtml(t, sym) {
+                  const m = (v) => `${escapeHtml(sym)} ${Number(v || 0).toFixed(2)}`;
+                  const b = t.tax_breakdown;
+                  if (!b) {
+                    return t.is_nrus
+                      ? `<div>Op. Inafecta (NRUS): ${m(t.amount_total)}</div>`
+                      : `<div>Op. Gravada: ${m(t.amount_untaxed)}</div><div>IGV 18%: ${m(t.amount_tax)}</div>`;
+                  }
+                  const rows = [
+                    ['Op. Gravada', b.gravada], ['Op. Exonerada', b.exonerada], ['Op. Inafecta', b.inafecta], ['Op. Gratuita', b.gratuita],
+                    ['IGV', b.igv], ['ISC', b.isc], ['ICBPER', b.icbper], ['Otros tributos', b.otros],
+                  ].filter(([label, v]) => v || label === 'IGV' && b.gravada);
+                  return rows.map(([label, v]) => `<div class="rep-row"><span>${label}</span><span>${m(v)}</span></div>`).join('')
+                    + (t.cashier ? `<div style="font-size:10.5px;margin-top:2px">Cajero: ${escapeHtml(t.cashier)}</div>` : '');
+                }
+
+                // ---------------- Devolución (NC total/parcial) y baja ----------------
+                async function voidDoc(id, name) {
+                  const res = await custApi('credit_note_info', { move_id: id });
+                  if (res.error) { showToast(res.error, 'err'); return; }
+                  REFUND = { move_id: id, name: res.name || name, lines: res.lines || [], can_void: !!res.can_void };
+                  document.getElementById('refundModalTitle').textContent = `Devolución · ${REFUND.name}`;
+                  document.getElementById('rfInfo').textContent = `${res.partner || ''}. Indica qué se devuelve; si devuelves todo, la nota de crédito anula el comprobante.`
+                    + (res.requires_pin ? ' Requiere PIN de supervisor.' : '');
+                  document.getElementById('rfLines').innerHTML = REFUND.lines.map((l, i) => `
+                    <div class="rf-line ${l.refundable <= 0 ? 'rf-done' : ''}">
+                      <div class="rf-name">${escapeHtml(l.name)}<small>Vendido ${fmtQty(l.qty)} · disponible ${fmtQty(l.refundable)} · ${money(l.unit_total)} c/u</small></div>
+                      <label class="sr-only" for="rfQty${i}">Cantidad a devolver de ${escapeHtml(l.name)}</label>
+                      <input id="rfQty${i}" class="rf-qty" type="number" min="0" step="any" max="${l.refundable}" inputmode="decimal" value="${l.refundable > 0 ? l.refundable : 0}" ${l.refundable <= 0 ? 'disabled' : ''} oninput="refundPreview()"/>
+                    </div>`).join('');
+                  document.getElementById('rfReason').value = '';
+                  document.getElementById('rfMsg').textContent = '';
+                  document.getElementById('rfVoidBox').classList.toggle('hidden', !REFUND.can_void);
+                  refundPreview();
+                  document.getElementById('refundModal').classList.remove('hidden');
+                }
+
+                function refundSelected() {
+                  return REFUND.lines.map((l, i) => ({ line: l, qty: parseFloat(document.getElementById(`rfQty${i}`).value) || 0 }));
+                }
+
+                function refundSetAll(all) {
+                  REFUND.lines.forEach((l, i) => { document.getElementById(`rfQty${i}`).value = all ? Math.max(0, l.refundable) : 0; });
+                  refundPreview();
+                }
+
+                function refundPreview() {
+                  const total = refundSelected().reduce((s, x) => s + x.qty * x.line.unit_total, 0);
+                  document.getElementById('rfTotal').textContent = `A devolver: ${posSym()} ${total.toFixed(2)}`;
+                }
+
+                async function submitRefund() {
+                  const msg = document.getElementById('rfMsg');
+                  msg.className = 'cust-msg cust-msg-err';
+                  const sel = refundSelected();
+                  const bad = sel.find((x) => x.qty < 0 || x.qty > x.line.refundable + 1e-6);
+                  if (bad) { msg.textContent = `Cantidad inválida en "${bad.line.name}" (máx. ${fmtQty(bad.line.refundable)}).`; return; }
+                  const lines = sel.filter((x) => x.qty > 0).map((x) => ({ line_id: x.line.line_id, qty: x.qty }));
+                  if (!lines.length) { msg.textContent = 'Indica al menos una cantidad a devolver.'; return; }
+                  const btn = document.getElementById('rfSubmit');
+                  btn.disabled = true;
+                  const res = await apiWithPin('credit_note', {
+                    move_id: REFUND.move_id, session_id: posSessionId(), lines,
+                    reason: document.getElementById('rfReason').value.trim(),
+                  });
+                  btn.disabled = false;
+                  if (res.error) { msg.textContent = res.error; return; }
+                  closeModal('refundModal');
+                  showToast(`Nota de crédito ${res.credit_note_name} por ${posSym()} ${Number(res.refund_amount).toFixed(2)}${res.partial ? ' (parcial)' : ''}`, 'ok');
+                  if (res.stock_warning) showToast(res.stock_warning, 'warn');
+                  openHistoryModal();
+                  reloadPosData();
+                }
+
+                async function voidSelected() {
+                  const msg = document.getElementById('rfMsg');
+                  msg.className = 'cust-msg cust-msg-err';
+                  const reason = document.getElementById('rfReason').value.trim();
+                  if (reason.length < 3) { msg.textContent = 'Escribe el motivo de la baja en el campo "Motivo".'; document.getElementById('rfReason').focus(); return; }
+                  if (!confirm(`¿Comunicar a SUNAT la baja de ${REFUND.name}? Esta acción no se puede deshacer.`)) return;
+                  const btn = document.getElementById('rfVoidBtn');
+                  btn.disabled = true;
+                  const res = await apiWithPin('void_document', { move_id: REFUND.move_id, session_id: posSessionId(), reason });
+                  btn.disabled = false;
+                  if (res.error) { msg.textContent = res.error; return; }
+                  if (!res.voided) { msg.className = 'cust-msg'; msg.textContent = res.message; return; }
+                  closeModal('refundModal');
+                  showToast(`${REFUND.name}: ${res.message}`, 'ok');
+                  if (res.stock_warning) showToast(res.stock_warning, 'warn');
+                  openHistoryModal();
+                  reloadPosData();
+                }
+
+                document.getElementById('pinInput').addEventListener('keydown', (e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); pinSubmit(); }
+                });
+                renderCashier();
+
 
 
 

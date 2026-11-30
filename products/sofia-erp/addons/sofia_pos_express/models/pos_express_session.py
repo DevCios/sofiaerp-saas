@@ -1,14 +1,26 @@
 # -*- coding: utf-8 -*-
 import base64
 import datetime
+import hashlib
+import hmac
 import logging
 import re
+import threading
+import time
 import urllib.parse
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
+
+# PIN de supervisor: 5 intentos fallidos por usuario bloquean 5 minutos (por worker)
+PIN_MAX_FAILURES = 5
+PIN_WINDOW_SECONDS = 300
+_PIN_FAILURES = {}
+_PIN_LOCK = threading.Lock()
+# Validez del token de cajero activo (cambio de cajero con PIN)
+CASHIER_TOKEN_TTL = 12 * 3600
 
 # Métodos de pago digitales que no admiten vuelto: siempre se cobra el monto exacto
 EXACT_PAYMENT_CODES = ('yape', 'plin')
@@ -86,6 +98,7 @@ class PosExpressSession(models.Model):
         'opening_balance',
         'payment_ids.amount',
         'payment_ids.payment_type',
+        'payment_ids.state',
         'payment_ids.journal_id.type',
         'cash_move_ids.amount',
         'cash_move_ids.move_type',
@@ -93,7 +106,8 @@ class PosExpressSession(models.Model):
     def _compute_cash_totals(self):
         for session in self:
             t_cash = t_bank = t_other = 0.0
-            for p in session.payment_ids:
+            # Pagos anulados (baja de factura) o en borrador no cuentan en el arqueo
+            for p in session.payment_ids.filtered(lambda x: x.state not in ('draft', 'cancel')):
                 # Devoluciones (NC cobradas) salen de la caja: restan
                 amt = -p.amount if p.payment_type == 'outbound' else p.amount
                 if p.journal_id.type == 'cash':
@@ -407,12 +421,20 @@ class PosExpressSession(models.Model):
         technical_ids = self._pos_technical_product_ids()
         if technical_ids:
             domain.append(('id', 'not in', technical_ids))
-        prod_fields = ['id', 'name', 'list_price', 'qty_available', 'default_code', 'barcode', 'categ_id', 'type']
+        prod_fields = ['id', 'name', 'list_price', 'qty_available', 'default_code', 'barcode', 'categ_id', 'type', 'taxes_id']
         has_storable = 'is_storable' in prod_env._fields
         if has_storable:
             prod_fields.append('is_storable')
         products = prod_env.search_read(domain, fields=prod_fields, limit=1500, order='name asc')
+        tax_ids = {tid for p in products for tid in (p.get('taxes_id') or [])}
+        taxes_by_id = {t.id: t for t in self.env['account.tax'].sudo().browse(list(tax_ids)).exists()}
         for p in products:
+            # ICBPER y otros impuestos fijos por unidad se suman al precio; marca de exonerado/inafecto
+            ptaxes = [taxes_by_id[t] for t in (p.pop('taxes_id', None) or []) if t in taxes_by_id
+                      and taxes_by_id[t].company_id == company]
+            codes = {self._pos_tax_code(t) for t in ptaxes}
+            p['fixed_tax'] = round(sum(t.amount for t in ptaxes if t.amount_type == 'fixed'), 2)
+            p['tax_note'] = '' if is_nrus else ('Exonerado' if 'EXO' in codes else ('Inafecto' if 'INA' in codes else ''))
             # Solo los productos almacenables controlan stock (servicios/consumibles nunca están "Sin stock")
             p['track_stock'] = bool(p.get('is_storable')) if has_storable else p.get('type') == 'product'
             # Normaliza la categoría a [id, nombre] (según versión: tupla, dict o id); en Odoo 20 es opcional
@@ -500,6 +522,8 @@ class PosExpressSession(models.Model):
         second_payment_journal_id=False,
         second_payment_amount=0.0,
         client_uuid=False,
+        supervisor_pin=False,
+        cashier_token=False,
     ):
         session, err = self._pos_get_session(session_id)
         if err:
@@ -573,6 +597,9 @@ class PosExpressSession(models.Model):
         total_estimate = 0.0
         clean_lines = []
         max_discount = 100.0 if self._pos_is_manager() else float(config.max_discount_pct or 0.0)
+        # Autorización de supervisor (PIN) solo se valida si alguna línea la necesita
+        supervisor = self.env['res.users']
+        needs_supervisor = []
         for line in lines:
             try:
                 prod_id = int(line['product_id'])
@@ -585,39 +612,45 @@ class PosExpressSession(models.Model):
             prod = self.env['product.product'].sudo().with_company(company).browse(prod_id)
             if not prod.exists() or not prod.sale_ok or (prod.company_id and prod.company_id != company):
                 return {'error': 'Uno de los productos del carrito ya no existe.'}
-            # Precio del catálogo salvo que la caja permita editarlo; descuento solo si está habilitado
-            # y dentro del tope del cajero (los administradores POS no tienen tope).
+            # Precio de catálogo salvo que la caja permita editarlo (o lo autorice un supervisor);
+            # descuento solo si está habilitado y dentro del tope del cajero (o con PIN de supervisor).
             price = float(prod.list_price)
-            if config.allow_price_edit and line.get('price') is not None:
+            if line.get('price') is not None:
                 try:
-                    price = round(float(line.get('price')), 6)
+                    asked = round(float(line.get('price')), 6)
                 except (TypeError, ValueError):
                     return {'error': f'Precio inválido para "{prod.display_name}".'}
-                if price < 0:
+                if asked < 0:
                     return {'error': f'El precio de "{prod.display_name}" no puede ser negativo.'}
+                if abs(asked - price) > 0.0001:
+                    if not config.allow_price_edit and not self._pos_is_manager():
+                        needs_supervisor.append(f'cambiar el precio de "{prod.display_name}"')
+                    price = asked
             if not config.enable_discount:
                 discount = 0.0
             discount = min(max(discount, 0.0), 100.0)
             if discount > max_discount + 1e-6:
-                return {'error': f'El descuento máximo permitido es {max_discount:g}% ("{prod.display_name}").'}
+                needs_supervisor.append(f'descuento de {discount:g}% en "{prod.display_name}" (tope {max_discount:g}%)')
             clean_lines.append({'product': prod, 'qty': qty, 'discount': discount, 'price': price})
+
+        if needs_supervisor:
+            supervisor, pin_error = self._pos_require_supervisor(supervisor_pin, 'Autoriza: ' + '; '.join(needs_supervisor))
+            if pin_error:
+                return pin_error
 
         for cl in clean_lines:
             prod = cl['product']
-
-            if is_nrus and nrus_tax:
-                taxes = nrus_tax
-            else:
-                taxes = prod.taxes_id.filtered(lambda t: t.company_id.id == company.id)
-                if not taxes and company.account_sale_tax_id:
-                    taxes = company.account_sale_tax_id
+            taxes = self._pos_line_taxes(prod, company, nrus_tax if is_nrus else False)
 
             qty = cl['qty']
             price_unit = cl['price']
             discount = cl['discount']
 
-            if config.price_includes_tax and taxes and not taxes[0].price_include and taxes[0].amount > 0:
-                price_unit = price_unit / (1.0 + (taxes[0].amount / 100.0))
+            # El precio de góndola incluye los impuestos porcentuales (IGV); los fijos (ICBPER) se suman aparte
+            pct = sum(t.amount for t in taxes if t.amount_type == 'percent' and not t.price_include)
+            if config.price_includes_tax and pct > 0:
+                price_unit = price_unit / (1.0 + pct / 100.0)
+            fixed = sum(t.amount for t in taxes if t.amount_type == 'fixed')
 
             invoice_lines.append((0, 0, {
                 'product_id': prod.id,
@@ -626,7 +659,7 @@ class PosExpressSession(models.Model):
                 'discount': discount,
                 'tax_ids': [(6, 0, taxes.ids)] if taxes else False,
             }))
-            total_estimate += qty * cl['price'] * (1.0 - discount / 100.0)
+            total_estimate += qty * cl['price'] * (1.0 - discount / 100.0) + qty * fixed
 
         if not is_factura and total_estimate > 700.0:
             _doc_type, doc_number = self._pos_partner_doc(partner)
@@ -655,6 +688,10 @@ class PosExpressSession(models.Model):
             'pos_express_session_id': session.id,
             'pos_express_client_uuid': client_uuid,
         }
+        # Cajero activo (cambio de cajero con PIN): queda como vendedor del comprobante
+        cashier = self._pos_cashier_from_token(cashier_token, session)
+        if cashier:
+            move_vals['invoice_user_id'] = cashier.id
         if latam_doc_type:
             move_vals['l10n_latam_document_type_id'] = latam_doc_type.id
         if 'l10n_pe_edi_operation_type' in self.env['account.move']._fields:
@@ -664,6 +701,9 @@ class PosExpressSession(models.Model):
 
         move = self.env['account.move'].sudo().with_company(company).create(move_vals)
         move.action_post()
+        if supervisor:
+            move.message_post(body=f'POS Express: autorizado por el supervisor {supervisor.name} '
+                                   f'({"; ".join(needs_supervisor)}).')
 
         # Orden deliberado: stock -> pagos -> SUNAT. Si stock o pagos fallan, todo se deshace
         # ANTES de enviar el comprobante a SUNAT (nunca queda un CPE aceptado sin registro local).
@@ -759,10 +799,12 @@ class PosExpressSession(models.Model):
         return product.type == 'product'
 
     @api.model
-    def _pos_deduct_stock(self, company, config, session, partner, move, picking_type, storable_lines):
-        """Crea y valida la salida de almacén. Solo usa campos existentes en la versión instalada."""
-        src_loc = self._get_stock_location(company, config=config) or picking_type.default_location_src_id
-        dst_loc = partner.with_company(company).property_stock_customer or self.env.ref('stock.stock_location_customers')
+    def _pos_deduct_stock(self, company, config, session, partner, move, picking_type, storable_lines, inbound=False):
+        """Crea y valida la salida de almacén (o el reingreso si inbound=True, para devoluciones).
+        Solo usa campos existentes en la versión instalada."""
+        stock_loc = self._get_stock_location(company, config=config) or picking_type.default_location_src_id \n            or picking_type.default_location_dest_id
+        customer_loc = partner.with_company(company).property_stock_customer or self.env.ref('stock.stock_location_customers')
+        src_loc, dst_loc = (customer_loc, stock_loc) if inbound else (stock_loc, customer_loc)
         Picking = self.env['stock.picking'].sudo().with_company(company)
         picking_vals = {
             'picking_type_id': picking_type.id,
@@ -797,18 +839,16 @@ class PosExpressSession(models.Model):
             sm.quantity = sm.product_uom_qty
         res = picking.with_context(skip_backorder=True, skip_sms=True, skip_immediate=True).button_validate()
         if picking.state != 'done':
-            raise ValueError(f'La salida {picking.name} quedó en estado {picking.state} ({res})')
+            raise ValueError(f'El movimiento {picking.name} quedó en estado {picking.state} ({res})')
         return picking.name
 
     @api.model
     def _pos_is_reversed(self, move):
-        """True si la factura ya tiene una nota de crédito publicada (o Odoo la marcó 'reversed')."""
-        if move.payment_state == 'reversed':
+        """True si la factura está anulada (baja) o devuelta por completo con notas de crédito."""
+        if move.payment_state == 'reversed' or move.state == 'cancel':
             return True
-        reversals = getattr(move, 'reversal_move_ids', None)
-        if reversals is None:
-            reversals = getattr(move, 'reversal_move_id', move.browse())
-        return bool(reversals.filtered(lambda r: r.state == 'posted'))
+        remaining = self._pos_refundable_lines(move)
+        return bool(remaining) and all(r['refundable'] <= 1e-6 for r in remaining.values())
 
     @api.model
     def _pos_paid_journal(self, move):
@@ -897,7 +937,8 @@ class PosExpressSession(models.Model):
             'ticket_footer': config.ticket_footer if config else '',
             'yape_info': config.yape_info if config else '',
             'payment_summary': payment_summary,
-            'cashier': self.env.user.name,
+            'cashier': (move.invoice_user_id or self.env.user).name,
+            'tax_breakdown': self._pos_tax_breakdown(move),
             'partner': move.partner_id.name,
             'partner_phone': phone.strip(),
             'vat': self._pos_partner_doc(move.partner_id)[1],
@@ -970,22 +1011,63 @@ class PosExpressSession(models.Model):
         return result
 
     @api.model
-    def create_credit_note(self, move_id, session_id, reason=''):
+    def create_credit_note(self, move_id, session_id, reason='', lines=None, supervisor_pin=False):
+        """Nota de crédito total o parcial (por ítems/cantidades), con devolución de dinero y de stock.
+
+        lines: [{'line_id': id de la línea de la factura, 'qty': cantidad a devolver}] o None = todo lo pendiente.
+        """
         move = self._pos_get_move(move_id)
         if not move or move.move_type != 'out_invoice':
             return {'error': 'Comprobante no encontrado.'}
-        if move.state != 'posted' or self._pos_is_reversed(move):
-            return {'error': 'El comprobante no se puede anular o ya fue anulado.'}
+        if move.state != 'posted':
+            return {'error': 'El comprobante no está publicado.'}
         session, err = self._pos_get_session(session_id)
         if err:
             return {'error': err}
+        config = session.config_id
+        if config.pin_for_credit_note:
+            supervisor, pin_error = self._pos_require_supervisor(
+                supervisor_pin, f'Autoriza la nota de crédito de {move.name}')
+            if pin_error:
+                return pin_error
+        else:
+            supervisor = self.env['res.users']
+
+        remaining = self._pos_refundable_lines(move)
+        if not any(r['refundable'] > 0 for r in remaining.values()):
+            return {'error': 'El comprobante ya fue devuelto por completo.'}
+        if lines:
+            wanted = {}
+            for item in lines:
+                try:
+                    lid, qty = int(item['line_id']), float(item.get('qty', 0))
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    return {'error': 'Detalle de devolución inválido.'}
+                if qty < 0:
+                    return {'error': 'Las cantidades a devolver no pueden ser negativas.'}
+                if qty and lid not in remaining:
+                    return {'error': 'Una de las líneas no pertenece al comprobante.'}
+                if qty > remaining.get(lid, {}).get('refundable', 0) + 1e-6:
+                    return {'error': f'No puedes devolver más de lo vendido en "{remaining[lid]["name"]}".'}
+                if qty:
+                    wanted[lid] = qty
+            if not wanted:
+                return {'error': 'Indica al menos una cantidad a devolver.'}
+        else:
+            wanted = {lid: r['refundable'] for lid, r in remaining.items() if r['refundable'] > 0}
+
+        nothing_refunded_yet = all(abs(r['refundable'] - r['qty']) < 1e-6 for r in remaining.values())
+        is_total = nothing_refunded_yet and all(
+            abs(wanted.get(lid, 0) - r['qty']) < 1e-6 for lid, r in remaining.items())
+        default_reason = f'{"Anulación" if is_total else "Devolución parcial"} de {move.name}'
         vals = {
-            'ref': (reason or '').strip()[:200] or f'Anulación de {move.name}',
+            'ref': (reason or '').strip()[:200] or default_reason,
             'journal_id': move.journal_id.id,
             'pos_express_session_id': session.id,
         }
         if 'l10n_pe_edi_refund_reason' in self.env['account.move']._fields:
-            vals['l10n_pe_edi_refund_reason'] = '01'
+            # Catálogo SUNAT 09: 01 Anulación de la operación / 07 Devolución por ítem
+            vals['l10n_pe_edi_refund_reason'] = '01' if is_total else '07'
         if 'l10n_latam_document_type_id' in self.env['account.move']._fields:
             # La NC no puede heredar el tipo 01/03 de la factura (l10n_latam lo rechaza): tipo 07
             nc_type = self.env['l10n_latam.document.type'].sudo().search([
@@ -995,20 +1077,41 @@ class PosExpressSession(models.Model):
                 vals['l10n_latam_document_type_id'] = nc_type.id
         move = move.sudo().with_company(move.company_id)
         paid_journal = self._pos_paid_journal(move)
-        # NC estándar (sin cancel=True: una factura ya cobrada no puede conciliarse contra la NC)
+        # NC estándar en borrador (sin cancel=True: una factura cobrada no se concilia contra la NC)
         cn = move._reverse_moves([vals], cancel=False)
+        # Las líneas de la NC conservan el orden de las de la factura: ajustar cantidades / quitar no devueltas
+        product_lines = move.invoice_line_ids.filtered(lambda l: l.display_type == 'product')
+        cn_lines = cn.invoice_line_ids.filtered(lambda l: l.display_type == 'product')
+        to_unlink = cn.env['account.move.line']
+        updates = []
+        for orig, rev in zip(product_lines, cn_lines):
+            qty = wanted.get(orig.id, 0.0)
+            if qty <= 0:
+                to_unlink |= rev
+            elif abs(qty - rev.quantity) > 1e-6:
+                updates.append((1, rev.id, {'quantity': qty}))
+        if to_unlink:
+            updates += [(2, line.id) for line in to_unlink]
+        if updates:
+            cn.write({'invoice_line_ids': updates})
         if cn.state == 'draft':
             cn.action_post()
+        if supervisor:
+            cn.message_post(body=f'POS Express: nota de crédito autorizada por {supervisor.name}.')
+
         if paid_journal:
             # Venta cobrada: devolver el dinero por el mismo medio de pago, registrado en el turno
-            # (el efectivo esperado del arqueo disminuye).
             self._pos_register_payment(cn, paid_journal, cn.amount_total, session, vals['ref'])
         else:
-            # Venta sin cobrar: la NC cancela la cuenta por cobrar de la factura
-            lines = (move.line_ids + cn.line_ids).filtered(
+            # Venta sin cobrar: la NC cancela (total o parcialmente) la cuenta por cobrar de la factura
+            rec_lines = (move.line_ids + cn.line_ids).filtered(
                 lambda l: l.account_id.account_type == 'asset_receivable' and not l.reconciled)
-            if lines:
-                lines.reconcile()
+            if rec_lines:
+                rec_lines.reconcile()
+
+        stock_warning = self._pos_return_stock_for(move, session, [
+            (orig.product_id, wanted[orig.id]) for orig in product_lines if wanted.get(orig.id)])
+
         if cn and hasattr(cn, '_l10n_pe_edi_post_invoice'):
             try:
                 cn._l10n_pe_edi_post_invoice()
@@ -1017,8 +1120,257 @@ class PosExpressSession(models.Model):
         return {
             'success': True,
             'credit_note_name': cn.name if cn else 'N/A',
-            'refund_amount': round(move.amount_total, 2),
+            'refund_amount': round(cn.amount_total, 2),
+            'partial': not is_total,
+            'stock_warning': stock_warning,
         }
+
+    @api.model
+    def credit_note_info(self, move_id):
+        """Líneas del comprobante con la cantidad que aún se puede devolver (para la NC parcial)."""
+        move = self._pos_get_move(move_id)
+        if not move or move.move_type != 'out_invoice':
+            return {'error': 'Comprobante no encontrado.'}
+        remaining = self._pos_refundable_lines(move)
+        lines = [dict(r, line_id=lid) for lid, r in remaining.items()]
+        session = move.pos_express_session_id
+        return {
+            'success': True,
+            'name': move.name,
+            'partner': move.partner_id.name,
+            'lines': lines,
+            'can_void': self._pos_can_void(move)[0],
+            'requires_pin': bool(session and session.config_id.pin_for_credit_note and not self._pos_is_manager()),
+        }
+
+    @api.model
+    def _pos_refundable_lines(self, move):
+        """{line_id: {name, qty, refundable, unit_total}} restando lo ya devuelto en NC publicadas."""
+        reversals = getattr(move, 'reversal_move_ids', None)
+        if reversals is None:
+            reversals = getattr(move, 'reversal_move_id', move.browse())
+        refunded = {}
+        for line in reversals.filtered(lambda r: r.state == 'posted').invoice_line_ids:
+            if line.display_type == 'product' and line.product_id:
+                refunded[line.product_id.id] = refunded.get(line.product_id.id, 0.0) + line.quantity
+        result = {}
+        for line in move.invoice_line_ids.filtered(lambda l: l.display_type == 'product'):
+            pid = line.product_id.id
+            already = min(refunded.get(pid, 0.0), line.quantity)
+            refunded[pid] = refunded.get(pid, 0.0) - already  # si el producto está en varias líneas
+            result[line.id] = {
+                'name': line.product_id.display_name or line.name,
+                'qty': line.quantity,
+                'refundable': round(line.quantity - already, 3),
+                'unit_total': round(line.price_total / line.quantity, 2) if line.quantity else 0.0,
+            }
+        return result
+
+    @api.model
+    def _pos_return_stock_for(self, move, session, product_qtys):
+        """Reingresa al almacén los productos almacenables devueltos. Devuelve un aviso si falla."""
+        config = session.config_id
+        if not config.auto_deduct_stock:
+            return ''
+        lines = [(p, q) for p, q in product_qtys if p and self._pos_is_storable(p) and q > 0]
+        if not lines:
+            return ''
+        company = move.company_id
+        out_type = config.picking_type_id or self.env['stock.picking.type'].sudo().search([
+            ('code', '=', 'outgoing'), ('warehouse_id.company_id', '=', company.id)], limit=1)
+        in_type = (out_type.return_picking_type_id if out_type and 'return_picking_type_id' in out_type._fields else False) \
+            or (out_type.warehouse_id.in_type_id if out_type and out_type.warehouse_id else False)
+        if not in_type:
+            return 'Stock no reingresado: no hay operación de recepción configurada.'
+        try:
+            with self.env.cr.savepoint():
+                self._pos_deduct_stock(company, config, session, move.partner_id, move, in_type, lines, inbound=True)
+        except Exception as exc:
+            _logger.warning("POS Express: no se pudo reingresar stock de %s: %s", move.name, exc)
+            return 'Stock no reingresado automáticamente; regularice el inventario.'
+        return ''
+
+    # -------------------------------------------------------------------------
+    # Comunicación de baja (solo Facturas; las Boletas se anulan con nota de crédito)
+    # -------------------------------------------------------------------------
+    @api.model
+    def _pos_can_void(self, move):
+        doc = move.l10n_latam_document_type_id.code if move.l10n_latam_document_type_id else ''
+        if doc != '01':
+            return False, 'Las boletas se anulan con nota de crédito.'
+        if getattr(move, 'l10n_pe_edi_status', False) != 'sent':
+            return False, 'Solo se comunica la baja de facturas aceptadas por SUNAT.'
+        if not hasattr(move, 'button_request_cancel') or 'l10n_pe_edi_cancel_reason' not in move._fields:
+            return False, 'El módulo de facturación electrónica no permite bajas.'
+        days = (fields.Date.context_today(self) - (move.invoice_date or fields.Date.context_today(self))).days
+        if days > 7:
+            return False, 'SUNAT solo acepta la comunicación de baja hasta 7 días después de la emisión.'
+        if self._pos_is_reversed(move) or self._pos_refundable_lines(move) and any(
+                r['refundable'] < r['qty'] for r in self._pos_refundable_lines(move).values()):
+            return False, 'La factura ya tiene notas de crédito.'
+        return True, ''
+
+    @api.model
+    def void_document(self, move_id, session_id, reason='', supervisor_pin=False):
+        """Comunicación de baja a SUNAT de una factura: anula el comprobante, sus cobros y su salida de stock."""
+        move = self._pos_get_move(move_id)
+        if not move:
+            return {'error': 'Comprobante no encontrado.'}
+        session, err = self._pos_get_session(session_id)
+        if err:
+            return {'error': err}
+        ok, why = self._pos_can_void(move)
+        if not ok:
+            return {'error': why}
+        reason = (reason or '').strip()
+        if len(reason) < 3:
+            return {'error': 'Indica el motivo de la baja.'}
+        supervisor = self.env['res.users']
+        if session.config_id.pin_for_credit_note:
+            supervisor, pin_error = self._pos_require_supervisor(supervisor_pin, f'Autoriza la baja de {move.name}')
+            if pin_error:
+                return pin_error
+        move = move.sudo().with_company(move.company_id)
+        payments = getattr(move, 'matched_payment_ids', None)
+        if not payments and hasattr(move, '_get_reconciled_payments'):
+            payments = move._get_reconciled_payments()
+        product_qtys = [(l.product_id, l.quantity) for l in move.invoice_line_ids if l.display_type == 'product']
+        move.l10n_pe_edi_cancel_reason = reason[:100]
+        move.button_request_cancel()
+        status = getattr(move, 'l10n_pe_edi_status', False)
+        if status != 'cancelled' and move.state != 'cancel':
+            msg = self._pos_sunat_info(move)[1] or 'SUNAT aún no confirma la baja; vuelve a intentarlo en unos minutos.'
+            return {'success': True, 'voided': False, 'message': msg}
+        # Baja aceptada: anular los cobros (el efectivo esperado del turno disminuye) y reingresar stock
+        for pay in (payments or self.env['account.payment']):
+            try:
+                if pay.state not in ('draft', 'cancel'):
+                    pay.action_draft()
+                pay.action_cancel()
+            except Exception as exc:
+                _logger.warning("POS Express: no se pudo anular el pago %s de %s: %s", pay.name, move.name, exc)
+        stock_warning = self._pos_return_stock_for(move, session, product_qtys)
+        if supervisor:
+            move.message_post(body=f'POS Express: baja autorizada por {supervisor.name}. Motivo: {reason}')
+        return {'success': True, 'voided': True, 'message': 'Baja aceptada por SUNAT.', 'stock_warning': stock_warning}
+
+    # -------------------------------------------------------------------------
+    # PIN de supervisor y cambio de cajero
+    # -------------------------------------------------------------------------
+    @api.model
+    def _pos_verify_pin(self, pin, manager_only=False):
+        """Usuario dueño del PIN (con límite de intentos por usuario/BD), o vacío."""
+        pin = re.sub(r'\D', '', str(pin or ''))
+        key = (self.env.cr.dbname, self.env.uid)
+        now = time.time()
+        with _PIN_LOCK:
+            hits = [t for t in _PIN_FAILURES.get(key, []) if now - t < PIN_WINDOW_SECONDS]
+            _PIN_FAILURES[key] = hits
+            if len(hits) >= PIN_MAX_FAILURES:
+                raise UserError('Demasiados PIN incorrectos. Espera 5 minutos e inténtalo de nuevo.')
+        user = self.env['res.users']
+        if 4 <= len(pin) <= 6:
+            user = self.env['res.users']._pos_user_by_pin(pin, self.env.company)
+            if user and manager_only and not user.has_group('sofia_pos_express.group_pos_express_manager'):
+                user = self.env['res.users']
+        with _PIN_LOCK:
+            if user:
+                _PIN_FAILURES.pop(key, None)
+            else:
+                _PIN_FAILURES.setdefault(key, []).append(now)
+        return user
+
+    @api.model
+    def _pos_require_supervisor(self, supervisor_pin, reason):
+        """(supervisor, None) si el usuario es administrador POS o el PIN es de uno; si no (None, error)."""
+        if self._pos_is_manager():
+            return self.env.user, None
+        if not supervisor_pin:
+            return None, {'error': f'Se requiere autorización de un supervisor. {reason}', 'need_pin': True}
+        supervisor = self._pos_verify_pin(supervisor_pin, manager_only=True)
+        if not supervisor:
+            return None, {'error': 'PIN de supervisor incorrecto.', 'need_pin': True}
+        return supervisor, None
+
+    @api.model
+    def _pos_token_secret(self):
+        param = self.env['ir.config_parameter'].sudo().search([('key', '=', 'database.secret')], limit=1)
+        if not param or not param.value:
+            raise UserError('database.secret no configurado.')
+        return ('sofia_pos_cashier:' + param.value).encode('utf-8')
+
+    @api.model
+    def switch_cashier(self, session_id, pin):
+        """Identifica al cajero por su PIN y devuelve un token firmado para las ventas de este turno."""
+        session, err = self._pos_get_session(session_id)
+        if err:
+            return {'error': err}
+        user = self._pos_verify_pin(pin)
+        if not user:
+            return {'error': 'PIN incorrecto.'}
+        if user.share or not user.has_group('sofia_pos_express.group_pos_express_user'):
+            return {'error': f'{user.name} no tiene permiso de Cajero POS Express.'}
+        if session.config_id.user_id and session.config_id.user_id != user \
+                and not user.has_group('sofia_pos_express.group_pos_express_manager'):
+            return {'error': f'La caja está asignada a otro cajero; {user.name} no puede usarla.'}
+        exp = int(time.time()) + CASHIER_TOKEN_TTL
+        payload = f'{session.id}:{user.id}:{exp}'
+        sig = hmac.new(self._pos_token_secret(), payload.encode(), hashlib.sha256).hexdigest()
+        return {'success': True, 'cashier_id': user.id, 'cashier_name': user.name,
+                'cashier_token': base64.urlsafe_b64encode(f'{payload}:{sig}'.encode()).decode()}
+
+    @api.model
+    def _pos_cashier_from_token(self, token, session):
+        if not token:
+            return self.env['res.users']
+        try:
+            sid, uid, exp, sig = base64.urlsafe_b64decode(str(token).encode()).decode().split(':')
+            expected = hmac.new(self._pos_token_secret(), f'{sid}:{uid}:{exp}'.encode(), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(sig, expected) or int(sid) != session.id or int(exp) < time.time():
+                return self.env['res.users']
+            user = self.env['res.users'].sudo().browse(int(uid))
+            return user if user.exists() and user.active else self.env['res.users']
+        except Exception:
+            return self.env['res.users']
+
+    # -------------------------------------------------------------------------
+    # Impuestos Perú: IGV, exonerado, inafecto, ICBPER
+    # -------------------------------------------------------------------------
+    @api.model
+    def _pos_line_taxes(self, product, company, nrus_tax=False):
+        """Impuestos de venta del producto. En NRUS el IGV se reemplaza por inafecto, pero los
+        impuestos fijos por unidad (ICBPER) se mantienen."""
+        taxes = product.taxes_id.filtered(lambda t: t.company_id.id == company.id)
+        if not taxes and company.account_sale_tax_id:
+            taxes = company.account_sale_tax_id
+        if nrus_tax:
+            taxes = nrus_tax | taxes.filtered(lambda t: t.amount_type == 'fixed')
+        return taxes
+
+    @api.model
+    def _pos_tax_code(self, tax):
+        group = tax.tax_group_id
+        return getattr(group, 'l10n_pe_edi_code', False) or ''
+
+    @api.model
+    def _pos_tax_breakdown(self, move):
+        """Desglose para el ticket: Op. Gravada / Exonerada / Inafecta / Gratuita, IGV, ICBPER, ISC, otros."""
+        res = dict.fromkeys(('gravada', 'exonerada', 'inafecta', 'gratuita', 'igv', 'icbper', 'isc', 'otros'), 0.0)
+        for line in move.invoice_line_ids.filtered(lambda l: l.display_type == 'product'):
+            codes = {self._pos_tax_code(t) for t in line.tax_ids}
+            if 'EXO' in codes:
+                res['exonerada'] += line.price_subtotal
+            elif 'GRA' in codes:
+                res['gratuita'] += line.price_subtotal
+            elif 'IGV' in codes or 'IVAP' in codes:
+                res['gravada'] += line.price_subtotal
+            else:
+                res['inafecta'] += line.price_subtotal
+        for tl in move.line_ids.filtered(lambda l: l.tax_line_id):
+            code = self._pos_tax_code(tl.tax_line_id)
+            key = {'IGV': 'igv', 'IVAP': 'igv', 'ICBPER': 'icbper', 'ISC': 'isc'}.get(code, 'otros')
+            res[key] += abs(tl.amount_currency)
+        return {k: round(v, 2) for k, v in res.items()}
 
     @api.model
     def search_customers(self, query='', limit=20):
@@ -1136,10 +1488,14 @@ class PosExpressSession(models.Model):
         return dict(self._pos_customer_dict(new_p), vat=clean, exists=False)
 
     @api.model
-    def close_session_from_pos(self, session_id, counted_cash, note=''):
+    def close_session_from_pos(self, session_id, counted_cash, note='', supervisor_pin=False):
         session, err = self._pos_get_session(session_id)
         if err:
             return {'error': err}
+        if session.config_id.pin_for_close:
+            _supervisor, pin_error = self._pos_require_supervisor(supervisor_pin, f'Autoriza el cierre del turno {session.name}')
+            if pin_error:
+                return pin_error
         try:
             counted = float(counted_cash or 0.0)
         except (TypeError, ValueError):
@@ -1205,11 +1561,17 @@ class PosExpressSession(models.Model):
             row['count'] += 1
             row['total'] += m.amount_total
         by_method = {}
-        for p in session.payment_ids:
+        for p in session.payment_ids.filtered(lambda x: x.state not in ('draft', 'cancel')):
             row = by_method.setdefault(p.journal_id.id, {
                 'label': p.journal_id.name, 'type': p.journal_id.type, 'in': 0.0, 'out': 0.0,
             })
             row['out' if p.payment_type == 'outbound' else 'in'] += p.amount
+        by_cashier = {}
+        for m in invoices:
+            name = (m.invoice_user_id or session.user_id).name
+            row = by_cashier.setdefault(name, {'label': name, 'count': 0, 'total': 0.0})
+            row['count'] += 1
+            row['total'] += m.amount_total
         cash_ins = session.cash_move_ids.filtered(lambda c: c.move_type == 'in')
         cash_outs = session.cash_move_ids.filtered(lambda c: c.move_type == 'out')
         discount_total = 0.0
@@ -1239,6 +1601,7 @@ class PosExpressSession(models.Model):
             'tax_total': round(sum(invoices.mapped('amount_tax')) - sum(refunds.mapped('amount_tax')), 2),
             'discount_total': round(discount_total, 2),
             'by_doc_type': [dict(r, total=round(r['total'], 2)) for r in by_doc.values()],
+            'by_cashier': [dict(r, total=round(r['total'], 2)) for r in by_cashier.values()],
             'by_method': [dict(r, **{'in': round(r['in'], 2), 'out': round(r['out'], 2), 'net': round(r['in'] - r['out'], 2)})
                           for r in by_method.values()],
             'cash_in_total': round(sum(cash_ins.mapped('amount')), 2),

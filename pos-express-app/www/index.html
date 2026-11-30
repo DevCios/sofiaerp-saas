@@ -63,6 +63,10 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
           <span>Caja</span>
         </button>
+        <button type="button" id="btnCashier" class="btn btn-nav" onclick="openCashierSwitch()" title="Cambiar de cajero con PIN">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="cashierLabel">Cajero</span>
+        </button>
         <button type="button" class="btn btn-nav" onclick="openHistoryModal()" title="Comprobantes del turno">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg>
           <span>Historial</span>
@@ -300,6 +304,61 @@
       <div id="opMsg" class="cust-msg" role="status" aria-live="polite"></div>
       <div class="cust-actions">
         <button type="button" id="opBtn" class="btn op-btn" onclick="confirmOpening()">Abrir turno</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DEVOLUCIÓN / NOTA DE CRÉDITO (total o parcial) Y COMUNICACIÓN DE BAJA -->
+  <div id="refundModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="refundModalTitle">
+    <div class="modal-card cust-modal-card">
+      <div class="ticket-modal-head">
+        <h3 id="refundModalTitle">Devolución</h3>
+        <button type="button" class="modal-close" aria-label="Cerrar" title="Cerrar (Esc)" onclick="closeModal('refundModal')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p id="rfInfo" class="modal-help"></p>
+      <div id="rfLines" class="rf-lines"></div>
+      <div class="rf-tools">
+        <button type="button" class="link-btn" onclick="refundSetAll(true)">Devolver todo</button>
+        <button type="button" class="link-btn" onclick="refundSetAll(false)">Nada</button>
+      </div>
+      <label class="cust-field"><span>Motivo</span><input id="rfReason" autocomplete="off" placeholder="Ej.: producto defectuoso, error de cobro..."/></label>
+      <div id="rfTotal" class="lm-total"></div>
+      <div id="rfMsg" class="cust-msg" role="status" aria-live="polite"></div>
+      <div id="rfVoidBox" class="rf-void hidden">
+        <strong>Comunicación de baja (factura)</strong>
+        <p class="modal-help">Anula la factura ante SUNAT sin nota de crédito (hasta 7 días). Se anulan el cobro y la salida de stock.</p>
+        <button type="button" id="rfVoidBtn" class="btn btn-sec" onclick="voidSelected()">Comunicar baja a SUNAT</button>
+      </div>
+      <div class="cust-actions">
+        <button type="button" class="btn btn-sec" onclick="closeModal('refundModal')">Cancelar</button>
+        <button type="button" id="rfSubmit" class="btn btn-err" onclick="submitRefund()">Emitir nota de crédito</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PIN (autorización de supervisor / cambio de cajero) -->
+  <div id="pinModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+    <div class="modal-card small-modal-card pin-card">
+      <div class="ticket-modal-head">
+        <h3 id="pinModalTitle">Autorización de supervisor</h3>
+        <button type="button" class="modal-close" aria-label="Cancelar" title="Cancelar (Esc)" onclick="pinResolve(null)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p id="pinMsg" class="modal-help"></p>
+      <label for="pinInput" class="sr-only">PIN</label>
+      <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="PIN"/>
+      <div class="pin-pad" role="group" aria-label="Teclado numérico">
+        <button type="button" onclick="pinKey('1')">1</button><button type="button" onclick="pinKey('2')">2</button><button type="button" onclick="pinKey('3')">3</button>
+        <button type="button" onclick="pinKey('4')">4</button><button type="button" onclick="pinKey('5')">5</button><button type="button" onclick="pinKey('6')">6</button>
+        <button type="button" onclick="pinKey('7')">7</button><button type="button" onclick="pinKey('8')">8</button><button type="button" onclick="pinKey('9')">9</button>
+        <button type="button" onclick="pinKey('C')" aria-label="Borrar todo">C</button><button type="button" onclick="pinKey('0')">0</button><button type="button" onclick="pinKey('B')" aria-label="Borrar último dígito">⌫</button>
+      </div>
+      <div class="cust-actions">
+        <button type="button" class="btn btn-sec" onclick="pinResolve(null)">Cancelar</button>
+        <button type="button" class="btn" onclick="pinSubmit()">Confirmar</button>
       </div>
     </div>
   </div>

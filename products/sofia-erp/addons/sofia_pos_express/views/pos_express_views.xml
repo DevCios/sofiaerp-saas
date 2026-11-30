@@ -81,6 +81,8 @@
                             <field name="enable_discount" widget="boolean_toggle"/>
                             <field name="max_discount_pct" invisible="not enable_discount"/>
                             <field name="allow_price_edit" widget="boolean_toggle"/>
+                            <field name="pin_for_credit_note" widget="boolean_toggle"/>
+                            <field name="pin_for_close" widget="boolean_toggle"/>
                         </group>
                         <group string="Diarios y Stock">
                             <field name="journal_ids" widget="many2many_tags"/>

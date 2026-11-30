@@ -392,6 +392,8 @@ class PosExpressController(http.Controller):
             second_payment_journal_id=body.get('second_payment_journal_id'),
             second_payment_amount=body.get('second_payment_amount', 0.0),
             client_uuid=body.get('client_uuid'),
+            supervisor_pin=body.get('supervisor_pin'),
+            cashier_token=body.get('cashier_token'),
         ), savepoint=False)
 
     @http.route('/pos_express/api/customers', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
@@ -437,6 +439,8 @@ class PosExpressController(http.Controller):
             move_id=body.get('move_id'),
             session_id=body.get('session_id'),
             reason=body.get('reason', ''),
+            lines=body.get('lines') or None,
+            supervisor_pin=body.get('supervisor_pin'),
         ), savepoint=False)
 
     @http.route('/pos_express/api/open_session', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
@@ -471,4 +475,26 @@ class PosExpressController(http.Controller):
             session_id=body.get('session_id'),
             counted_cash=body.get('counted_cash', 0.0),
             note=body.get('note', ''),
+            supervisor_pin=body.get('supervisor_pin'),
+        ))
+
+    @http.route('/pos_express/api/credit_note_info', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_credit_note_info(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].credit_note_info(body.get('move_id')))
+
+    @http.route('/pos_express/api/void_document', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_void_document(self, **kw):
+        # Sin savepoint: la comunicación de baja (l10n_pe_edi) puede hacer cr.commit()
+        return self._api(lambda env, body: env['pos.express.session'].void_document(
+            move_id=body.get('move_id'),
+            session_id=body.get('session_id'),
+            reason=body.get('reason', ''),
+            supervisor_pin=body.get('supervisor_pin'),
+        ), savepoint=False)
+
+    @http.route('/pos_express/api/switch_cashier', type='http', auth='public', methods=['POST', 'OPTIONS'], csrf=False)
+    def api_switch_cashier(self, **kw):
+        return self._api(lambda env, body: env['pos.express.session'].switch_cashier(
+            session_id=body.get('session_id'),
+            pin=body.get('pin', ''),
         ))
