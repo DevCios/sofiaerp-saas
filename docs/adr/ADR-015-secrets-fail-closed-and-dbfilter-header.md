@@ -31,6 +31,10 @@ El análisis general del repositorio encontró dos fallas críticas:
 - Nuevo módulo server-wide `sofia_dbfilter_header` (`server_wide_modules = base,web,sofia_dbfilter_header`).
   Envuelve `odoo.http.db_filter`: la base debe coincidir **completa** (`re.fullmatch`) con el header; sin header
   ninguna base es seleccionable por HTTP (falla cerrado). Las llamadas XML-RPC/JSON-RPC con `db` explícita no cambian.
+- **Odoo 20:** `db_filter`/`db_list` viven en `odoo.http.router` y `_set_session_and_dbname` los usa como
+  globales del módulo; el parche se aplica ahí (y en `odoo.http` si existe, para versiones antiguas).
+  El header nativo `X-Odoo-Database` de Odoo 20 se descartó: marca la sesión como *stateless*
+  (`session.can_save = False`), por lo que el login de navegador no persiste.
 - `dbfilter = ^sofia_tenant_[a-z0-9_]+$` como techo: nunca se exponen bases de plataforma.
 - Nginx borra (`proxy_set_header X-Odoo-dbfilter "";`) el header del cliente en toda ubicación hacia Odoo que no lo fije.
 

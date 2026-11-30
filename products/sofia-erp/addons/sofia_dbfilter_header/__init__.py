@@ -11,11 +11,17 @@ Contrato con Nginx:
 Regla: la base debe coincidir COMPLETA (re.fullmatch) con el header. Sin header,
 ninguna base es seleccionable por HTTP (las llamadas XML-RPC/JSON-RPC con db
 explícita no pasan por este filtro).
+
+Odoo 20 movió db_filter/db_list a odoo.http.router y los usa como globales del
+módulo en _set_session_and_dbname (cookie de sesión, header X-Odoo-Database y
+monodb), por lo que el parche se aplica allí. En versiones antiguas existía
+odoo.http.db_filter. Nota: el header nativo X-Odoo-Database de Odoo 20 NO sirve
+para navegadores (marca la sesión como stateless y no guarda el login).
 """
+import importlib
 import logging
 import re
 
-from odoo import http
 from odoo.tools import config
 
 _logger = logging.getLogger(__name__)
@@ -23,14 +29,30 @@ _logger = logging.getLogger(__name__)
 HEADER_ENV_KEY = 'HTTP_X_ODOO_DBFILTER'
 MAX_HEADER_LEN = 128
 
-_original_db_filter = getattr(http, 'db_filter', None)
+# Módulos donde puede vivir db_filter según la versión de Odoo (el primero encontrado es el original)
+_CANDIDATE_MODULES = ('odoo.http.router', 'odoo.http')
+
+
+def _load(name):
+    try:
+        return importlib.import_module(name)
+    except ImportError:
+        return None
+
+
+_targets = [m for m in (_load(n) for n in _CANDIDATE_MODULES) if m is not None and hasattr(m, 'db_filter')]
+_original_db_filter = _targets[0].db_filter if _targets else None
 
 
 def _header_value():
-    req = getattr(http, 'request', None)
-    if not req:
+    """Valor del header en la petición HTTP actual, o None si no hay petición."""
+    try:
+        from odoo.http import request
+        if not request:
+            return None
+        httprequest = request.httprequest
+    except Exception:
         return None
-    httprequest = getattr(req, 'httprequest', None)
     if httprequest is None:
         return None
     return (httprequest.environ.get(HEADER_ENV_KEY) or '').strip()
@@ -58,13 +80,17 @@ def db_filter(dbs, host=None):
 
 if _original_db_filter is None:
     _logger.critical(
-        "sofia_dbfilter_header: odoo.http.db_filter no existe en esta versión; "
-        "el filtrado por X-Odoo-dbfilter NO está activo."
+        "sofia_dbfilter_header: no se encontró db_filter en %s; "
+        "el filtrado por X-Odoo-dbfilter NO está activo.", ', '.join(_CANDIDATE_MODULES)
     )
-elif not config.get('proxy_mode'):
+elif not config['proxy_mode']:
     _logger.critical(
         "sofia_dbfilter_header: proxy_mode desactivado; el filtrado por X-Odoo-dbfilter NO está activo."
     )
 else:
-    http.db_filter = db_filter
-    _logger.info("sofia_dbfilter_header: selección de base por X-Odoo-dbfilter activa (falla cerrado).")
+    for _mod in _targets:
+        _mod.db_filter = db_filter
+    _logger.info(
+        "sofia_dbfilter_header: selección de base por X-Odoo-dbfilter activa (falla cerrado) en %s.",
+        ', '.join(m.__name__ for m in _targets),
+    )
