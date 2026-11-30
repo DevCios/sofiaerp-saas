@@ -257,3 +257,25 @@ header {
   .modal-card { box-shadow: none; padding: 0; max-width: 80mm; max-height: none; overflow: visible; }
   .ticket-paper { border: none; padding: 0; width: 76mm; }
 }
+
+/* Modal del ticket: papel con scroll interno sin barra visible y acciones siempre visibles abajo */
+.ticket-modal-card { max-width: 380px; display: flex; flex-direction: column; overflow: hidden; padding: 16px; max-height: calc(100dvh - 32px); }
+.ticket-modal-card .ticket-paper { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -ms-overflow-style: none; }
+.ticket-modal-card .ticket-paper::-webkit-scrollbar { display: none; }
+.ticket-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; flex-shrink: 0; }
+.ticket-actions .btn { min-height: 48px; padding: 6px 4px; font-size: 13.5px; font-weight: 700; line-height: 1.15; display: flex; align-items: center; justify-content: center; gap: 5px; text-align: center; white-space: normal; min-width: 0; text-decoration: none; border-radius: 10px; }
+.ticket-actions .btn svg { flex-shrink: 0; }
+@media (max-width: 520px) {
+  #ticketModal { padding: 0; align-items: stretch; }
+  .ticket-modal-card { justify-content: space-between; }
+  .ticket-modal-card { max-width: none; width: 100%; max-height: none; height: 100dvh; border-radius: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .ticket-modal-card .ticket-paper { width: 100%; }
+  .ticket-actions .btn { font-size: 13px; }
+}
+@media (max-width: 340px) {
+  .ticket-actions .btn svg { display: none; }
+}
+@media print {
+  .ticket-modal-card { display: block; overflow: visible; max-height: none; height: auto; }
+  .ticket-modal-card .ticket-paper { overflow: visible; }
+}
