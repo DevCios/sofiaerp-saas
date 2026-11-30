@@ -123,3 +123,11 @@ class TestPosExpressSecurity(TransactionCase):
         self.assertTrue(payload.endswith('|'))
         self.assertEqual(len(parts), 10)  # 9 campos + separador final
         self.assertEqual(parts[8], '12345678')
+
+    def test_payment_code_classification(self):
+        Journal = self.env['account.journal']
+        Session = self.env['pos.express.session']
+        cases = {'Yape Empresa': 'yape', 'PLIN': 'plin', 'Efectivo Caja': 'cash', 'Tarjeta Niubiz': 'card', 'BCP Soles': 'bank'}
+        for name, expected in cases.items():
+            journal = Journal.new({'name': name, 'type': 'bank', 'code': name[:5].upper()})
+            self.assertEqual(Session._pos_payment_code(journal), expected, name)

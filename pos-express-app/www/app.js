@@ -426,16 +426,48 @@ function setPayMethod(id) {
   updateChange();
 }
 function setQuickPaid(v) {
+  if (isExactPayMethod()) return;
   const tot = cartTotalAmount();
   document.getElementById('paidInput').value = (v === 'exact' ? tot : v).toFixed(2);
   updateChange();
 }
+// Yape y Plin no admiten vuelto: el monto recibido es siempre el total exacto
+const EXACT_PAY_CODES = ['yape', 'plin'];
+function isExactPayMethod() {
+  const m = getActivePayMethod();
+  return !!m && EXACT_PAY_CODES.includes(m.code);
+}
+function syncExactPayment() {
+  const exact = isExactPayMethod();
+  const inp = document.getElementById('paidInput');
+  const quick = document.querySelector('.quick-amts');
+  inp.readOnly = exact;
+  inp.setAttribute('aria-readonly', String(exact));
+  if (quick) quick.classList.toggle('hidden', exact);
+  if (exact) {
+    const tot = cartTotalAmount();
+    inp.value = tot > 0 ? tot.toFixed(2) : '';
+    inp.dataset.autoExact = '1';
+  } else if (inp.dataset.autoExact) {
+    // Al volver a Efectivo, limpiar el monto que se llenó automáticamente
+    inp.value = '';
+    delete inp.dataset.autoExact;
+  }
+  return exact;
+}
+
 function updateChange() {
   if (!POS) return;
+  const exact = syncExactPayment();
   const sym = POS.company_info.currency_symbol || 'S/';
   const tot = cartTotalAmount();
   const raw = document.getElementById('paidInput').value.trim();
   const lbl = document.getElementById('changeLbl');
+  if (exact) {
+    lbl.classList.remove('change-short');
+    lbl.textContent = `Monto exacto · Vuelto: ${sym} 0.00`;
+    return;
+  }
   if (!raw) {
     lbl.classList.remove('change-short');
     lbl.textContent = `Vuelto: ${sym} 0.00`;
@@ -487,7 +519,7 @@ async function submitCheckout() {
   btn.disabled = true;
   btn.querySelector('span').textContent = 'Procesando...';
   const sj = POS.sales_journals.find(j => j.code_type === DOC_TYPE) || POS.sales_journals[0];
-  const paid = rawPaid ? (parseFloat(rawPaid) || tot) : tot;
+  const paid = isExactPayMethod() ? tot : (rawPaid ? (parseFloat(rawPaid) || tot) : tot);
   const payload = {
     session_id: AUTH.sessionId,
     partner_id: CUSTOMER ? CUSTOMER.id : null,

@@ -9,6 +9,9 @@ from odoo import api, fields, models
 
 _logger = logging.getLogger(__name__)
 
+# Métodos de pago digitales que no admiten vuelto: siempre se cobra el monto exacto
+EXACT_PAYMENT_CODES = ('yape', 'plin')
+
 
 class PosExpressSession(models.Model):
     _name = 'pos.express.session'
@@ -151,6 +154,20 @@ class PosExpressSession(models.Model):
     # Helpers internos (Odoo 20 + SUNAT + NRUS)
     # -------------------------------------------------------------------------
     @api.model
+    def _pos_payment_code(self, journal):
+        """Clasifica el diario de pago para el terminal: cash, yape, plin, card o bank."""
+        nl = (journal.name or '').lower()
+        if 'efectivo' in nl or journal.type == 'cash':
+            return 'cash'
+        if 'yape' in nl:
+            return 'yape'
+        if 'plin' in nl:
+            return 'plin'
+        if any(k in nl for k in ('tarjeta', 'pos', 'visa', 'master', 'izipay', 'niubiz')):
+            return 'card'
+        return 'bank'
+
+    @api.model
     def _get_stock_location(self, company, config=False):
         if config and config.stock_location_id:
             return config.stock_location_id
@@ -271,15 +288,7 @@ class PosExpressSession(models.Model):
         self.env['pos.express.config'].sudo().ensure_peru_digital_wallets(company)
         methods = []
         for j in config.payment_journal_ids.filtered(lambda x: x.company_id == company and x.active):
-            nl = j.name.lower()
-            code = 'cash' if ('efectivo' in nl or j.type == 'cash') else (
-                'yape' if 'yape' in nl else (
-                    'plin' if 'plin' in nl else (
-                        'card' if any(k in nl for k in ('tarjeta', 'pos', 'visa', 'master', 'izipay', 'niubiz')) else 'bank'
-                    )
-                )
-            )
-            methods.append({'id': j.id, 'name': j.name, 'type': j.type, 'code': code})
+            methods.append({'id': j.id, 'name': j.name, 'type': j.type, 'code': self._pos_payment_code(j)})
         prio = {'cash': 0, 'yape': 1, 'plin': 2, 'card': 3, 'bank': 4}
         methods.sort(key=lambda m: prio.get(m['code'], 9))
 
@@ -589,6 +598,9 @@ class PosExpressSession(models.Model):
             pj1 = self.env['account.journal'].sudo().browse(int(payment_journal_id))
             if not pj1.exists() or pj1.company_id != company:
                 pj1 = config.payment_journal_ids[:1]
+            if pj1 and self._pos_payment_code(pj1) in EXACT_PAYMENT_CODES:
+                # Yape / Plin: sin vuelto, lo recibido es exactamente el total del comprobante
+                amount_paid = move.amount_total
             amt2 = round(float(second_payment_amount or 0.0), 2)
             pj2 = False
             if second_payment_journal_id and amt2 > 0:
