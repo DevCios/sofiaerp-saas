@@ -1,6 +1,6 @@
 # ADR-018: SOFIA PAY como servicio central en un VPS exclusivo
 
-- **Estado:** Propuesto (pendiente de aprobación)
+- **Estado:** Aceptado (en producción/migración: `erp`, `gateway` y `mercadowanka` integrados)
 - **Fecha:** 2026-12-01
 - **Nombre:** SOFIA PAY (antes "SOFIA PAYMENTS"), dominio `pay.sofiaerp.com`, decidido antes del primer despliegue.
 

@@ -208,11 +208,14 @@ services:
       - SOFIA_TENANT_DOMAIN=${TENANT_DOMAIN:-hazte.app}
       - MP_ACCESS_TOKEN=${MP_ACCESS_TOKEN:-}
       - MP_WEBHOOK_SECRET=${MP_WEBHOOK_SECRET:-}
-      # SOFIA PAY en pay-01 (ADR-018). Con los tres definidos, el checkout de sofiaerp.com cobra por SOFIA PAY
-      # y no usa el token de arriba. Vacíos = flujo anterior. Valores: /root/consumers/erp.* en pay-01.
+      # SOFIA PAY en pay-01 (ADR-018). Con los tres definidos, sofiaerp.com y mercadowanka.com cobran por SOFIA PAY
+      # y no usan el token de Mercado Pago en este VPS. Valores: /root/consumers/{erp,mercadowanka}.* en pay-01.
       - SOFIA_PAY_URL=${SOFIA_PAY_URL:-}
       - SOFIA_PAY_API_KEY=${SOFIA_PAY_API_KEY:-}
       - SOFIA_PAY_EVENTS_SECRET=${SOFIA_PAY_EVENTS_SECRET:-}
+      - MW_SOFIA_PAY_URL=${MW_SOFIA_PAY_URL:-${SOFIA_PAY_URL:-}}
+      - MW_SOFIA_PAY_API_KEY=${MW_SOFIA_PAY_API_KEY:-}
+      - MW_SOFIA_PAY_EVENTS_SECRET=${MW_SOFIA_PAY_EVENTS_SECRET:-}
       - MARKETPLACE_HUB_URL=${MARKETPLACE_HUB_URL:-http://127.0.0.1:8069}
       - MARKETPLACE_PUBLIC_HOST=${MARKETPLACE_PUBLIC_HOST:-tienda.sofiaerp.com}
     volumes:
@@ -253,6 +256,10 @@ services:
       - GATEWAY_ADMIN_PASSWORD=${SOFIA_SUPERADMIN_PASSWORD:?SOFIA_SUPERADMIN_PASSWORD es obligatorio en .env}
       - MP_ACCESS_TOKEN=${MP_ACCESS_TOKEN:-}
       - MP_WEBHOOK_SECRET=${MP_WEBHOOK_SECRET:-}
+      # SOFIA PAY en pay-01 (ADR-018) para billing de apisunat.pro (consumidor 'gateway')
+      - SOFIA_PAY_URL=${SOFIA_PAY_URL:-}
+      - SOFIA_PAY_API_KEY=${GATEWAY_SOFIA_PAY_API_KEY:-}
+      - SOFIA_PAY_EVENTS_SECRET=${GATEWAY_SOFIA_PAY_EVENTS_SECRET:-}
       - SOFIA_CONTROL_PLANE_URL=http://control-plane-api:8000
       - DECOLECTA_TOKEN=${DECOLECTA_TOKEN:-}
       - APIS_NET_PE_TOKEN=${APIS_NET_PE_TOKEN:-}

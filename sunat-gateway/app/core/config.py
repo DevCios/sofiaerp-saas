@@ -47,9 +47,14 @@ class Settings(BaseSettings):
     SUNAT_GRE_API_URL: str = "https://api-cpe.sunat.gob.pe/v1/contribuyente/gem/comprobantes"
     SUNAT_TIMEOUT_SECONDS: int = 25
 
-    # Mercado Pago (Suscripciones y recargas de planes comerciales)
+    # Mercado Pago legacy (se retira tras activar SOFIA PAY en pay-01, ADR-018)
     MP_ACCESS_TOKEN: str = ""
     MP_WEBHOOK_SECRET: str = ""
+
+    # SOFIA PAY centralizado en VPS pay-01 (ADR-018)
+    SOFIA_PAY_URL: str = ""
+    SOFIA_PAY_API_KEY: str = ""
+    SOFIA_PAY_EVENTS_SECRET: str = ""
 
     # SSO con SOFIA Control Plane (red interna Docker + validación JWKS RS256)
     SOFIA_CONTROL_PLANE_URL: str = "http://control-plane-api:8000"

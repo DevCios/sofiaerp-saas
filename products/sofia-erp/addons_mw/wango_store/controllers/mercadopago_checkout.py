@@ -5,7 +5,10 @@ import html
 import json
 import logging
 import os
+import secrets
+import time
 import requests
+from psycopg2 import OperationalError
 
 from odoo import http
 from odoo.http import request
@@ -42,6 +45,42 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
     def _get_base_url(self):
         param = request.env['ir.config_parameter'].sudo().search([('key', '=', 'web.base.url')], limit=1)
         return (param.value if param else 'https://mercadowanka.com').rstrip('/')
+
+    # -------------------------------------------------------------------------
+    # SOFIA PAY centralizado (VPS pay-01, ADR-018)
+    # -------------------------------------------------------------------------
+    def _sofia_pay_cfg(self):
+        url = (os.getenv("MW_SOFIA_PAY_URL") or os.getenv("SOFIA_PAY_URL") or "").strip().rstrip("/")
+        api_key = (os.getenv("MW_SOFIA_PAY_API_KEY") or "").strip()
+        events_secret = (os.getenv("MW_SOFIA_PAY_EVENTS_SECRET") or "").strip()
+        return {
+            "url": url,
+            "api_key": api_key,
+            "events_secret": events_secret,
+            "enabled": bool(url and api_key and len(events_secret) >= 32),
+        }
+
+    def _verify_sofia_pay_signature(self, secret, body, timestamp, signature, max_skew=300):
+        if not secret or not timestamp or not signature:
+            return False
+        try:
+            ts = int(timestamp)
+        except (TypeError, ValueError):
+            return False
+        if abs(time.time() - ts) > max_skew:
+            return False
+        digest = hmac.new(secret.encode("utf-8"), f"{ts}.".encode("utf-8") + body, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(f"sha256={digest}", (signature or "").strip())
+
+    def _reset_cart_session(self, order_id):
+        request.session['sale_last_order_id'] = order_id
+        request.session.pop('sale_order_id', None)
+        try:
+            website = self._get_current_website()
+            if website and hasattr(website, 'sale_reset'):
+                website.sale_reset()
+        except Exception as exc:
+            _logger.warning("Mercado Wanka: sale_reset omitido: %s", exc)
 
     def _verify_mp_signature(self, data_id):
         """Verifica cabecera x-signature de Mercado Pago (HMAC-SHA256) fail-closed."""
@@ -122,12 +161,55 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
         if not order or not order.order_line:
             return request.redirect('/shop/cart')
 
+        base_url = self._get_base_url()
+
+        # 1) Flujo centralizado SOFIA PAY (VPS pay-01, ADR-018): Odoo no usa token de Mercado Pago
+        sp_cfg = self._sofia_pay_cfg()
+        if sp_cfg["enabled"]:
+            amount_total = round(float(order.amount_total or 0.0), 2)
+            currency = (order.currency_id.name or "PEN").upper()
+            ref = f"MW-{order.id}-{secrets.token_hex(4)}"
+            sp_payload = {
+                "consumer_order_ref": ref,
+                "product_code": "MERCADO-WANKA",
+                "organization_ref": f"mw-order-{order.id}",
+                "concept": f"Mercado Wanka · Pedido {order.name}"[:120],
+                "currency": currency,
+                "amount": f"{amount_total:.2f}",
+                "return_url": f"{base_url}/shop/sofia-pay/return?order_id={order.id}",
+                "expires_in_minutes": 1440,
+            }
+            payer_email = (order.partner_id.email or "").strip().lower()
+            if payer_email and "@" in payer_email and "mercado" not in payer_email.split("@", 1)[1]:
+                sp_payload["payer_email"] = payer_email
+            try:
+                resp = requests.post(
+                    f"{sp_cfg['url']}/v1/payment-orders",
+                    json=sp_payload,
+                    headers={
+                        "Authorization": f"Bearer {sp_cfg['api_key']}",
+                        "Idempotency-Key": f"mw-{ref}",
+                        "Accept": "application/json",
+                    },
+                    timeout=15,
+                )
+                data = resp.json()
+                checkout_url = data.get("checkout_url")
+                po_id = data.get("id")
+                if resp.status_code in (200, 201) and checkout_url and po_id:
+                    order.sudo().write({'client_order_ref': f"SP-PENDING-{po_id}"})
+                    request.session['mw_sofia_pay_po_id'] = po_id
+                    return request.redirect(checkout_url, local=False)
+                _logger.error("Mercado Wanka SOFIA PAY error (%s): %s", resp.status_code, resp.text[:400])
+            except Exception as exc:
+                _logger.error("Mercado Wanka SOFIA PAY exception: %s", exc)
+            return request.redirect('/shop/cart?error=mp_unavailable')
+
+        # 2) Flujo legacy directo Mercado Pago (solo mientras MW_SOFIA_PAY_* no esté configurado)
         access_token = self._get_mp_access_token()
         if not access_token:
-            _logger.error("Mercado Wanka: MP_ACCESS_TOKEN no configurado.")
+            _logger.error("Mercado Wanka: ni SOFIA PAY ni MP_ACCESS_TOKEN están configurados.")
             return request.redirect('/shop/cart?error=mp_not_configured')
-
-        base_url = self._get_base_url()
         mp_items = [
             {
                 "id": str(line.product_id.id),
@@ -295,3 +377,165 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
         except Exception as exc:
             _logger.warning("Mercado Wanka MP webhook warning: %s", exc)
         return http.Response("OK", status=200)
+
+    # -------------------------------------------------------------------------
+    # Confirmación, Retorno y Eventos Firmados desde SOFIA PAY (pay-01, ADR-018)
+    # -------------------------------------------------------------------------
+    def _confirm_order_from_sofia_pay(self, order, payment_order_id, provider_payment_id, paid_amount, paid_currency, payer_email=None):
+        """Confirma de forma idempotente una orden tras verificación de SOFIA PAY."""
+        ref_tag = f"MP-{provider_payment_id}" if provider_payment_id else f"SP-{payment_order_id}"
+        already = request.env['sale.order'].sudo().search([('client_order_ref', '=', ref_tag)], limit=1)
+        if already:
+            _logger.info("Mercado Wanka SOFIA PAY: pago %s ya procesado en orden %s (idempotente).", ref_tag, already.name)
+            return already.id == order.id
+
+        expected_currency = (order.currency_id.name or "PEN").upper()
+        expected_amount = float(order.amount_total or 0.0)
+        if (paid_currency or "PEN").upper() != expected_currency or float(paid_amount or 0.0) + 0.05 < expected_amount:
+            _logger.error(
+                "Mercado Wanka SOFIA PAY: anomalía importe/moneda en orden %s (recibido %.2f %s, esperado %.2f %s)",
+                order.name, float(paid_amount or 0.0), paid_currency, expected_amount, expected_currency,
+            )
+            return False
+
+        if order.state in ('draft', 'sent'):
+            order_vals = {'client_order_ref': ref_tag}
+            try:
+                public_partner = request.env.ref('base.public_partner', raise_if_not_found=False)
+                is_public_partner = (
+                    (public_partner and order.partner_id.id == public_partner.id)
+                    or (order.partner_id.name or '').strip().lower() == 'public user'
+                )
+                if is_public_partner:
+                    p_email = (payer_email or '').strip().lower()
+                    full_name = (p_email.split('@')[0] if p_email else 'Cliente Mercado Wanka')
+                    Partner = request.env['res.partner'].sudo()
+                    partner = Partner.search([('email', '=', p_email)], limit=1) if p_email else Partner.browse()
+                    if not partner:
+                        p_vals = {'name': full_name, 'email': p_email or False}
+                        note_txt = html.unescape(str(order.note or '')).replace('</p>', ' ').replace('<p>', ' ')
+                        if 'Ref:' in note_txt:
+                            p_vals['street'] = note_txt.split('Ref:', 1)[1].strip()[:200]
+                        partner = Partner.create(p_vals)
+                    if partner:
+                        order_vals['partner_id'] = partner.id
+                        order_vals['partner_invoice_id'] = partner.id
+                        order_vals['partner_shipping_id'] = partner.id
+            except OperationalError:
+                raise
+            except Exception as p_exc:
+                _logger.warning("Mercado Wanka SOFIA PAY: no se pudo asociar partner: %s", p_exc)
+            order.sudo().write(order_vals)
+            order.sudo().action_confirm()
+            _logger.info("Mercado Wanka SOFIA PAY: orden %s confirmada (%s, S/ %.2f)", order.name, ref_tag, float(paid_amount or 0.0))
+        return True
+
+    @http.route('/shop/sofia-pay/return', type='http', auth='public', website=True, csrf=False)
+    def sofia_pay_return(self, order_id=None, attempt='0', **kwargs):
+        """Retorno del comprador desde pay.sofiaerp.com/retorno. Nunca confirma por URL: consulta SOFIA PAY."""
+        if not order_id or not str(order_id).isdigit():
+            return request.redirect('/shop/cart')
+
+        order = request.env['sale.order'].sudo().browse(int(order_id))
+        if not order.exists():
+            return request.redirect('/shop/cart')
+
+        if order.state not in ('draft', 'sent'):
+            self._reset_cart_session(order.id)
+            return request.redirect('/shop/confirmation')
+
+        sp_cfg = self._sofia_pay_cfg()
+        ref_val = (order.client_order_ref or '').strip()
+        po_id = ref_val.replace('SP-PENDING-', '', 1) if ref_val.startswith('SP-PENDING-') else (request.session.get('mw_sofia_pay_po_id') or '')
+
+        if sp_cfg["enabled"] and po_id:
+            try:
+                resp = requests.get(
+                    f"{sp_cfg['url']}/v1/payment-orders/{po_id}",
+                    headers={"Authorization": f"Bearer {sp_cfg['api_key']}", "Accept": "application/json"},
+                    timeout=12,
+                )
+                if resp.status_code == 200:
+                    remote = resp.json()
+                    status_val = remote.get("status")
+                    if status_val == "approved":
+                        approved_txs = [t for t in (remote.get("transactions") or []) if t.get("status") == "approved"]
+                        pid = approved_txs[0].get("provider_payment_id") if approved_txs else None
+                        ok = self._confirm_order_from_sofia_pay(
+                            order,
+                            payment_order_id=po_id,
+                            provider_payment_id=pid,
+                            paid_amount=remote.get("amount"),
+                            paid_currency=remote.get("currency"),
+                            payer_email=remote.get("payer_email"),
+                        )
+                        if ok:
+                            self._reset_cart_session(order.id)
+                            return request.redirect('/shop/confirmation')
+                    elif status_val in ("cancelled", "expired"):
+                        return request.redirect('/shop/cart?mp_status=failure')
+                    elif status_val == "pending":
+                        tries = int(attempt) if str(attempt).isdigit() else 0
+                        if tries < 5:
+                            next_url = f"/shop/sofia-pay/return?order_id={order.id}&attempt={tries + 1}"
+                            page = (
+                                "<!DOCTYPE html><html lang='es'><head><meta charset='utf-8'/>"
+                                f"<meta http-equiv='refresh' content='3;url={next_url}'/>"
+                                "<title>Verificando tu pago — Mercado Wanka</title>"
+                                "<style>body{font-family:system-ui,sans-serif;display:flex;align-items:center;"
+                                "justify-content:center;min-height:100vh;margin:0;background:#f8fafc;color:#0f172a;}"
+                                ".box{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:32px;max-width:440px;text-align:center;}"
+                                "a{color:#2563eb;text-decoration:none;font-weight:600;}</style></head><body>"
+                                "<div class='box'><h2>Verificando tu pago…</h2>"
+                                "<p>Mercado Pago está confirmando tu operación. Esta página se actualiza sola en 3 segundos; no vuelvas a pagar.</p>"
+                                f"<p><a href='{next_url}'>Actualizar ahora</a></p></div></body></html>"
+                            )
+                            return request.make_response(page, headers=[('Content-Type', 'text/html; charset=utf-8')])
+            except OperationalError:
+                raise
+            except Exception as exc:
+                _logger.warning("Mercado Wanka SOFIA PAY return error (%s): %s", po_id, exc)
+        return request.redirect('/shop/cart')
+
+    @http.route('/shop/sofia-pay/events', type='http', auth='public', methods=['POST'], csrf=False, save_session=False)
+    def sofia_pay_events(self, **kwargs):
+        """Receptor de eventos firmados desde SOFIA PAY (pay-01, ADR-018)."""
+        sp_cfg = self._sofia_pay_cfg()
+        if not sp_cfg["enabled"]:
+            return http.Response(status=503)
+
+        body = request.httprequest.get_data(cache=False)
+        headers = request.httprequest.headers
+        if len(body) > 64 * 1024 or not self._verify_sofia_pay_signature(
+            sp_cfg["events_secret"],
+            body,
+            headers.get("X-Sofia-Timestamp"),
+            headers.get("X-Sofia-Signature"),
+        ):
+            _logger.warning("Mercado Wanka SOFIA PAY: evento con firma inválida o vencida rechazado")
+            return http.Response(status=401)
+
+        try:
+            event = json.loads(body)
+        except ValueError:
+            return http.Response(status=400)
+
+        event_id = event.get("event_id") or headers.get("X-Sofia-Event-Id")
+        if not event_id or event.get("source") != "sofia-pay":
+            return http.Response(status=400)
+
+        if event.get("type") == "payment.approved":
+            data = event.get("data") or {}
+            ref = (data.get("consumer_order_ref") or "").strip()
+            parts = ref.split("-")
+            if ref.startswith("MW-") and len(parts) >= 2 and parts[1].isdigit():
+                order = request.env['sale.order'].sudo().browse(int(parts[1]))
+                if order.exists():
+                    self._confirm_order_from_sofia_pay(
+                        order,
+                        payment_order_id=data.get("payment_order_id") or event_id,
+                        provider_payment_id=data.get("provider_payment_id"),
+                        paid_amount=data.get("amount"),
+                        paid_currency=data.get("currency"),
+                    )
+        return http.Response(status=204)

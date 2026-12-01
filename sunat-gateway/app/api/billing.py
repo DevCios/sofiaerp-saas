@@ -9,12 +9,13 @@ import logging
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select, update
@@ -113,6 +114,39 @@ def _get_mp_access_token() -> str:
 
 def _get_mp_webhook_secret() -> str:
     return (settings.MP_WEBHOOK_SECRET or os.getenv("MP_WEBHOOK_SECRET") or "").strip()
+
+
+def _sofia_pay_cfg() -> dict:
+    url = (os.getenv("SOFIA_PAY_URL") or settings.SOFIA_PAY_URL or "").strip().rstrip("/")
+    api_key = (os.getenv("SOFIA_PAY_API_KEY") or settings.SOFIA_PAY_API_KEY or "").strip()
+    events_secret = (os.getenv("SOFIA_PAY_EVENTS_SECRET") or settings.SOFIA_PAY_EVENTS_SECRET or "").strip()
+    return {
+        "url": url,
+        "api_key": api_key,
+        "events_secret": events_secret,
+        "enabled": bool(url and api_key and len(events_secret) >= 32),
+    }
+
+
+def _verify_sofia_pay_signature(
+    secret: str,
+    body: bytes,
+    timestamp: Optional[str],
+    signature: Optional[str],
+    now: Optional[float] = None,
+    max_skew: int = 300,
+) -> bool:
+    """Verifica eventos firmados de SOFIA PAY (ADR-016 / docs/api/events.md)."""
+    if not secret or not timestamp or not signature:
+        return False
+    try:
+        ts = int(timestamp)
+    except (TypeError, ValueError):
+        return False
+    if abs((now if now is not None else time.time()) - ts) > max_skew:
+        return False
+    digest = hmac.new(secret.encode("utf-8"), f"{ts}.".encode("utf-8") + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(f"sha256={digest}", signature.strip())
 
 
 def _verify_mp_signature(request: Request, data_id: str) -> bool:
@@ -822,7 +856,8 @@ async def get_billing_plans(actor: dict = Depends(get_gateway_admin), db: AsyncS
     ws_id = get_actor_workspace_id(actor)
     ws = await db.get(Workspace, ws_id) if ws_id else None
     return {
-        "mp_configured": bool(_get_mp_access_token()),
+        "mp_configured": bool(_sofia_pay_cfg()["enabled"] or _get_mp_access_token()),
+        "payment_engine": "sofia_pay" if _sofia_pay_cfg()["enabled"] else "mercadopago_direct",
         "current_plan": ws.plan_name if ws else "GLOBAL",
         "current_quota": ws.monthly_quota if ws else None,
         "plans": list(PLANS_CATALOG.values()),
@@ -933,11 +968,12 @@ async def create_billing_checkout(
     amount = float(plan.get("annual_price_pen") if is_annual else plan["price_pen"])
     cycle_label = "Anual (2 meses gratis)" if is_annual else "Mensual"
 
+    sp_cfg = _sofia_pay_cfg()
     access_token = _get_mp_access_token()
-    if not access_token:
+    if not sp_cfg["enabled"] and not access_token:
         raise HTTPException(
             status_code=503,
-            detail="Mercado Pago no está configurado aún en el servidor (falta MP_ACCESS_TOKEN en .env).",
+            detail="El servicio de pagos no está configurado aún en el servidor (SOFIA PAY / Mercado Pago).",
         )
 
     order = BillingOrder(
@@ -953,7 +989,51 @@ async def create_billing_checkout(
     await db.refresh(order)
 
     base = settings.PUBLIC_BASE_URL.rstrip("/")
-    payer_email = (ws.billing_profile or {}).get("billing_email") or actor.get("sub") or "cliente@apisunat.pro"
+    payer_email = ((ws.billing_profile or {}).get("billing_email") or actor.get("sub") or "").strip().lower()
+
+    # Flujo centralizado SOFIA PAY (VPS pay-01, ADR-018): el Gateway no guarda tokens de Mercado Pago
+    if sp_cfg["enabled"]:
+        sp_payload = {
+            "consumer_order_ref": f"GW-{order.id}",
+            "product_code": "API-SUNAT",
+            "organization_ref": f"ws-{ws.id[:40]}",
+            "concept": f"{settings.APP_NAME} — Plan {plan['name']} {cycle_label}"[:120],
+            "currency": "PEN",
+            "amount": f"{amount:.2f}",
+            "return_url": f"{base}/api/v1/billing/sofia-pay-return?order_id={order.id}",
+            "expires_in_minutes": 1440,
+        }
+        if payer_email and "@" in payer_email and "mercado" not in payer_email.split("@", 1)[1]:
+            sp_payload["payer_email"] = payer_email
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(
+                f"{sp_cfg['url']}/v1/payment-orders",
+                json=sp_payload,
+                headers={
+                    "Authorization": f"Bearer {sp_cfg['api_key']}",
+                    "Idempotency-Key": f"gw-order-{order.id}",
+                    "Accept": "application/json",
+                },
+            )
+        if resp.status_code not in (200, 201):
+            _logger.error("Gateway SOFIA PAY checkout error (%s): %s", resp.status_code, resp.text[:400])
+            raise HTTPException(status_code=502, detail="No se pudo iniciar el pago con SOFIA PAY.")
+
+        pdata = resp.json()
+        order.mp_preference_id = pdata.get("id")
+        await db.commit()
+        return {
+            "order_id": order.id,
+            "plan_code": plan["code"],
+            "billing_cycle": body.billing_cycle,
+            "amount_pen": amount,
+            "provider": "sofia_pay",
+            "checkout_url": pdata.get("checkout_url"),
+        }
+
+    # Flujo legacy directo Mercado Pago (solo si SOFIA_PAY_* aún no está configurado)
+    payer_email = payer_email or "cliente@apisunat.pro"
     preference = {
         "items": [
             {
@@ -1070,3 +1150,90 @@ async def billing_mp_webhook(request: Request, db: AsyncSession = Depends(get_db
             if order:
                 await _verify_mp_payment_and_apply(db, order, payment_id)
     return {"ok": True}
+
+
+@router.get("/billing/sofia-pay-return")
+async def billing_sofia_pay_return(
+    order_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Retorno desde SOFIA PAY (pay-01). Nunca activa por parámetros URL: consulta el estado real a SOFIA PAY."""
+    order = await db.get(BillingOrder, order_id)
+    if not order:
+        return RedirectResponse(url="/?billing=pending", status_code=302)
+    if order.status == "PAID":
+        return RedirectResponse(url="/?billing=success", status_code=302)
+
+    sp_cfg = _sofia_pay_cfg()
+    po_id = (order.mp_preference_id or "").strip()
+    if sp_cfg["enabled"] and po_id:
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                r = await client.get(
+                    f"{sp_cfg['url']}/v1/payment-orders/{po_id}",
+                    headers={"Authorization": f"Bearer {sp_cfg['api_key']}", "Accept": "application/json"},
+                )
+            if r.status_code == 200:
+                remote = r.json()
+                status_val = remote.get("status")
+                ref_ok = (remote.get("consumer_order_ref") or "") == f"GW-{order.id}"
+                currency_ok = (remote.get("currency") or "PEN").upper() == "PEN"
+                paid_amount = float(remote.get("amount") or 0.0)
+                if status_val == "approved" and ref_ok and currency_ok and paid_amount + 0.05 >= float(order.amount_pen):
+                    approved_txs = [t for t in (remote.get("transactions") or []) if t.get("status") == "approved"]
+                    pid = (approved_txs[0].get("provider_payment_id") if approved_txs else None) or po_id
+                    await apply_paid_order_upgrade(db, order, str(pid))
+                    return RedirectResponse(url="/?billing=success", status_code=302)
+                if status_val in ("cancelled", "expired"):
+                    return RedirectResponse(url="/?billing=failure", status_code=302)
+        except Exception as exc:
+            _logger.warning("Gateway SOFIA PAY return consulta falló (%s): %s", po_id, exc)
+    return RedirectResponse(url="/?billing=pending", status_code=302)
+
+
+@router.post("/billing/sofia-pay-events")
+async def billing_sofia_pay_events(request: Request, db: AsyncSession = Depends(get_db)):
+    """Receptor de eventos firmados desde SOFIA PAY (pay-01, ADR-018)."""
+    sp_cfg = _sofia_pay_cfg()
+    if not sp_cfg["enabled"]:
+        return Response(status_code=503)
+
+    body = await request.body()
+    if len(body) > 64 * 1024 or not _verify_sofia_pay_signature(
+        sp_cfg["events_secret"],
+        body,
+        request.headers.get("X-Sofia-Timestamp"),
+        request.headers.get("X-Sofia-Signature"),
+    ):
+        _logger.warning("Gateway SOFIA PAY: evento con firma inválida o vencida rechazado")
+        return Response(status_code=401)
+
+    try:
+        event = json.loads(body)
+    except ValueError:
+        return Response(status_code=400)
+
+    event_id = event.get("event_id") or request.headers.get("X-Sofia-Event-Id")
+    if not event_id or event.get("source") != "sofia-pay":
+        return Response(status_code=400)
+
+    if event.get("type") == "payment.approved":
+        data = event.get("data") or {}
+        ref = (data.get("consumer_order_ref") or "").strip()
+        if ref.startswith("GW-"):
+            oid = ref[3:]
+            order = await db.get(BillingOrder, oid)
+            if order:
+                po_id = (data.get("payment_order_id") or "").strip()
+                if order.mp_preference_id and po_id and po_id != order.mp_preference_id:
+                    _logger.error("Gateway SOFIA PAY: payment_order_id distinto para orden %s", order.id)
+                    return Response(status_code=204)
+                paid_amount = float(data.get("amount") or 0.0)
+                currency_ok = (data.get("currency") or "PEN").upper() == "PEN"
+                if currency_ok and paid_amount + 0.05 >= float(order.amount_pen):
+                    pid = str(data.get("provider_payment_id") or po_id or event_id)
+                    await apply_paid_order_upgrade(db, order, pid)
+                    _logger.info("Gateway SOFIA PAY: orden %s activada (evento %s, pago %s)", order.id, event_id, pid)
+                else:
+                    _logger.error("Gateway SOFIA PAY: anomalía importe/moneda en orden %s (%s %s)", order.id, paid_amount, data.get("currency"))
+    return Response(status_code=204)

@@ -150,3 +150,31 @@ def test_admin_login_disabled_without_password():
     assert s.INTERNAL_SERVICE_KEY == ""
     assert s.STRICT_SECRET_VALIDATION is True
     assert len(s.get_insecure_secret_warnings()) == 4
+
+
+def test_sofia_pay_signature_and_config(monkeypatch):
+    import hashlib
+    import hmac
+    import time
+
+    from app.api.billing import _sofia_pay_cfg, _verify_sofia_pay_signature
+
+    secret = "a" * 48
+    body = b'{"event_id":"evt_1","type":"payment.approved","source":"sofia-pay"}'
+    now = 1700000000
+    digest = hmac.new(secret.encode(), f"{now}.".encode() + body, hashlib.sha256).hexdigest()
+    sig = f"sha256={digest}"
+
+    assert _verify_sofia_pay_signature(secret, body, str(now), sig, now=now + 10) is True
+    assert _verify_sofia_pay_signature(secret, body + b" ", str(now), sig, now=now + 10) is False
+    assert _verify_sofia_pay_signature(secret, body, str(now), sig, now=now + 600) is False
+    assert _verify_sofia_pay_signature(secret, body, "bad", sig, now=now) is False
+
+    monkeypatch.setenv("SOFIA_PAY_URL", "https://pay.sofiaerp.com")
+    monkeypatch.setenv("SOFIA_PAY_API_KEY", "spk_1234567890ab_secret")
+    monkeypatch.setenv("SOFIA_PAY_EVENTS_SECRET", "short")
+    assert _sofia_pay_cfg()["enabled"] is False
+    monkeypatch.setenv("SOFIA_PAY_EVENTS_SECRET", secret)
+    cfg = _sofia_pay_cfg()
+    assert cfg["enabled"] is True
+    assert cfg["url"] == "https://pay.sofiaerp.com"
