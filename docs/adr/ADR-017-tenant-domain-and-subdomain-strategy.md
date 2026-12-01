@@ -26,6 +26,10 @@ podrá cambiar más adelante. El estado anterior tenía cuatro problemas:
    - **ERPs de clientes:** `<slug>.TENANT_DOMAIN` (hoy **`hazte.app`**), por ejemplo `avantgarde.hazte.app`.
    - Los clientes existentes en `<slug>.sofiaerp.com` y `<slug>.erp.sofiaerp.com` siguen funcionando
      mediante `LEGACY_TENANT_DOMAINS` hasta que se migren.
+   - Regla: en `sofiaerp.com` un subdominio es **o** un servicio (bloque `server_name` propio en nginx y
+     nombre en `RESERVED_SLUGS`) **o** un tenant legacy de Odoo; nunca ambos. Los servicios nuevos se
+     publican siempre en `sofiaerp.com` y los clientes nuevos siempre en `hazte.app`. Cuando el último
+     tenant legacy migre, `sofiaerp.com` se quita de `LEGACY_TENANT_DOMAINS` y queda solo para servicios.
 2. **Fuente única:** `control-plane/backend/app/core/domains.py` (`platform_domain()`, `tenant_domain()`,
    `tenant_url()`, `slug_from_host()`, `slug_error()`, `RESERVED_SLUGS`). Odoo recibe el dominio por la
    variable `SOFIA_TENANT_DOMAIN` y el parámetro `sofia.tenant_domain` que escribe el aprovisionamiento.
