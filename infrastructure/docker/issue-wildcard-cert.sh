@@ -50,7 +50,27 @@ case "${DNS_PROVIDER:-}" in
     ;;
 esac
 
+CERT="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
+if [[ ! -s "$CERT" ]]; then
+  echo "!! No se generó $CERT. nginx NO se tocó." >&2
+  exit 1
+fi
 echo ">> Certificado en /etc/letsencrypt/live/$DOMAIN/"
-echo ">> Siguiente paso: activar el server block y recargar nginx:"
-echo "   cp infrastructure/docker/nginx/conf.d/$DOMAIN.conf.example infrastructure/docker/nginx/conf.d/$DOMAIN.conf"
-echo "   docker exec sofia-edge-router nginx -t && docker exec sofia-edge-router nginx -s reload"
+
+# Activa el server block solo si nginx valida la configuración; si no, lo retira para que un
+# reinicio del contenedor nunca encuentre un archivo roto en conf.d.
+CONF_DIR="$(cd "$(dirname "$0")" && pwd)/nginx/conf.d"
+if [[ -f "$CONF_DIR/$DOMAIN.conf.example" && ! -f "$CONF_DIR/$DOMAIN.conf" ]]; then
+  cp "$CONF_DIR/$DOMAIN.conf.example" "$CONF_DIR/$DOMAIN.conf"
+  if docker exec sofia-edge-router nginx -t; then
+    docker exec sofia-edge-router nginx -s reload
+    echo ">> $DOMAIN activo en nginx."
+  else
+    rm -f "$CONF_DIR/$DOMAIN.conf"
+    echo "!! nginx -t falló: se retiró $DOMAIN.conf y nginx sigue con la configuración anterior." >&2
+    exit 1
+  fi
+else
+  docker exec sofia-edge-router nginx -s reload
+  echo ">> nginx recargado con el certificado nuevo."
+fi

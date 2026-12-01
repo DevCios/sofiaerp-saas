@@ -7,8 +7,7 @@
 #   2. Certificado comodín (validación DNS-01):
 #        CERTBOT_EMAIL=tu@correo DNS_PROVIDER=cloudflare sudo -E bash infrastructure/docker/issue-wildcard-cert.sh hazte.app
 #   3. cp infrastructure/docker/nginx/conf.d/hazte.app.conf.example \
-#         infrastructure/docker/nginx/conf.d/hazte.app.conf
-#   4. docker exec sofia-edge-router nginx -t && docker exec sofia-edge-router nginx -s reload
+#      Nunca copiar este archivo a conf.d antes de que exista el certificado: nginx no arrancaría.
 #
 # Un cliente nuevo NO requiere tocar este archivo: el slug se resuelve en el Control Plane
 # (/api/v1/tenants/resolve/$host), que devuelve el X-Odoo-dbfilter de su base sofia_tenant_<slug>.
