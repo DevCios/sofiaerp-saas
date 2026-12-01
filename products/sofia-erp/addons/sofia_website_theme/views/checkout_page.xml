@@ -1080,6 +1080,44 @@
         </t>
     </template>
 
+    <!-- Pago en verificación o ERP en preparación (/checkout/success?ref=…, cobro por SOFIA PAYMENTS) -->
+    <template id="checkout_pending_page" name="Verificando el Pago - SOFIA ERP">
+        <t t-call="website.layout">
+            <div id="wrap" class="oe_structure oe_empty">
+                <meta http-equiv="refresh" content="5"/>
+                <section class="py-5 bg-white text-center" style="min-height: calc(100vh - 200px); display: flex; align-items: center;">
+                    <div class="container py-5" style="max-width: 600px;">
+                        <div class="mb-4">
+                            <div class="spinner-border" role="status" style="width: 4rem; height: 4rem; color: #714B67;">
+                                <span class="visually-hidden">Cargando…</span>
+                            </div>
+                        </div>
+                        <t t-if="problem">
+                            <h2 class="display-6 fw-bold text-dark mb-3">Tu pago está confirmado</h2>
+                            <p class="text-secondary mb-4">
+                                Estamos terminando de preparar tu ERP. Nuestro equipo ya fue avisado y te escribirá a tu
+                                correo. No necesitas pagar de nuevo.
+                            </p>
+                        </t>
+                        <t t-elif="paid">
+                            <h2 class="display-6 fw-bold text-dark mb-3">¡Pago confirmado!</h2>
+                            <p class="text-secondary mb-4">Estamos preparando tu ERP. Esta página se actualiza sola.</p>
+                        </t>
+                        <t t-else="">
+                            <h2 class="display-6 fw-bold text-dark mb-3">Verificando tu pago…</h2>
+                            <p class="text-secondary mb-4">
+                                Mercado Pago nos está confirmando la operación. Esta página se actualiza sola; no
+                                vuelvas a pagar.
+                            </p>
+                        </t>
+                        <p class="small text-muted">Referencia: <span class="font-monospace" t-out="reference"/></p>
+                        <a t-att-href="'/checkout/success?ref=%s' % reference" class="btn btn-outline-secondary px-4 py-2 fw-bold" style="border-radius: 12px;">Actualizar</a>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
     <!-- Plantilla de Fallo en Pago (/checkout/failure) -->
     <template id="checkout_failure_page" name="Pago No Completado - SOFIA ERP">
         <t t-call="website.layout">

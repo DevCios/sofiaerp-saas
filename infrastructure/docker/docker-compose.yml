@@ -208,6 +208,11 @@ services:
       - SOFIA_TENANT_DOMAIN=${TENANT_DOMAIN:-hazte.app}
       - MP_ACCESS_TOKEN=${MP_ACCESS_TOKEN:-}
       - MP_WEBHOOK_SECRET=${MP_WEBHOOK_SECRET:-}
+      # SOFIA PAYMENTS en pay-01 (ADR-018). Con los tres definidos, el checkout de sofiaerp.com cobra por PAYMENTS
+      # y no usa el token de arriba. Vacíos = flujo anterior. Valores: /root/consumers/erp.* en pay-01.
+      - SOFIA_PAYMENTS_URL=${SOFIA_PAYMENTS_URL:-}
+      - SOFIA_PAYMENTS_API_KEY=${SOFIA_PAYMENTS_API_KEY:-}
+      - SOFIA_PAYMENTS_EVENTS_SECRET=${SOFIA_PAYMENTS_EVENTS_SECRET:-}
       - MARKETPLACE_HUB_URL=${MARKETPLACE_HUB_URL:-http://127.0.0.1:8069}
       - MARKETPLACE_PUBLIC_HOST=${MARKETPLACE_PUBLIC_HOST:-tienda.sofiaerp.com}
     volumes:

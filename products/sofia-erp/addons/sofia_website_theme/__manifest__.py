@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'SOFIA ERP — Tema Web & Portal SaaS Corporativo',
-    'version': '20.0.1.0.1',
+    'version': '20.0.1.1.0',
     'category': 'Theme/Corporate',
     'summary': 'Identidad visual, mega-menú con Verticales y Aplicaciones, y bloques SaaS para sofiaerp.com',
     'description': """
@@ -16,7 +16,7 @@ Módulo de Identidad Visual y Experiencia Web para SOFIA ERP (Odoo 20)
     'author': 'SOFIA ERP Platform Architecture Team',
     'website': 'https://sofiaerp.com',
     'license': 'LGPL-3',
-    'depends': ['website', 'sale', 'payment'],
+    'depends': ['website', 'sale', 'payment', 'sofia_payments_client'],
     'data': [
         'data/website_menu_data.xml',
         'data/subscription_products_data.xml',

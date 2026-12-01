@@ -147,3 +147,23 @@ jobs:
 
       - name: Validar pay-01 en Debian 13 (base, despliegue, consumidores, lista de IP, backups cifrados, restauración, vuelta atrás y monitoreo)
         run: docker run --rm -v "$PWD:/repo:ro" debian:trixie bash /repo/infrastructure/pay-node/tests/validate.sh
+
+  test-erp-checkout-payments:
+    name: Checkout de sofiaerp.com cobrado por SOFIA PAYMENTS (Odoo 20 real)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Cliente de PAYMENTS del addon (firma compatible con sofia_common)
+        run: |
+          pip install ./shared/python requests pytest
+          pytest -v tests/payments-consumer-e2e/test_payments_api.py
+
+      - name: Odoo 20 + sofia_website_theme + sofia_payments_client + PAYMENTS (Mercado Pago y Control Plane simulados)
+        run: sh tests/payments-consumer-e2e/run.sh

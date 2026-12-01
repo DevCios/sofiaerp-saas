@@ -159,6 +159,11 @@ Diagrama completo: `payment-flow.md`. Modelo de datos: `database-model.md`.
    `notification_url` y pueden convivir.
 2. Migrar el **checkout SaaS del ERP** (integración 2, la más débil y el primer consumidor): el sitio `sofiaerp.com`
    crea la orden en PAYMENTS y el aprovisionamiento pasa a dispararse por el evento `payment.approved`.
+   **Implementado** (addons `sofia_payments_client` y `sofia_website_theme`): orden local `sofia.payment.order`,
+   eventos firmados en `/api/payments/events` (idempotentes, con importe y moneda verificados), respaldo por consulta,
+   aprovisionamiento una sola vez con reintentos por cron y contraseña temporal mostrada una vez al navegador que
+   compró. Se activa con `SOFIA_PAYMENTS_URL`, `SOFIA_PAYMENTS_API_KEY` y `SOFIA_PAYMENTS_EVENTS_SECRET`; sin ellas
+   el checkout sigue con el flujo anterior. Pendiente de activar en producción (`docs/operations/pay-01-runbook.md`).
 3. Migrar el **billing del gateway** (integración 4) como consumidor.
 4. Mercado Wanka (3) y el addon de Odoo (1) **se mantienen aislados** hasta resolver el punto 8.
 

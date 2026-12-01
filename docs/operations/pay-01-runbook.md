@@ -92,6 +92,23 @@ vieja convive hasta probar la nueva. **Vuelta atrás:** volver a la integración
 siendo válido). Al terminar las cuatro, 🔒 **revocar las credenciales viejas** en Mercado Pago: ninguna queda en el
 VPS de Odoo.
 
+### Primer consumidor: checkout de sofiaerp.com (ya implementado)
+
+Addons `sofia_payments_client` (cliente, eventos firmados, reintentos) y `sofia_website_theme` (checkout). Probado de
+punta a punta con Odoo 20 real (`tests/payments-consumer-e2e/run.sh`, también en el CI).
+
+1. 🔒 Actualizar los dos addons en el Odoo de producción con `safe_update.sh` (`sofia_payments_client` se instala
+   como dependencia). Sin las variables del paso 2 no cambia nada: el checkout sigue con su flujo anterior.
+2. En `pay-01`: `add-consumer.sh --code erp --webhook-url https://sofiaerp.com/api/payments/events
+   --return-host sofiaerp.com --ip <IP del VPS de Odoo>`.
+3. 🔒 En el `.env` del stack de Odoo (en el servidor): `SOFIA_PAYMENTS_URL=https://pagos.sofiaerp.com`,
+   `SOFIA_PAYMENTS_API_KEY` (de `/root/consumers/erp.api-key`) y `SOFIA_PAYMENTS_EVENTS_SECRET`
+   (de `/root/consumers/erp.events-secret`); recrear `odoo-runtime` y borrar los archivos de `pay-01` con `shred -u`.
+4. Comprar el plan más barato con tu tarjeta, ver el ERP creado una vez y reembolsar desde PAYMENTS.
+
+**Vuelta atrás:** vaciar las tres variables y recrear `odoo-runtime`: vuelve el flujo anterior. Las órdenes ya
+cobradas por PAYMENTS siguen registradas en Odoo (`sofia.payment.order`).
+
 ## Operación
 
 | Cuándo | Qué |
