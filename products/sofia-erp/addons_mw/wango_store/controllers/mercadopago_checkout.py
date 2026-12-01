@@ -135,19 +135,22 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
         preference = {
             "items": mp_items,
             "external_reference": f"MW-{order.id}-{order.name}",
-            "payer": {
-                "name": order.partner_id.name or "Cliente Mercado Wanka",
-                "email": order.partner_id.email or "cliente@mercadowanka.com",
-            },
             "back_urls": {
                 "success": f"{base_url}/shop/mercadopago/callback?order_id={order.id}",
                 "pending": f"{base_url}/shop/mercadopago/callback?order_id={order.id}",
                 "failure": f"{base_url}/shop/cart?mp_status=failure",
             },
             "auto_return": "approved",
-            "notification_url": f"{base_url}/shop/mercadopago/webhook",
+            "notification_url": f"{base_url}/shop/mercadopago/webhook?source_news=webhooks",
             "statement_descriptor": "MERCADO WANKA",
         }
+        payer_email = (order.partner_id.email or "").strip().lower()
+        # No enviar correos vacíos ni dominios con "mercado*" (MP los bloquea como e-mail corporativo)
+        if payer_email and "@" in payer_email and "mercado" not in payer_email.split("@", 1)[1]:
+            preference["payer"] = {
+                "name": order.partner_id.name or "Cliente",
+                "email": payer_email,
+            }
 
         try:
             resp = requests.post(
