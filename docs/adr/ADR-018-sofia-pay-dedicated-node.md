@@ -1,7 +1,8 @@
-# ADR-018: SOFIA PAYMENTS como servicio central en un VPS exclusivo
+# ADR-018: SOFIA PAY como servicio central en un VPS exclusivo
 
 - **Estado:** Propuesto (pendiente de aprobación)
 - **Fecha:** 2026-12-01
+- **Nombre:** SOFIA PAY (antes "SOFIA PAYMENTS"), dominio `pay.sofiaerp.com`, decidido antes del primer despliegue.
 
 ## Contexto
 
@@ -23,7 +24,7 @@ webhook).
 
 ## Decisión
 
-1. **`sofia-payments`**: un servicio FastAPI con base PostgreSQL propia, dominio `pagos.sofiaerp.com`, que expone
+1. **`sofia-pay`**: un servicio FastAPI con base PostgreSQL propia, dominio `pay.sofiaerp.com`, que expone
    órdenes de pago a cualquier producto mediante una **clave de API por consumidor** (con alcances, p. ej. reembolsos
    solo para quien los necesite) e idempotencia.
 2. **VPS exclusivo `pay-01`** (Linode 1 GB, Debian 13, sin Docker): solo el servicio de pagos, su PostgreSQL (solo
@@ -36,8 +37,8 @@ webhook).
    (ADR-019). Cada producto recibe **eventos firmados con HMAC** (mismo esquema que ADR-016) y decide qué activar.
 5. Sin cobro recurrente automático ni pagos divididos en esta etapa.
 6. **Migración sin cortes**, una integración por vez: cada preferencia trae su propio `notification_url`, así que las
-   integraciones viejas y PAYMENTS conviven. Orden: checkout SaaS de `sofiaerp.com` → billing del gateway → addon de Odoo
-   (reemplazado por un addon delgado que crea la orden en PAYMENTS) → Mercado Wanka (tras validar su modelo de fondos de
+   integraciones viejas y SOFIA PAY conviven. Orden: checkout SaaS de `sofiaerp.com` → billing del gateway → addon de Odoo
+   (reemplazado por un addon delgado que crea la orden en SOFIA PAY) → Mercado Wanka (tras validar su modelo de fondos de
    terceros). Al final se **revocan las credenciales viejas** y ninguna queda en el VPS de Odoo.
 
 ## Alternativas consideradas

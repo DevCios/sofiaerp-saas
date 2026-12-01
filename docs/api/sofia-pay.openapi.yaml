@@ -1,16 +1,16 @@
 openapi: 3.1.0
 info:
-  title: SOFIA PAYMENTS API
+  title: SOFIA PAY API
   version: 0.1.0-diseno
   summary: Órdenes de pago para todos los productos del ecosistema SOFIA (ADR-018).
   description: |
-    Contrato de diseño de la Fase 1. SOFIA PAYMENTS confirma el resultado financiero; el producto consumidor decide
+    Contrato de diseño de la Fase 1. SOFIA PAY confirma el resultado financiero; el producto consumidor decide
     qué activar. Importes como texto decimal con 2 decimales; monedas ISO 4217 (MVP: PEN).
 
     Autenticación de productos: cabecera `Authorization: Bearer <api_key>` de la `consumer_app`.
     Toda creación exige `Idempotency-Key` (misma clave + mismo cuerpo → misma respuesta; misma clave + otro cuerpo → 409).
 servers:
-  - url: https://pagos.sofiaerp.com
+  - url: https://pay.sofiaerp.com
     description: Producción
   - url: https://pagos-staging.sofiaerp.com
     description: Staging (credenciales de prueba de Mercado Pago)

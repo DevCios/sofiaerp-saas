@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Suscripciones de sofiaerp.com cobradas por SOFIA PAYMENTS (primer consumidor, ADR-018).
+"""Suscripciones de sofiaerp.com cobradas por SOFIA PAY (primer consumidor, ADR-018).
 
 Al cobrar se aprovisiona el ERP en el Control Plane UNA sola vez (con reintentos por cron si falla). La contraseña
 temporal se guarda solo hasta mostrarla una vez al navegador que compró (máximo 24 h).
@@ -25,7 +25,7 @@ class SofiaPaymentOrder(models.Model):
             plan_code=PLAN_CODES.get(data.get("plan"), "SOFIA-PLAN-PRO"), billing_cycle=data.get("billing", "anual"),
             users_count=data.get("users", 1))
         if not result.get("success"):
-            # Se reintenta por cron (sofia_payments_client); el pago ya está registrado y no se pierde
+            # Se reintenta por cron (sofia_pay_client); el pago ya está registrado y no se pierde
             raise RuntimeError("El Control Plane no aprovisionó el ERP: %s" % (result.get("error") or "sin detalle")[:500])
         values = {"last_detail": "ERP aprovisionado" if not result.get("already_exists") else "El ERP ya existía"}
         if result.get("password"):

@@ -1,18 +1,18 @@
-# /etc/systemd/system/sofia-payments.service — VPS exclusivo pay-01 (Debian 13, sin Docker). ADR-018 / ADR-019.
+# /etc/systemd/system/sofia-pay.service — VPS exclusivo pay-01 (Debian 13, sin Docker). ADR-018 / ADR-019.
 [Unit]
-Description=SOFIA PAYMENTS (FastAPI)
+Description=SOFIA PAY (FastAPI)
 After=network-online.target postgresql.service
 Wants=network-online.target
 Requires=postgresql.service
 
 [Service]
 Type=simple
-User=payments
-Group=payments
-WorkingDirectory=/opt/sofia/sofia-payments
-EnvironmentFile=/etc/sofia/payments.env
+User=sofiapay
+Group=sofiapay
+WorkingDirectory=/opt/sofia/sofia-pay
+EnvironmentFile=/etc/sofia/pay.env
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/sofia/venvs/payments/bin/uvicorn app.main:create_app --factory \
+ExecStart=/opt/sofia/venvs/sofia-pay/bin/uvicorn app.main:create_app --factory \
     --host 127.0.0.1 --port 8101 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header
 Restart=on-failure
 RestartSec=5
@@ -34,7 +34,7 @@ RestrictSUIDSGID=yes
 RestrictNamespaces=yes
 LockPersonality=yes
 CapabilityBoundingSet=
-ReadOnlyPaths=/opt/sofia/sofia-payments /opt/sofia/venvs/payments
+ReadOnlyPaths=/opt/sofia/sofia-pay /opt/sofia/venvs/sofia-pay
 SystemCallFilter=@system-service
 
 [Install]

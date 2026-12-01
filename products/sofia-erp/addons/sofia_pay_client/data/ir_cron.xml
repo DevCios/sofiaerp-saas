@@ -2,7 +2,7 @@
 <odoo>
     <!-- Reintenta lo que hay que hacer al cobrar (p. ej. aprovisionar un ERP) si falló en el momento del evento -->
     <record model="ir.cron" id="cron_sofia_process">
-        <field name="name">SOFIA PAYMENTS: procesar órdenes pagadas</field>
+        <field name="name">SOFIA PAY: procesar órdenes pagadas</field>
         <field name="model_id" ref="model_sofia_payment_order"/>
         <field name="state">code</field>
         <field name="code">model._cron_sofia_process()</field>
@@ -10,9 +10,9 @@
         <field name="interval_number">2</field>
         <field name="interval_type">minutes</field>
     </record>
-    <!-- Respaldo si un evento no llegó: consulta a PAYMENTS las órdenes pendientes; borra datos de un solo uso viejos -->
+    <!-- Respaldo si un evento no llegó: consulta a SOFIA PAY las órdenes pendientes; borra datos de un solo uso viejos -->
     <record model="ir.cron" id="cron_sofia_reconcile">
-        <field name="name">SOFIA PAYMENTS: conciliar órdenes pendientes</field>
+        <field name="name">SOFIA PAY: conciliar órdenes pendientes</field>
         <field name="model_id" ref="model_sofia_payment_order"/>
         <field name="state">code</field>
         <field name="code">model._cron_sofia_reconcile()</field>

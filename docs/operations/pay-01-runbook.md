@@ -1,8 +1,8 @@
-# pay-01: runbook del VPS exclusivo de pagos (SOFIA PAYMENTS)
+# pay-01: runbook del VPS exclusivo de pagos (SOFIA PAY)
 
 - **Estado:** preparado y validado en Debian 13 (`infrastructure/pay-node/tests/validate.sh`, también en el CI).
   **Nada se ha ejecutado en servidores reales.**
-- **Decisión:** ADR-018 (servicio central en VPS exclusivo) y ADR-019 (outbox). Diseño: `docs/architecture/sofia-payments.md`.
+- **Decisión:** ADR-018 (servicio central en VPS exclusivo) y ADR-019 (outbox). Diseño: `docs/architecture/sofia-pay.md`.
 - 🔒 = cambia producción o cuesta dinero: necesita **aprobación expresa** y tiene su vuelta atrás al lado.
 - **Secretos:** nunca por chat ni correo. Se pegan en el servidor (`/etc/sofia/*.env`, `chmod 600`) o en el gestor de
   contraseñas. Los que genera la plataforma (contraseña de la base, claves y secretos de consumidores) los crean los
@@ -10,9 +10,9 @@
 
 ## 0. Antes de empezar
 
-1. **Sandbox de Mercado Pago** con credenciales de prueba (`sofia-payments/sandbox/README.md`): un pago, una
+1. **Sandbox de Mercado Pago** con credenciales de prueba (`sofia-pay/sandbox/README.md`): un pago, una
    consulta y un reembolso. Es el último paso antes de cobrar de verdad.
-2. 🔒 En el panel de Mercado Pago, crear una **aplicación nueva** exclusiva para SOFIA PAYMENTS, con sus credenciales
+2. 🔒 En el panel de Mercado Pago, crear una **aplicación nueva** exclusiva para SOFIA PAY, con sus credenciales
    y su secreto de webhook. Confirmar que la cuenta admite varias aplicaciones (las integraciones actuales siguen
    funcionando con las suyas hasta migrarlas).
 3. **Clave de backups** en tu PC (nunca en un servidor): `age-keygen -o sofia-pagos-backups.key`. Guardar la privada
@@ -32,17 +32,17 @@ ADMIN_IP=<tu IP pública> bash /opt/sofia/repo/infrastructure/pay-node/bootstrap
 ```
 
 Deja PostgreSQL 17 solo en localhost, firewall (SSH solo desde tu IP; 80/443 abiertos), fail2ban, SSH solo con clave,
-actualizaciones de seguridad, usuario/base/`payments.env` (contraseña generada) y las unidades del servicio, los
+actualizaciones de seguridad, usuario/base/`pay.env` (contraseña generada) y las unidades del servicio, los
 backups y el monitoreo. **Comprobar:** `ss -tlnp` no muestra PostgreSQL ni el puerto 8101 fuera de `127.0.0.1`.
 
 ## 3. 🔒 DNS y certificado
 
-`pagos.sofiaerp.com` A/AAAA → pay-01 (nombre nuevo: sin impacto en lo actual). Luego:
+`pay.sofiaerp.com` A/AAAA → pay-01 (nombre nuevo: sin impacto en lo actual). Luego:
 
 ```bash
 # El bootstrap dejó 00-acme.conf: el puerto 80 solo responde el desafío de Let's Encrypt
-certbot certonly --webroot -w /var/www/certbot -d pagos.sofiaerp.com -m <correo> --agree-tos -n
-install -m 0644 /opt/sofia/repo/infrastructure/pay-node/nginx-pagos.sofiaerp.com.conf /etc/nginx/sites-enabled/
+certbot certonly --webroot -w /var/www/certbot -d pay.sofiaerp.com -m <correo> --agree-tos -n
+install -m 0644 /opt/sofia/repo/infrastructure/pay-node/nginx-pay.sofiaerp.com.conf /etc/nginx/sites-enabled/
 rm /etc/nginx/sites-enabled/00-acme.conf             # el sitio de pagos ya atiende el desafío para renovar
 nginx -t && systemctl reload nginx
 ```
@@ -51,7 +51,7 @@ nginx -t && systemctl reload nginx
 
 ## 4. Credenciales y despliegue
 
-En el servidor, editar `/etc/sofia/payments.env`: `MP_PROD_ACCESS_TOKEN`, `MP_PROD_WEBHOOK_SECRET`, `MP_COLLECTOR_ID`
+En el servidor, editar `/etc/sofia/pay.env`: `MP_PROD_ACCESS_TOKEN`, `MP_PROD_WEBHOOK_SECRET`, `MP_COLLECTOR_ID`
 de la aplicación nueva. Luego:
 
 ```bash
@@ -63,7 +63,7 @@ bash pay-cli.sh bootstrap-provider --environment prod --credentials-ref MP_PROD 
 - `/etc/sofia/backup.env`: `RCLONE_REMOTE=gdrive:sofia-pagos` y `AGE_RECIPIENT=age1…`. Probar:
   `systemctl start sofia-pay-backup && bash restore-test-pay.sh` y ver el `.tar.age` en el remoto.
 - `/etc/sofia/check.env`: `ALERT_WEBHOOK_URL`.
-- En el panel de Mercado Pago (aplicación nueva): webhook `https://pagos.sofiaerp.com/webhooks/mercadopago`.
+- En el panel de Mercado Pago (aplicación nueva): webhook `https://pay.sofiaerp.com/webhooks/mercadopago`.
 
 **Vuelta atrás de una versión:** `bash deploy.sh --rollback` (las migraciones no se revierten: solo hacia adelante).
 
@@ -87,44 +87,44 @@ bash add-consumer.sh --code erp --webhook-url https://sofiaerp.com/api/payments/
 #   /root/consumers/erp.events-secret  → su secreto para verificar los eventos firmados
 ```
 
-Cada migración: el producto crea sus órdenes en PAYMENTS y activa por el evento `payment.approved`; la integración
+Cada migración: el producto crea sus órdenes en SOFIA PAY y activa por el evento `payment.approved`; la integración
 vieja convive hasta probar la nueva. **Vuelta atrás:** volver a la integración anterior (su `notification_url` sigue
 siendo válido). Al terminar las cuatro, 🔒 **revocar las credenciales viejas** en Mercado Pago: ninguna queda en el
 VPS de Odoo.
 
 ### Primer consumidor: checkout de sofiaerp.com (ya implementado)
 
-Addons `sofia_payments_client` (cliente, eventos firmados, reintentos) y `sofia_website_theme` (checkout). Probado de
-punta a punta con Odoo 20 real (`tests/payments-consumer-e2e/run.sh`, también en el CI).
+Addons `sofia_pay_client` (cliente, eventos firmados, reintentos) y `sofia_website_theme` (checkout). Probado de
+punta a punta con Odoo 20 real (`tests/pay-consumer-e2e/run.sh`, también en el CI).
 
-1. 🔒 Actualizar los dos addons en el Odoo de producción con `safe_update.sh` (`sofia_payments_client` se instala
+1. 🔒 Actualizar los dos addons en el Odoo de producción con `safe_update.sh` (`sofia_pay_client` se instala
    como dependencia). Sin las variables del paso 2 no cambia nada: el checkout sigue con su flujo anterior.
 2. En `pay-01`: `add-consumer.sh --code erp --webhook-url https://sofiaerp.com/api/payments/events
    --return-host sofiaerp.com --ip <IP del VPS de Odoo>`.
-3. 🔒 En el `.env` del stack de Odoo (en el servidor): `SOFIA_PAYMENTS_URL=https://pagos.sofiaerp.com`,
-   `SOFIA_PAYMENTS_API_KEY` (de `/root/consumers/erp.api-key`) y `SOFIA_PAYMENTS_EVENTS_SECRET`
+3. 🔒 En el `.env` del stack de Odoo (en el servidor): `SOFIA_PAY_URL=https://pay.sofiaerp.com`,
+   `SOFIA_PAY_API_KEY` (de `/root/consumers/erp.api-key`) y `SOFIA_PAY_EVENTS_SECRET`
    (de `/root/consumers/erp.events-secret`); recrear `odoo-runtime` y borrar los archivos de `pay-01` con `shred -u`.
-4. Comprar el plan más barato con tu tarjeta, ver el ERP creado una vez y reembolsar desde PAYMENTS.
+4. Comprar el plan más barato con tu tarjeta, ver el ERP creado una vez y reembolsar desde SOFIA PAY.
 
 **Vuelta atrás:** vaciar las tres variables y recrear `odoo-runtime`: vuelve el flujo anterior. Las órdenes ya
-cobradas por PAYMENTS siguen registradas en Odoo (`sofia.payment.order`).
+cobradas por SOFIA PAY siguen registradas en Odoo (`sofia.payment.order`).
 
 ## Operación
 
 | Cuándo | Qué |
 |---|---|
 | Siempre | Alertas del monitoreo (servicio, base, backups, prueba de restauración, disco, memoria, certificado) |
-| Cada semana | Actualizaciones de seguridad aplicadas; revisar `journalctl -u sofia-payments` por anomalías de importe |
+| Cada semana | Actualizaciones de seguridad aplicadas; revisar `journalctl -u sofia-pay` por anomalías de importe |
 | Cada mes | Confirmar la prueba de restauración automática; conciliar con el reporte de Mercado Pago |
-| Si se filtra una clave | Rotar en el panel de Mercado Pago o volver a dar de alta al consumidor; pegar en el servidor; `systemctl restart sofia-payments` |
+| Si se filtra una clave | Rotar en el panel de Mercado Pago o volver a dar de alta al consumidor; pegar en el servidor; `systemctl restart sofia-pay` |
 
 ### Restaurar pay-01 (desastre)
 
 1. Servidor nuevo con los pasos 1–2.
-2. En tu PC: `rclone copy gdrive:sofia-pagos/payments/<último>.tar.age .` y
-   `age -d -i sofia-pagos-backups.key <archivo> | tar -x` → `sofia_payments.dump`, `etc-sofia.tar.gz`, `SHA256SUMS`.
-3. Copiarlos a `/var/lib/sofia/backups/payments/<sello>/` en el servidor y `sha256sum -c SHA256SUMS`.
-4. `tar -C /etc/sofia -xzf etc-sofia.tar.gz` (recupera `payments.env` con credenciales y secretos).
+2. En tu PC: `rclone copy gdrive:sofia-pagos/sofia-pay/<último>.tar.age .` y
+   `age -d -i sofia-pagos-backups.key <archivo> | tar -x` → `sofia_pay.dump`, `etc-sofia.tar.gz`, `SHA256SUMS`.
+3. Copiarlos a `/var/lib/sofia/backups/sofia-pay/<sello>/` en el servidor y `sha256sum -c SHA256SUMS`.
+4. `tar -C /etc/sofia -xzf etc-sofia.tar.gz` (recupera `pay.env` con credenciales y secretos).
 5. `bash setup-pay.sh` (vuelve a poner la contraseña del rol) y
-   `runuser -u postgres -- pg_restore --clean --if-exists --no-owner -d sofia_payments < sofia_payments.dump`.
-6. `bash deploy.sh` y apuntar el DNS de `pagos.sofiaerp.com` a la IP nueva.
+   `runuser -u postgres -- pg_restore --clean --if-exists --no-owner -d sofia_pay < sofia_pay.dump`.
+6. `bash deploy.sh` y apuntar el DNS de `pay.sofiaerp.com` a la IP nueva.

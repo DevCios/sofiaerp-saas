@@ -1,7 +1,7 @@
-# SOFIA PAYMENTS
+# SOFIA PAY
 
 Servicio central de pagos del ecosistema SOFIA (ADR-018). Confirma el resultado financiero; el producto consumidor
-decide qué activar. Contrato: [`docs/api/sofia-payments.openapi.yaml`](../docs/api/sofia-payments.openapi.yaml).
+decide qué activar. Contrato: [`docs/api/sofia-pay.openapi.yaml`](../docs/api/sofia-pay.openapi.yaml).
 
 ## Cómo funciona
 
@@ -32,7 +32,7 @@ Todo en `infrastructure/pay-node/` (pasos completos en `docs/operations/pay-01-r
 
 ```bash
 ADMIN_IP=<tu IP> bash infrastructure/pay-node/bootstrap.sh       # base, PostgreSQL, firewall, unidades
-# pegar las credenciales de Mercado Pago en /etc/sofia/payments.env (en el servidor)
+# pegar las credenciales de Mercado Pago en /etc/sofia/pay.env (en el servidor)
 bash infrastructure/pay-node/deploy.sh                           # release por commit, migraciones, /health
 bash infrastructure/pay-node/pay-cli.sh bootstrap-provider --environment prod --credentials-ref MP_PROD --label "Cuenta SOFIA"
 bash infrastructure/pay-node/add-consumer.sh --code erp --webhook-url https://sofiaerp.com/api/payments/events \

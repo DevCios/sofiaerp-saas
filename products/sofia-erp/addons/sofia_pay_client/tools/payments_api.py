@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Cliente de SOFIA PAYMENTS (pay-01, ADR-018) y verificación de sus eventos firmados. Sin dependencias de Odoo.
+"""Cliente de SOFIA PAY (pay-01, ADR-018) y verificación de sus eventos firmados. Sin dependencias de Odoo.
 
 Configuración por variables de entorno del contenedor de Odoo (nunca en la base ni en Git):
-    SOFIA_PAYMENTS_URL            https://pagos.sofiaerp.com
-    SOFIA_PAYMENTS_API_KEY        clave del consumidor (add-consumer.sh en pay-01 → /root/consumers/<código>.api-key)
-    SOFIA_PAYMENTS_EVENTS_SECRET  secreto de los eventos (→ /root/consumers/<código>.events-secret)
+    SOFIA_PAY_URL            https://pay.sofiaerp.com
+    SOFIA_PAY_API_KEY        clave del consumidor (add-consumer.sh en pay-01 → /root/consumers/<código>.api-key)
+    SOFIA_PAY_EVENTS_SECRET  secreto de los eventos (→ /root/consumers/<código>.events-secret)
 Si falta cualquiera, la integración está apagada y el checkout sigue con su flujo anterior.
 """
 import hashlib
@@ -21,7 +21,7 @@ MAX_SKEW_SECONDS = 300
 
 
 class PaymentsError(Exception):
-    """PAYMENTS no respondió o rechazó la petición. `retryable` indica si tiene sentido reintentar."""
+    """SOFIA PAY no respondió o rechazó la petición. `retryable` indica si tiene sentido reintentar."""
 
     def __init__(self, message, status_code=None, retryable=True):
         super().__init__(message)
@@ -31,9 +31,9 @@ class PaymentsError(Exception):
 
 def settings_from_env(environ=None):
     env = os.environ if environ is None else environ
-    url = (env.get("SOFIA_PAYMENTS_URL") or "").strip().rstrip("/")
-    key = (env.get("SOFIA_PAYMENTS_API_KEY") or "").strip()
-    secret = (env.get("SOFIA_PAYMENTS_EVENTS_SECRET") or "").strip()
+    url = (env.get("SOFIA_PAY_URL") or "").strip().rstrip("/")
+    key = (env.get("SOFIA_PAY_API_KEY") or "").strip()
+    secret = (env.get("SOFIA_PAY_EVENTS_SECRET") or "").strip()
     return {"url": url, "api_key": key, "events_secret": secret, "enabled": bool(url and key and len(secret) >= 32)}
 
 
@@ -68,15 +68,15 @@ class PaymentsApi:
         try:
             resp = self.http.request(method, self.url + path, json=json, headers=headers, timeout=self.timeout)
         except requests.RequestException as exc:
-            raise PaymentsError("SOFIA PAYMENTS no respondió: %s" % type(exc).__name__) from exc
+            raise PaymentsError("SOFIA PAY no respondió: %s" % type(exc).__name__) from exc
         if resp.status_code >= 500 or resp.status_code == 429:
-            raise PaymentsError("SOFIA PAYMENTS respondió HTTP %s" % resp.status_code, resp.status_code)
+            raise PaymentsError("SOFIA PAY respondió HTTP %s" % resp.status_code, resp.status_code)
         if resp.status_code >= 400:
             try:
                 detail = resp.json().get("detail") or resp.json().get("title") or resp.text
             except ValueError:
                 detail = resp.text
-            raise PaymentsError("SOFIA PAYMENTS rechazó la petición (HTTP %s): %s" % (resp.status_code, str(detail)[:300]),
+            raise PaymentsError("SOFIA PAY rechazó la petición (HTTP %s): %s" % (resp.status_code, str(detail)[:300]),
                                 resp.status_code, retryable=False)
         return resp.json()
 

@@ -5,8 +5,8 @@
 
 ## Contexto
 
-SOFIA PAYMENTS necesita tareas en segundo plano: verificar pagos contra Mercado Pago, notificar a los productos
-consumidores con reintentos y vencer órdenes. El ERP usa Celery + Redis, pero PAYMENTS corre solo en un VPS de 1 GB sin
+SOFIA PAY necesita tareas en segundo plano: verificar pagos contra Mercado Pago, notificar a los productos
+consumidores con reintentos y vencer órdenes. El ERP usa Celery + Redis, pero SOFIA PAY corre solo en un VPS de 1 GB sin
 Docker (`pay-01`, ADR-018), donde cada proceso adicional es superficie de ataque y memoria. No se justifica añadir
 Redis ni un broker.
 
@@ -17,7 +17,7 @@ Redis ni un broker.
 2. Una tarea de fondo del mismo proceso FastAPI toma lotes con `SELECT … FOR UPDATE SKIP LOCKED`, con reintentos y espera
    exponencial (`attempts`, `next_attempt_at`), y marca `failed` tras el máximo de intentos, con alerta.
 3. Los receptores son idempotentes por `event_id` o `Idempotency-Key`.
-4. La implementación vive en `sofia-payments/app/outbox.py`; la firma de eventos es común (`shared/python/sofia_common/signing.py`).
+4. La implementación vive en `sofia-pay/app/outbox.py`; la firma de eventos es común (`shared/python/sofia_common/signing.py`).
 
 ## Consecuencias
 

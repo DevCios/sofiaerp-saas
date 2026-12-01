@@ -1,4 +1,4 @@
-"""Compra de un plan ERP en sofiaerp.com (Odoo 20 real) cobrada por SOFIA PAYMENTS real, con Mercado Pago y el
+"""Compra de un plan ERP en sofiaerp.com (Odoo 20 real) cobrada por SOFIA PAY real, con Mercado Pago y el
 Control Plane simulados. Hace de comprador con un navegador (cookies) y de Mercado Pago. Solo biblioteca estándar."""
 import hashlib
 import hmac
@@ -88,13 +88,13 @@ def signed_event(event: dict, secret: str) -> int:
 wait("Odoo en línea", lambda: urllib.request.urlopen(ODOO + "/web/login", timeout=10).status == 200, 600)
 secret = open("/shared/events_secret").read().strip()
 
-print("== 1. Compra: Odoo crea la orden en SOFIA PAYMENTS y lleva a Mercado Pago", flush=True)
+print("== 1. Compra: Odoo crea la orden en SOFIA PAY y lleva a Mercado Pago", flush=True)
 ana = Browser()
 result = ana.buy("cafe-andino")
 ref = result.get("reference", "")
-check(result.get("status") == "success" and result.get("provider") == "sofia_payments"
+check(result.get("status") == "success" and result.get("provider") == "sofia_pay"
       and result.get("redirect_url", "").startswith(MP + "/checkout/"),
-      f"el checkout redirige al Mercado Pago de PAYMENTS ({result.get('provider')}, {ref})")
+      f"el checkout redirige al Mercado Pago de SOFIA PAY ({result.get('provider')}, {ref})")
 pref = result.get("redirect_url", "").rsplit("/", 1)[-1]
 status, _, page = ana.get(f"/checkout/success?ref={ref}")
 check(status == 200 and "Verificando tu pago" in page, "antes de pagar: 'Verificando tu pago…'")
@@ -122,14 +122,14 @@ print("== 3. Seguridad de los eventos", flush=True)
 get_json(f"{MP}/reenviar/{approved['payment_id']}")
 time.sleep(4)
 check(len(tenants()) == 1, "webhook de Mercado Pago repetido: sigue habiendo un solo ERP")
-event = {"event_id": "evt_falso_1", "type": "payment.approved", "source": "sofia-payments",
+event = {"event_id": "evt_falso_1", "type": "payment.approved", "source": "sofia-pay",
          "data": {"consumer_order_ref": ref, "payment_order_id": "po_x", "amount": "16.90", "currency": "PEN"}}
 check(signed_event(event, "secreto-del-atacante-0123456789abcdef0123") == 401, "evento con firma falsa → 401")
 
 pedro = Browser()
 second = pedro.buy("ferreteria-sur", users=2)
 check(second.get("status") == "success", "segunda compra creada")
-fake = {"event_id": "evt_importe_1", "type": "payment.approved", "source": "sofia-payments",
+fake = {"event_id": "evt_importe_1", "type": "payment.approved", "source": "sofia-pay",
         "data": {"consumer_order_ref": second.get("reference"), "payment_order_id": "po_otro", "amount": "1.00",
                  "currency": "PEN"}}
 check(signed_event(fake, secret) == 204 and len(tenants()) == 1,

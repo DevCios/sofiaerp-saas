@@ -1,4 +1,4 @@
-"""Modelo de datos de SOFIA PAYMENTS (docs/architecture/schemas/sofia_payments.sql).
+"""Modelo de datos de SOFIA PAY (docs/architecture/schemas/sofia_pay.sql).
 
 Tipos portables (PostgreSQL en servidores, SQLite en pruebas): JSON→JSONB en PostgreSQL; listas como JSON.
 """

@@ -21,7 +21,7 @@ class CheckoutRequest:
     currency: str
     amount: Decimal
     notification_url: str
-    return_url: str            # página de retorno de PAYMENTS (solo informa)
+    return_url: str            # página de retorno de SOFIA PAY (solo informa)
     expires_at: datetime
     payer_email: str | None = None
     metadata: dict = field(default_factory=dict)

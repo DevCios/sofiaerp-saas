@@ -1080,7 +1080,7 @@
         </t>
     </template>
 
-    <!-- Pago en verificación o ERP en preparación (/checkout/success?ref=…, cobro por SOFIA PAYMENTS) -->
+    <!-- Pago en verificación o ERP en preparación (/checkout/success?ref=…, cobro por SOFIA PAY) -->
     <template id="checkout_pending_page" name="Verificando el Pago - SOFIA ERP">
         <t t-call="website.layout">
             <div id="wrap" class="oe_structure oe_empty">

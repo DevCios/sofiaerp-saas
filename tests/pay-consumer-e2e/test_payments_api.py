@@ -1,7 +1,7 @@
-"""Pruebas sin Odoo del cliente de SOFIA PAYMENTS del addon `sofia_payments_client`.
+"""Pruebas sin Odoo del cliente de SOFIA PAY del addon `sofia_pay_client`.
 
-La verificación de firmas debe ser compatible bit a bit con `sofia_common.signing`, que es lo que usa PAYMENTS.
-    pip install ./shared/python requests pytest && pytest tests/payments-consumer-e2e/test_payments_api.py
+La verificación de firmas debe ser compatible bit a bit con `sofia_common.signing`, que es lo que usa SOFIA PAY.
+    pip install ./shared/python requests pytest && pytest tests/pay-consumer-e2e/test_payments_api.py
 """
 import importlib.util
 import json
@@ -15,7 +15,7 @@ from sofia_common.signing import SIGNATURE_HEADER, TIMESTAMP_HEADER, sign
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
-    "payments_api", ROOT / "products/sofia-erp/addons/sofia_payments_client/tools/payments_api.py")
+    "payments_api", ROOT / "products/sofia-erp/addons/sofia_pay_client/tools/payments_api.py")
 api = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(api)
 SECRET = "erp-events-secret-0123456789abcdef01234567"
@@ -40,10 +40,10 @@ def test_signature_rejects_tampering(change):
 
 def test_settings_need_url_key_and_long_secret():
     assert not api.settings_from_env({})["enabled"]
-    assert not api.settings_from_env({"SOFIA_PAYMENTS_URL": "https://pagos.test", "SOFIA_PAYMENTS_API_KEY": "spk_x",
-                                      "SOFIA_PAYMENTS_EVENTS_SECRET": "corto"})["enabled"]
-    cfg = api.settings_from_env({"SOFIA_PAYMENTS_URL": "https://pagos.test/", "SOFIA_PAYMENTS_API_KEY": "spk_x",
-                                 "SOFIA_PAYMENTS_EVENTS_SECRET": SECRET})
+    assert not api.settings_from_env({"SOFIA_PAY_URL": "https://pagos.test", "SOFIA_PAY_API_KEY": "spk_x",
+                                      "SOFIA_PAY_EVENTS_SECRET": "corto"})["enabled"]
+    cfg = api.settings_from_env({"SOFIA_PAY_URL": "https://pagos.test/", "SOFIA_PAY_API_KEY": "spk_x",
+                                 "SOFIA_PAY_EVENTS_SECRET": SECRET})
     assert cfg["enabled"] and cfg["url"] == "https://pagos.test"
 
 

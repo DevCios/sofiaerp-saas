@@ -16,7 +16,7 @@
 | `DevCios/v20_ce` | Carpeta sin Git | `docker-compose`, `Dockerfile.odoo`, `addons/custom`, `addons/edi`, `patches` | Entorno local/antiguo; **no contiene el código fuente del núcleo de Odoo 20** |
 | `DevCios/sm-factory`, `sm-industrial`, `ARTEX`, `ECC` | Repos Git de terceros/otros proyectos | — | Fuera del alcance |
 
-Los **repositorios de SOFIA WEB, HAZTE CORE y SOFIA PAYMENTS no existen**: son productos nuevos.
+Los **repositorios de SOFIA WEB, HAZTE CORE y SOFIA PAY no existen**: son productos nuevos.
 
 ## 2. Tecnologías y versiones (monorepo)
 
@@ -131,8 +131,8 @@ Hallazgos:
    comisión de aplicación). Su disponibilidad en Perú y las implicancias contractuales y regulatorias de custodiar
    fondos de terceros **no están validadas** (decisión pendiente).
 
-¿Se puede extraer a SOFIA PAYMENTS? **Sí, adaptando, no reconstruyendo:** el patrón `BillingOrder` + verificación
-estricta del gateway y la validación de firma ya existente son la base; ver `reuse-matrix.md` y `sofia-payments.md`.
+¿Se puede extraer a SOFIA PAY? **Sí, adaptando, no reconstruyendo:** el patrón `BillingOrder` + verificación
+estricta del gateway y la validación de firma ya existente son la base; ver `reuse-matrix.md` y `sofia-pay.md`.
 
 ## 6. Auditoría de Odoo 20 (código)
 

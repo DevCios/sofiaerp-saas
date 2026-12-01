@@ -1,12 +1,12 @@
 #!/bin/bash
 # =============================================================================
-# pay-01: da de alta un producto consumidor de SOFIA PAYMENTS. Idempotente por código.
+# pay-01: da de alta un producto consumidor de SOFIA PAY. Idempotente por código.
 #
 #   bash infrastructure/pay-node/add-consumer.sh --code erp \
 #        --webhook-url https://sofiaerp.com/api/payments/events --return-host sofiaerp.com \
 #        --ip 203.0.113.20 [--ip 2001:db8::20] [--scope refunds:write]
 #
-# - Genera el secreto de sus eventos (<CÓDIGO>_EVENTS_SECRET en payments.env) y lo deja también en
+# - Genera el secreto de sus eventos (<CÓDIGO>_EVENTS_SECRET en pay.env) y lo deja también en
 #   /root/consumers/<código>.events-secret para copiarlo (scp) al servidor del consumidor.
 # - Crea el consumidor con su clave de API, que se guarda en /root/consumers/<código>.api-key (0600).
 # - Añade sus IP a la lista de nginx que puede usar la API /v1/.
@@ -41,9 +41,9 @@ fi
 ( umask 077; get_env "$ENVFILE" "$ref" > "/root/consumers/$code.events-secret" )
 
 if [ ! -s "/root/consumers/$code.api-key" ]; then
-  key=$(payments_cli create-consumer --code "$code" --webhook-url "$webhook" --secret-ref "$ref" \
+  key=$(pay_cli create-consumer --code "$code" --webhook-url "$webhook" --secret-ref "$ref" \
           --return-host "$host" "${scopes[@]}" | sed -n 2p)
-  [ -n "$key" ] || die "PAYMENTS no devolvió la clave del consumidor"
+  [ -n "$key" ] || die "SOFIA PAY no devolvió la clave del consumidor"
   ( umask 077; printf '%s\n' "$key" > "/root/consumers/$code.api-key" )
 fi
 

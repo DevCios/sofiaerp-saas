@@ -16,7 +16,7 @@ Módulo de Identidad Visual y Experiencia Web para SOFIA ERP (Odoo 20)
     'author': 'SOFIA ERP Platform Architecture Team',
     'website': 'https://sofiaerp.com',
     'license': 'LGPL-3',
-    'depends': ['website', 'sale', 'payment', 'sofia_payments_client'],
+    'depends': ['website', 'sale', 'payment', 'sofia_pay_client'],
     'data': [
         'data/website_menu_data.xml',
         'data/subscription_products_data.xml',

@@ -3,15 +3,15 @@
 SOFIA_ROOT="${SOFIA_ROOT:-/opt/sofia}"
 REPO="${REPO:-$SOFIA_ROOT/repo}"
 ETC="${SOFIA_ETC:-/etc/sofia}"
-ENVFILE="$ETC/payments.env"
-BACKUPS="${SOFIA_PAY_BACKUPS:-/var/lib/sofia/backups/payments}"
-SERVICE_USER=payments
-DB=sofia_payments
-ROLE=payments_app
-UNIT=sofia-payments
+ENVFILE="$ETC/pay.env"
+BACKUPS="${SOFIA_PAY_BACKUPS:-/var/lib/sofia/backups/sofia-pay}"
+SERVICE_USER=sofiapay
+DB=sofia_pay
+ROLE=pay_app
+UNIT=sofia-pay
 PORT=8101
-TARGET="$SOFIA_ROOT/sofia-payments"          # enlace a la release activa
-VENV_LINK="$SOFIA_ROOT/venvs/payments"
+TARGET="$SOFIA_ROOT/sofia-pay"          # enlace a la release activa
+VENV_LINK="$SOFIA_ROOT/venvs/sofia-pay"
 NGINX_ALLOW="/etc/nginx/sofia/pay-api-allow.conf"
 
 random_secret() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }    # 48 hex (192 bits)
@@ -29,8 +29,8 @@ set_env() {
 
 get_env() { grep -m1 "^$2=" "$1" 2>/dev/null | cut -d= -f2-; }
 
-# as_payments <carpeta> <comando…>: como el usuario del servicio, con payments.env cargado igual que EnvironmentFile=
-as_payments() {
+# as_pay <carpeta> <comando…>: como el usuario del servicio, con pay.env cargado igual que EnvironmentFile=
+as_pay() {
   local dir="$1"; shift
   runuser -u "$SERVICE_USER" -- python3 -c '
 import os, sys
@@ -44,8 +44,8 @@ os.chdir(sys.argv[2])
 os.execvpe(sys.argv[3], sys.argv[3:], env)' "$ENVFILE" "$dir" "$@"
 }
 
-# CLI de la release activa: payments_cli <args…>
-payments_cli() { as_payments "$TARGET" "$VENV_LINK/bin/python" -m app.cli "$@"; }
+# CLI de la release activa: pay_cli <args…>
+pay_cli() { as_pay "$TARGET" "$VENV_LINK/bin/python" -m app.cli "$@"; }
 
 log() { printf '>> %s\n' "$*"; }
 die() { printf '!! %s\n' "$*" >&2; exit 1; }

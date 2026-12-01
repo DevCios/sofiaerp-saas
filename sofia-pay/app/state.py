@@ -1,4 +1,4 @@
-"""Estados de pago y transiciones válidas (docs/architecture/sofia-payments.md § 4)."""
+"""Estados de pago y transiciones válidas (docs/architecture/sofia-pay.md § 4)."""
 from decimal import Decimal
 
 # Mercado Pago → SOFIA

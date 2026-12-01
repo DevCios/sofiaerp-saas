@@ -1,4 +1,4 @@
-# SOFIA PAYMENTS — diseño propuesto
+# SOFIA PAY — diseño propuesto
 
 Motor de pagos del ecosistema, en un VPS exclusivo (`pay-01`, ADR-018). **No pertenece a Odoo:** cualquier producto lo usa por API.
 Su única responsabilidad es confirmar el resultado financiero. No factura, no contabiliza, no activa servicios y no
@@ -10,9 +10,9 @@ aprovisiona.
 |---|---|---|---|
 | Mantener los pagos dentro de Odoo (addon `payment_mercadopago`) | Ya existe; contabilidad integrada | Los pagos de cualquier producto dependen de que Odoo esté disponible (contra la regla 18); el modelo `payment.transaction` está pensado para documentos de Odoo | Solo para flujos propios de Odoo (**AISLAR**) |
 | Usar el billing del gateway como servicio común | Es la implementación más correcta | Mezclado con usuarios y planes del gateway | Su lógica pasa a ser el **núcleo** del nuevo servicio |
-| **Servicio nuevo `sofia-payments` (FastAPI) que reutiliza esa lógica** | Independiente; mismo stack que el equipo ya domina; contrato único para todos | Un servicio más que operar | **Recomendado** |
+| **Servicio nuevo `sofia-pay` (FastAPI) que reutiliza esa lógica** | Independiente; mismo stack que el equipo ya domina; contrato único para todos | Un servicio más que operar | **Recomendado** |
 
-Stack: Python 3.11, FastAPI, SQLAlchemy 2 async, PostgreSQL (base propia `sofia_payments`). Las tareas en segundo
+Stack: Python 3.11, FastAPI, SQLAlchemy 2 async, PostgreSQL (base propia `sofia_pay`). Las tareas en segundo
 plano se ejecutan **sin Redis ni Celery en el MVP**: una tabla `outbox` que un bucle del mismo proceso procesa
 (`SELECT … FOR UPDATE SKIP LOCKED`). Celery se añade solo si el volumen lo justifica.
 
@@ -20,7 +20,7 @@ plano se ejecutan **sin Redis ni Celery en el MVP**: una tabla `outbox` que un b
 
 ```mermaid
 flowchart LR
-  subgraph PAY[sofia-payments]
+  subgraph PAY[sofia-pay]
     API[API para productos<br/>/v1/payment-orders]
     WH[Receptor de webhooks<br/>/webhooks/mercadopago]
     CORE[Servicio de pagos<br/>máquina de estados]
@@ -57,7 +57,7 @@ class PaymentProviderInterface(Protocol):
 
 - **MVP: Checkout Pro** (preferencia + redirección a Mercado Pago). Mercado Pago es quien captura los datos de
   tarjeta, así que SOFIA no almacena ni toca tarjetas. Es la modalidad que ya usan las integraciones 2, 3 y 4.
-- Cada producto puede tener su propia página de retorno (`back_urls` hacia `pagos.sofiaerp.com/retorno/<id>`, que
+- Cada producto puede tener su propia página de retorno (`back_urls` hacia `pay.sofiaerp.com/retorno/<id>`, que
   luego redirige al producto). Esa página **solo informa**: nunca confirma el pago.
 - Checkout Bricks (embebido) y otros medios locales se evalúan después. Hay que **validar en la documentación
   oficial de Mercado Pago Perú** qué medios y modalidades están disponibles (Yape, PagoEfectivo, cuotas)
@@ -144,7 +144,7 @@ Diagrama completo: `payment-flow.md`. Modelo de datos: `database-model.md`.
 - **Ventas propias de SOFIA** (planes ERP, WEB, GATEWAY): una cuenta de Mercado Pago de SOFIA, que es la que hoy
   usan las cuatro integraciones. Una sola cuenta simplifica la conciliación. Separar por producto es posible porque
   `PaymentAccount` lo admite, pero no es necesario en el MVP.
-- **Mercado Wanka (dinero de terceros):** queda **fuera del MVP de PAYMENTS**. Antes de migrarlo hay que validar con
+- **Mercado Wanka (dinero de terceros):** queda **fuera del MVP de SOFIA PAY**. Antes de migrarlo hay que validar con
   Mercado Pago y con un asesor legal o contable el modelo correcto: cobro en nombre del vendedor con comisión de
   aplicación (OAuth del vendedor) o cobro centralizado con liquidación. Cada uno tiene obligaciones distintas.
   **No implementar pagos divididos sin esa validación.**
@@ -154,15 +154,15 @@ Diagrama completo: `payment-flow.md`. Modelo de datos: `database-model.md`.
 
 ## 9. Migración de las integraciones existentes (sin cortes)
 
-1. Desplegar PAYMENTS en `pay-01` sin consumidores todavía, y probarlo con el sandbox y con un pago real de S/ 1.00
+1. Desplegar SOFIA PAY en `pay-01` sin consumidores todavía, y probarlo con el sandbox y con un pago real de S/ 1.00
    reembolsado. Las cuatro integraciones actuales siguen igual, porque cada preferencia trae su propio
    `notification_url` y pueden convivir.
 2. Migrar el **checkout SaaS del ERP** (integración 2, la más débil y el primer consumidor): el sitio `sofiaerp.com`
-   crea la orden en PAYMENTS y el aprovisionamiento pasa a dispararse por el evento `payment.approved`.
-   **Implementado** (addons `sofia_payments_client` y `sofia_website_theme`): orden local `sofia.payment.order`,
+   crea la orden en SOFIA PAY y el aprovisionamiento pasa a dispararse por el evento `payment.approved`.
+   **Implementado** (addons `sofia_pay_client` y `sofia_website_theme`): orden local `sofia.payment.order`,
    eventos firmados en `/api/payments/events` (idempotentes, con importe y moneda verificados), respaldo por consulta,
    aprovisionamiento una sola vez con reintentos por cron y contraseña temporal mostrada una vez al navegador que
-   compró. Se activa con `SOFIA_PAYMENTS_URL`, `SOFIA_PAYMENTS_API_KEY` y `SOFIA_PAYMENTS_EVENTS_SECRET`; sin ellas
+   compró. Se activa con `SOFIA_PAY_URL`, `SOFIA_PAY_API_KEY` y `SOFIA_PAY_EVENTS_SECRET`; sin ellas
    el checkout sigue con el flujo anterior. Pendiente de activar en producción (`docs/operations/pay-01-runbook.md`).
 3. Migrar el **billing del gateway** (integración 4) como consumidor.
 4. Mercado Wanka (3) y el addon de Odoo (1) **se mantienen aislados** hasta resolver el punto 8.
@@ -180,11 +180,11 @@ La meta es que **solo `pay-01` tenga credenciales de Mercado Pago**:
 
 | Paso | Qué sale del VPS de Odoo |
 |---|---|
-| 0. Crear en Mercado Pago una **aplicación nueva** para SOFIA PAYMENTS, con sus propias credenciales y secreto de webhook (**[VERIFICAR]** en el panel de desarrolladores que la misma cuenta admita varias aplicaciones) | Nada todavía; las credenciales viejas y las nuevas conviven |
+| 0. Crear en Mercado Pago una **aplicación nueva** para SOFIA PAY, con sus propias credenciales y secreto de webhook (**[VERIFICAR]** en el panel de desarrolladores que la misma cuenta admita varias aplicaciones) | Nada todavía; las credenciales viejas y las nuevas conviven |
 | 1–2. Migrar el checkout SaaS del ERP | El código MP de `sofia_website_theme` |
 | 3. Migrar el billing del gateway | `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` de `sunat-gateway-api` |
 | 4. Migrar Mercado Wanka (tras resolver el punto 8) | El código MP de `wango_store` |
-| 5. Reemplazar el addon `payment_mercadopago` por un addon delgado `payment_sofia_payments`: un proveedor de pago de Odoo que crea la orden en PAYMENTS y recibe su evento firmado | El token en `payment.provider` y el entorno de `odoo-runtime` |
+| 5. Reemplazar el addon `payment_mercadopago` por un addon delgado `payment_sofia_pay`: un proveedor de pago de Odoo que crea la orden en SOFIA PAY y recibe su evento firmado | El token en `payment.provider` y el entorno de `odoo-runtime` |
 | 6. **Revocar las credenciales viejas** en el panel de Mercado Pago | Ninguna credencial de Mercado Pago queda en el VPS de Odoo |
 
 Hasta el paso 6, el VPS de Odoo sigue cobrando con sus integraciones actuales: **nada se apaga antes de tener el

@@ -16,7 +16,7 @@ import httpx
 from app.providers.base import (CheckoutRequest, CheckoutSession, ProviderError, ProviderRefund,
                                 ProviderTransaction, WebhookCheck)
 
-_logger = logging.getLogger("sofia.payments.mercadopago")
+_logger = logging.getLogger("sofia.pay.mercadopago")
 CENT = Decimal("0.01")
 
 # Campos que se guardan de la respuesta de la API: nunca datos de tarjeta ni documentos del pagador.

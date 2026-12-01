@@ -1,4 +1,4 @@
-"""Configuración por variables de entorno (/etc/sofia/payments.env en core-01). Falla cerrado en producción."""
+"""Configuración por variables de entorno (/etc/sofia/pay.env en core-01). Falla cerrado en producción."""
 import os
 from functools import lru_cache
 
@@ -8,10 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     ENVIRONMENT: str = "development"          # development | test | production
     LOG_LEVEL: str = "INFO"
-    DATABASE_URL: str = "postgresql+asyncpg://payments_app@127.0.0.1:5432/sofia_payments"
+    DATABASE_URL: str = "postgresql+asyncpg://pay_app@127.0.0.1:5432/sofia_pay"
 
     # URL pública del servicio: notification_url y páginas de retorno de Mercado Pago
-    PUBLIC_BASE_URL: str = "https://pagos.sofiaerp.com"
+    PUBLIC_BASE_URL: str = "https://pay.sofiaerp.com"
 
     # Mercado Pago. Las credenciales se leen por referencia: payment_accounts.credentials_ref = "MP_PROD"
     # → variables MP_PROD_ACCESS_TOKEN y MP_PROD_WEBHOOK_SECRET.

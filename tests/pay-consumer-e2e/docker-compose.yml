@@ -1,7 +1,7 @@
-# Checkout de sofiaerp.com (Odoo 20 real con sofia_website_theme + sofia_payments_client) cobrado por SOFIA PAYMENTS
-# real. Mercado Pago y el Control Plane están simulados. Uso: sh tests/payments-consumer-e2e/run.sh
+# Checkout de sofiaerp.com (Odoo 20 real con sofia_website_theme + sofia_pay_client) cobrado por SOFIA PAY
+# real. Mercado Pago y el Control Plane están simulados. Uso: sh tests/pay-consumer-e2e/run.sh
 # Todos los secretos son de prueba y viven solo en esta red de Docker.
-name: sofia-payments-consumer-e2e
+name: sofia-pay-consumer-e2e
 
 services:
   mp-mock:
@@ -10,30 +10,30 @@ services:
     environment:
       MP_ACCESS_TOKEN: TEST-e2e-access-token-0123456789
       MP_WEBHOOK_SECRET: e2e-mp-webhook-secret-0123456789
-      PAYMENTS_WEBHOOK_URL: http://payments:8101/webhooks/mercadopago
+      PAYMENTS_WEBHOOK_URL: http://pay:8101/webhooks/mercadopago
       PYTHONUNBUFFERED: "1"
-    command: ["python", "/repo/tests/payments-consumer-e2e/mp_mock.py"]
+    command: ["python", "/repo/tests/pay-consumer-e2e/mp_mock.py"]
 
   cp-mock:
     image: python:3.13-slim
     volumes: ["../..:/repo:ro"]
-    command: ["python", "/repo/tests/payments-consumer-e2e/cp_mock.py"]
+    command: ["python", "/repo/tests/pay-consumer-e2e/cp_mock.py"]
 
-  payments:
+  pay:
     image: python:3.13-slim
     depends_on: [mp-mock]
     volumes: ["../..:/repo:ro", "shared:/shared", "pdata:/data"]
     environment:
       ENVIRONMENT: development
-      DATABASE_URL: sqlite+aiosqlite:////data/payments.db
-      PUBLIC_BASE_URL: http://payments:8101
+      DATABASE_URL: sqlite+aiosqlite:////data/pay.db
+      PUBLIC_BASE_URL: http://pay:8101
       MP_API_BASE: http://mp-mock:8090
       MP_ENVIRONMENT: test
       MP_TEST_ACCESS_TOKEN: TEST-e2e-access-token-0123456789
       MP_TEST_WEBHOOK_SECRET: e2e-mp-webhook-secret-0123456789
       ERP_EVENTS_SECRET: e2e-erp-events-secret-0123456789abcdef0123
       OUTBOX_POLL_SECONDS: "1"
-    command: ["sh", "/repo/tests/payments-consumer-e2e/payments.sh"]
+    command: ["sh", "/repo/tests/pay-consumer-e2e/pay.sh"]
 
   odoo-db:
     image: postgres:17-alpine
@@ -52,13 +52,13 @@ services:
         -i sofia_website_theme --stop-after-init --log-level=warn &&
         odoo shell --db_host=odoo-db --db_user=odoo --db_password=odoo-solo-pruebas -d sofia_tenant_sofiaerp
         --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/repo/products/sofia-erp/addons
-        --log-level=error < /repo/tests/payments-consumer-e2e/odoo-init.py
+        --log-level=error < /repo/tests/pay-consumer-e2e/odoo-init.py
 
   odoo:
     image: odoo:20.0
     depends_on:
       odoo-init: {condition: service_completed_successfully}
-      payments: {condition: service_started}
+      pay: {condition: service_started}
       cp-mock: {condition: service_started}
     volumes: ["../..:/repo:ro", "shared:/shared:ro"]
     environment:
@@ -67,13 +67,13 @@ services:
       PASSWORD: odoo-solo-pruebas
       CONTROL_PLANE_API_URL: http://cp-mock:8000
       INTERNAL_SERVICE_KEY: e2e-internal-key
-      SOFIA_PAYMENTS_URL: http://payments:8101
+      SOFIA_PAY_URL: http://pay:8101
     entrypoint: ["sh", "-c"]
     # La clave y el secreto del consumidor llegan como en producción: desde los archivos de add-consumer.sh
     command:
       - >-
         while [ ! -s /shared/payments_key ]; do sleep 1; done;
-        export SOFIA_PAYMENTS_API_KEY="$$(cat /shared/payments_key)" SOFIA_PAYMENTS_EVENTS_SECRET="$$(cat /shared/events_secret)";
+        export SOFIA_PAY_API_KEY="$$(cat /shared/payments_key)" SOFIA_PAY_EVENTS_SECRET="$$(cat /shared/events_secret)";
         exec /entrypoint.sh odoo -d sofia_tenant_sofiaerp --db-filter=^sofia_tenant_sofiaerp$$
         --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/repo/products/sofia-erp/addons --log-level=info
 
@@ -82,7 +82,7 @@ services:
     depends_on: [odoo]
     volumes: ["../..:/repo:ro", "shared:/shared:ro"]
     environment: {PYTHONUNBUFFERED: "1"}
-    command: ["python", "/repo/tests/payments-consumer-e2e/driver.py"]
+    command: ["python", "/repo/tests/pay-consumer-e2e/driver.py"]
 
 volumes:
   shared:

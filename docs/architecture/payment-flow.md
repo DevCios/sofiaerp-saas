@@ -1,6 +1,6 @@
 # Flujo de pago (cualquier producto consumidor)
 
-El **pedido** (lo que el cliente compra) es del producto consumidor; el **pago** es de SOFIA PAYMENTS. Son dos máquinas
+El **pedido** (lo que el cliente compra) es del producto consumidor; el **pago** es de SOFIA PAY. Son dos máquinas
 de estado distintas, con dueños distintos, y nunca se mezclan. Consumidores previstos: el checkout de planes ERP de
 `sofiaerp.com`, el billing del gateway SUNAT, el addon de pagos de Odoo y, tras validar su modelo, Mercado Wanka.
 
@@ -11,7 +11,7 @@ sequenceDiagram
   autonumber
   actor C as Cliente
   participant P as Producto consumidor
-  participant PAY as SOFIA PAYMENTS (pay-01)
+  participant PAY as SOFIA PAY (pay-01)
   participant MP as Mercado Pago
   C->>P: Elige qué comprar
   P->>P: Pedido pending_payment
@@ -20,7 +20,7 @@ sequenceDiagram
   PAY-->>P: checkout_url
   P-->>C: Redirige a Mercado Pago
   C->>MP: Paga
-  MP-->>C: Vuelve a pagos.sofiaerp.com/retorno → producto (solo informa)
+  MP-->>C: Vuelve a pay.sofiaerp.com/retorno → producto (solo informa)
   MP->>PAY: Webhook (x-signature)
   PAY->>PAY: Registra el webhook y responde 200
   PAY->>MP: GET /v1/payments/{id} (verificación real: importe, moneda, referencia, cuenta)
@@ -31,10 +31,10 @@ sequenceDiagram
 
 - Si el cliente vuelve antes de que llegue el webhook, el producto muestra "Verificando tu pago…" y consulta
   `GET /v1/payment-orders/{id}`. **Nunca se activa nada a partir de los parámetros de la URL de retorno.**
-- Si un webhook se pierde, PAYMENTS consulta a Mercado Pago por la referencia de las órdenes pendientes (consulta de
+- Si un webhook se pierde, SOFIA PAY consulta a Mercado Pago por la referencia de las órdenes pendientes (consulta de
   respaldo) y emite el evento igual.
 
-## Estados del pago (dueño: SOFIA PAYMENTS)
+## Estados del pago (dueño: SOFIA PAY)
 
 ```mermaid
 stateDiagram-v2

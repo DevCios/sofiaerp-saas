@@ -1,5 +1,5 @@
 -- =============================================================================
--- SOFIA PAYMENTS — esquema de diseño (Fase 1). PostgreSQL 17.
+-- SOFIA PAY — esquema de diseño (Fase 1). PostgreSQL 17.
 -- En la Fase 2 se convierte en migraciones Alembic; este archivo es la referencia del diseño.
 -- Reglas: importes NUMERIC(12,2) + moneda; estados con CHECK; solo inserción en auditoría.
 -- =============================================================================
@@ -16,7 +16,7 @@ CREATE TABLE payment_accounts (
     provider_id      uuid NOT NULL REFERENCES payment_providers(id),
     environment      text NOT NULL CHECK (environment IN ('test', 'prod')),
     label            text NOT NULL,
-    credentials_ref  text NOT NULL,          -- nombre del secreto en /etc/sofia/payments.env; nunca el valor
+    credentials_ref  text NOT NULL,          -- nombre del secreto en /etc/sofia/pay.env; nunca el valor
     is_default       boolean NOT NULL DEFAULT false
 );
 CREATE UNIQUE INDEX payment_accounts_one_default
@@ -174,4 +174,4 @@ CREATE TABLE audit_logs (
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 -- Solo inserción: el rol de la aplicación no tiene UPDATE ni DELETE sobre audit_logs.
--- REVOKE UPDATE, DELETE ON audit_logs FROM payments_app;
+-- REVOKE UPDATE, DELETE ON audit_logs FROM pay_app;

@@ -1,4 +1,4 @@
-"""Esquemas de entrada y salida (docs/api/sofia-payments.openapi.yaml)."""
+"""Esquemas de entrada y salida (docs/api/sofia-pay.openapi.yaml)."""
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal

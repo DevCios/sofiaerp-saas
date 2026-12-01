@@ -19,10 +19,10 @@ Sobre común:
 
 ```json
 { "event_id": "evt_…", "type": "payment.approved", "occurred_at": "2026-12-01T15:04:05Z",
-  "source": "sofia-payments", "correlation_id": "c-…", "data": { … } }
+  "source": "sofia-pay", "correlation_id": "c-…", "data": { … } }
 ```
 
-## SOFIA PAYMENTS → producto consumidor
+## SOFIA PAY → producto consumidor
 
 Endpoint del receptor: lo define cada `consumer_app` al crearla (`create-consumer --webhook-url`).
 

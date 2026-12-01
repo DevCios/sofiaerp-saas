@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# VPS exclusivo de pagos pay-01 (ADR-018): Linode 1 GB, Debian 13, sin Docker. Solo SOFIA PAYMENTS.
+# VPS exclusivo de pagos pay-01 (ADR-018): Linode 1 GB, Debian 13, sin Docker. Solo SOFIA PAY.
 # Ejecutar como root en un servidor NUEVO. Idempotente.
 #
 #   ADMIN_IP=198.51.100.7 bash /opt/sofia/repo/infrastructure/pay-node/bootstrap.sh
@@ -34,24 +34,24 @@ install -m 0644 "$HERE/templates/postgresql-pay.conf" "$pgconf/conf.d/90-sofia.c
 systemctl restart postgresql
 [ "$(runuser -u postgres -- psql -qAt -c 'SHOW listen_addresses')" = localhost ]
 
-echo ">> 4/7 Usuario, base y /etc/sofia/payments.env"
+echo ">> 4/7 Usuario, base y /etc/sofia/pay.env"
 bash "$HERE/setup-pay.sh"
 for f in check backup; do
   [ -f "/etc/sofia/$f.env" ] || install -m 0600 "$HERE/$f.env.example" "/etc/sofia/$f.env"
 done
 
 echo ">> 5/7 Unidades de systemd y nginx"
-for unit in sofia-payments.service sofia-pay-backup.service sofia-pay-backup.timer sofia-pay-restore-test.service \
+for unit in sofia-pay.service sofia-pay-backup.service sofia-pay-backup.timer sofia-pay-restore-test.service \
             sofia-pay-restore-test.timer sofia-pay-check.service sofia-pay-check.timer; do
   install -m 0644 "$HERE/$unit" /etc/systemd/system/
 done
 systemctl daemon-reload
-systemctl enable sofia-payments >/dev/null                      # arranca tras el primer deploy.sh
+systemctl enable sofia-pay >/dev/null                      # arranca tras el primer deploy.sh
 systemctl enable --now sofia-pay-backup.timer sofia-pay-restore-test.timer sofia-pay-check.timer
 sed -i -E 's/^[[:space:]]*#?[[:space:]]*server_tokens .*/\tserver_tokens off;/' /etc/nginx/nginx.conf
-rm -f /etc/nginx/sites-enabled/default                          # solo se publica pagos.sofiaerp.com
+rm -f /etc/nginx/sites-enabled/default                          # solo se publica pay.sofiaerp.com
 install -d -m 0755 /var/www/certbot
-[ -e /etc/nginx/sites-enabled/nginx-pagos.sofiaerp.com.conf ] || install -m 0644 "$HERE/templates/nginx-acme.conf" /etc/nginx/sites-enabled/00-acme.conf
+[ -e /etc/nginx/sites-enabled/nginx-pay.sofiaerp.com.conf ] || install -m 0644 "$HERE/templates/nginx-acme.conf" /etc/nginx/sites-enabled/00-acme.conf
 nginx -t && systemctl reload nginx
 
 echo ">> 6/7 Firewall: SSH solo desde ADMIN_IP; 80/443 abiertos; PostgreSQL nunca expuesto"
@@ -67,5 +67,5 @@ sshd -t && systemctl reload ssh
 
 echo
 echo "pay-01 base lista. Siguientes pasos en docs/operations/pay-01-runbook.md:"
-echo "  certificado → credenciales de Mercado Pago en /etc/sofia/payments.env → deploy.sh → pay-cli.sh bootstrap-provider"
+echo "  certificado → credenciales de Mercado Pago en /etc/sofia/pay.env → deploy.sh → pay-cli.sh bootstrap-provider"
 echo "  → add-consumer.sh por cada producto → backup.env y check.env"

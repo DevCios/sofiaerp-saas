@@ -1,17 +1,17 @@
-# Sandbox local de SOFIA PAYMENTS contra Mercado Pago (credenciales de PRUEBA). Solo para la PC de desarrollo.
-#   docker compose -f sofia-payments/sandbox/docker-compose.yml --env-file sofia-payments/sandbox/.env.sandbox up
+# Sandbox local de SOFIA PAY contra Mercado Pago (credenciales de PRUEBA). Solo para la PC de desarrollo.
+#   docker compose -f sofia-pay/sandbox/docker-compose.yml --env-file sofia-pay/sandbox/.env.sandbox up
 # Puertos solo en 127.0.0.1: nada queda expuesto a la red.
-name: sofia-payments-sandbox
+name: sofia-pay-sandbox
 
 services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: payments_app
+      POSTGRES_USER: pay_app
       POSTGRES_PASSWORD: sandbox_only_password
-      POSTGRES_DB: sofia_payments
+      POSTGRES_DB: sofia_pay
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "payments_app"]
+      test: ["CMD", "pg_isready", "-U", "pay_app"]
       interval: 3s
       retries: 20
 
@@ -24,11 +24,11 @@ services:
       ERP_EVENTS_SECRET: ${ERP_EVENTS_SECRET}
       PYTHONPATH: /repo/shared/python
       PYTHONUNBUFFERED: "1"
-    command: ["python", "sofia-payments/sandbox/receiver.py"]
+    command: ["python", "sofia-pay/sandbox/receiver.py"]
 
-  payments:
+  pay:
     image: python:3.13-slim
-    working_dir: /repo/sofia-payments
+    working_dir: /repo/sofia-pay
     volumes:
       - "../..:/repo:ro"
       - "state:/state"
@@ -38,7 +38,7 @@ services:
     ports: ["127.0.0.1:8101:8101"]
     environment:
       ENVIRONMENT: development
-      DATABASE_URL: postgresql+asyncpg://payments_app:sandbox_only_password@db:5432/sofia_payments
+      DATABASE_URL: postgresql+asyncpg://pay_app:sandbox_only_password@db:5432/sofia_pay
       PUBLIC_BASE_URL: http://localhost:8101
       MP_ENVIRONMENT: test
       MP_TEST_ACCESS_TOKEN: ${MP_TEST_ACCESS_TOKEN}

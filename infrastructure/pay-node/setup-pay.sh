@@ -1,11 +1,11 @@
 #!/bin/bash
 # =============================================================================
-# pay-01: usuario del sistema, base PostgreSQL y /etc/sofia/payments.env. Idempotente: se puede repetir.
+# pay-01: usuario del sistema, base PostgreSQL y /etc/sofia/pay.env. Idempotente: se puede repetir.
 #
 #   bash infrastructure/pay-node/setup-pay.sh
 #
-# La contraseña de la base se genera aquí y queda solo en payments.env y en el rol de PostgreSQL (solo 127.0.0.1).
-# Un payments.env existente no se pisa: solo se completa lo que falte.
+# La contraseña de la base se genera aquí y queda solo en pay.env y en el rol de PostgreSQL (solo 127.0.0.1).
+# Un pay.env existente no se pisa: solo se completa lo que falte.
 # =============================================================================
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -21,7 +21,7 @@ install -d -m 0700 "$BACKUPS" /root/consumers
 id -u "$SERVICE_USER" >/dev/null 2>&1 || \
   useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
 if [ ! -f "$ENVFILE" ]; then
-  install -m 0600 -o "$SERVICE_USER" -g "$SERVICE_USER" "$HERE/payments.env.example" "$ENVFILE"
+  install -m 0600 -o "$SERVICE_USER" -g "$SERVICE_USER" "$HERE/pay.env.example" "$ENVFILE"
   log "Creado $ENVFILE desde el ejemplo"
 fi
 chown "$SERVICE_USER:$SERVICE_USER" "$ENVFILE" && chmod 0600 "$ENVFILE"

@@ -1,4 +1,4 @@
-"""Crea o consulta órdenes en el sandbox (se ejecuta dentro del contenedor `payments`).
+"""Crea o consulta órdenes en el sandbox (se ejecuta dentro del contenedor `pay`).
 
     python sandbox/order.py create 1.00          → crea una orden de S/ 1.00 y muestra el enlace de pago
     python sandbox/order.py get <payment_order_id>
@@ -28,7 +28,7 @@ def main() -> None:
         ref = "SBX-" + secrets.token_hex(4).upper()
         r = httpx.post(f"{BASE}/v1/payment-orders", headers=headers(True), timeout=30, json={
             "consumer_order_ref": ref, "product_code": "SOFIA_WEB", "organization_ref": "org_sandbox",
-            "concept": "Prueba sandbox SOFIA PAYMENTS", "currency": "PEN", "amount": amount,
+            "concept": "Prueba sandbox SOFIA PAY", "currency": "PEN", "amount": amount,
             "return_url": f"https://sofiaerp.com/mi-cuenta/pedidos/{ref}"})
     elif cmd == "get":
         r = httpx.get(f"{BASE}/v1/payment-orders/{sys.argv[2]}", headers=headers(), timeout=30)

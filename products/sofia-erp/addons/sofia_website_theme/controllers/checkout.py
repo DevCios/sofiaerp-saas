@@ -12,7 +12,7 @@ from werkzeug.exceptions import NotFound
 from odoo import http, _
 from odoo.http import request, Response
 
-from odoo.addons.sofia_payments_client.tools.payments_api import PaymentsError
+from odoo.addons.sofia_pay_client.tools.payments_api import PaymentsError
 
 _logger = logging.getLogger(__name__)
 
@@ -252,7 +252,7 @@ class SofiaCheckoutController(http.Controller):
                 except Exception as ex:
                     _logger.warning("No se pudo registrar lead en CRM: %s", ex)
 
-            # 4a. Cobro por SOFIA PAYMENTS (pay-01, ADR-018) si está configurado: Odoo no usa el token de Mercado
+            # 4a. Cobro por SOFIA PAY (pay-01, ADR-018) si está configurado: Odoo no usa el token de Mercado
             #     Pago. El ERP se aprovisiona solo al llegar el evento firmado del pago aprobado (importe verificado).
             PaymentOrder = request.env['sofia.payment.order'].sudo()
             if PaymentOrder._sofia_enabled():
@@ -261,7 +261,7 @@ class SofiaCheckoutController(http.Controller):
                     'company_name': company_name or client_name, 'email': email,
                 })
 
-            # 4b. Flujo anterior (se retira cuando SOFIA PAYMENTS esté en producción)
+            # 4b. Flujo anterior (se retira cuando SOFIA PAY esté en producción)
             # Consultar credenciales de Mercado Pago (desde Odoo payment.provider, ir.config_parameter o ENV)
             def _icp(key, default=''):
                 rec = request.env['ir.config_parameter'].sudo().search([('key', '=', key)], limit=1)
@@ -374,7 +374,7 @@ class SofiaCheckoutController(http.Controller):
                 'message': str(e)
             }
 
-    # --- SOFIA PAYMENTS ---------------------------------------------------------------------------------------------
+    # --- SOFIA PAY ---------------------------------------------------------------------------------------------
     def _sofia_start_checkout(self, PaymentOrder, partner, sale_order, amount_total, data):
         if not data['subdomain'] or not data['email']:
             return {'status': 'error', 'message': _("Indica el subdominio y el correo del administrador.")}
@@ -392,19 +392,19 @@ class SofiaCheckoutController(http.Controller):
                 'payload': data,
             }, base_url, product_code='SOFIA-ERP', organization_ref='partner-%s' % partner.id)
         except PaymentsError as exc:
-            _logger.error("SOFIA ERP: SOFIA PAYMENTS no creó la orden de pago: %s", exc)
+            _logger.error("SOFIA ERP: SOFIA PAY no creó la orden de pago: %s", exc)
             return {'status': 'error',
                     'message': _("No pudimos iniciar el pago en este momento. No se realizó ningún cobro; "
                                  "intenta nuevamente en unos minutos.")}
         tokens = list(request.session.get(SESSION_TOKENS_KEY) or [])[-4:]
         request.session[SESSION_TOKENS_KEY] = tokens + [order.access_token]
-        _logger.info("SOFIA ERP: orden %s creada en SOFIA PAYMENTS (%s)", order.name, order.payment_order_id)
-        return {'status': 'success', 'provider': 'sofia_payments', 'redirect_url': order.checkout_url,
+        _logger.info("SOFIA ERP: orden %s creada en SOFIA PAY (%s)", order.name, order.payment_order_id)
+        return {'status': 'success', 'provider': 'sofia_pay', 'redirect_url': order.checkout_url,
                 'reference': order.name}
 
     def _sofia_checkout_result(self, ref):
-        """Resultado de una compra por SOFIA PAYMENTS. Nunca activa nada por parámetros de la URL: solo muestra el
-        estado que confirmó PAYMENTS (por evento firmado o por consulta)."""
+        """Resultado de una compra por SOFIA PAY. Nunca activa nada por parámetros de la URL: solo muestra el
+        estado que confirmó SOFIA PAY (por evento firmado o por consulta)."""
         order = request.env['sofia.payment.order'].sudo().search(
             [('name', '=', (ref or '')[:40]), ('purpose', '=', 'erp_subscription')], limit=1)
         if not order:

@@ -1,9 +1,9 @@
 #!/bin/sh
-# SOFIA PAYMENTS real (SQLite) para la prueba: cuenta de Mercado Pago simulado y consumidor "erp" (checkout de
+# SOFIA PAY real (SQLite) para la prueba: cuenta de Mercado Pago simulado y consumidor "erp" (checkout de
 # sofiaerp.com en Odoo). La clave y el secreto del consumidor quedan en /shared, como haría add-consumer.sh.
 set -eu
 export PYTHONPATH=/repo/shared/python PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-cd /repo/sofia-payments
+cd /repo/sofia-pay
 pip install -q --root-user-action=ignore --disable-pip-version-check -r requirements-dev.txt
 alembic upgrade head
 python -m app.cli bootstrap-provider --environment test --credentials-ref MP_TEST --label "Mercado Pago simulado"

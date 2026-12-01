@@ -1,4 +1,4 @@
-"""Rutas HTTP de SOFIA PAYMENTS."""
+"""Rutas HTTP de SOFIA PAY."""
 import hashlib
 import html
 import json
@@ -17,7 +17,7 @@ from app.models import ConsumerApp, PaymentOrder, PaymentProvider, Transaction, 
 from app.providers import ProviderError
 from app.schemas import PaymentOrderCreate, PaymentOrderOut, RefundCreate, RefundOut, TransactionOut
 
-_logger = logging.getLogger("sofia.payments.api")
+_logger = logging.getLogger("sofia.pay.api")
 router = APIRouter()
 
 

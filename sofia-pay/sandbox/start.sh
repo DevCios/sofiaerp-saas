@@ -23,5 +23,5 @@ if [ ! -f /state/bootstrapped ]; then
   echo ">> Consumidor 'erp' creado (clave guardada en el volumen del sandbox)."
 fi
 
-echo ">> SOFIA PAYMENTS sandbox en http://localhost:8101"
+echo ">> SOFIA PAY sandbox en http://localhost:8101"
 exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8101 --workers 1

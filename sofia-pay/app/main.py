@@ -1,4 +1,4 @@
-"""Aplicación FastAPI de SOFIA PAYMENTS. En core-01 corre con uvicorn (1 worker) detrás de nginx."""
+"""Aplicación FastAPI de SOFIA PAY. En core-01 corre con uvicorn (1 worker) detrás de nginx."""
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -34,7 +34,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, reg
             message = "Configuración insegura o incompleta: " + "; ".join(problems)
             if settings.is_production:
                 raise RuntimeError(message)        # falla cerrado en producción (mismo criterio que ADR-015)
-            logging.getLogger("sofia.payments").warning(message)
+            logging.getLogger("sofia.pay").warning(message)
 
         stop = asyncio.Event()
         worker = None
@@ -50,7 +50,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, reg
             await http.aclose()
             await db.engine.dispose()
 
-    app = FastAPI(title="SOFIA PAYMENTS", version="0.1.0", lifespan=lifespan,
+    app = FastAPI(title="SOFIA PAY", version="0.1.0", lifespan=lifespan,
                   docs_url=None if settings.is_production else "/docs", redoc_url=None, openapi_url=
                   None if settings.is_production else "/openapi.json")
     app.state.settings = settings

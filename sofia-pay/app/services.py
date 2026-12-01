@@ -1,4 +1,4 @@
-"""Lógica de SOFIA PAYMENTS. El webhook solo registra; todo cambio de estado pasa por apply_transaction, que siempre
+"""Lógica de SOFIA PAY. El webhook solo registra; todo cambio de estado pasa por apply_transaction, que siempre
 parte de datos leídos de la API oficial de Mercado Pago (nunca del navegador ni del cuerpo del webhook)."""
 import hashlib
 import json
@@ -19,7 +19,7 @@ from app.providers import CheckoutRequest, PaymentProviderInterface, ProviderTra
 from app.state import EVENT_FOR_STATUS, can_transition, map_provider_status, order_status_from_transaction
 from sofia_common.ids import new_id
 
-_logger = logging.getLogger("sofia.payments")
+_logger = logging.getLogger("sofia.pay")
 
 
 class ConflictError(Exception):
@@ -192,7 +192,7 @@ async def apply_transaction(session: AsyncSession, ptx: ProviderTransaction, set
     attempt = (await session.execute(select(PaymentAttempt).where(
         PaymentAttempt.external_reference == reference))).scalar_one_or_none()
     if attempt is None:
-        # Pago de la misma cuenta que no pertenece a SOFIA PAYMENTS (otras integraciones conviven, ADR-018 § 9)
+        # Pago de la misma cuenta que no pertenece a SOFIA PAY (otras integraciones conviven, ADR-018 § 9)
         _logger.info("Pago %s con referencia ajena %r: se ignora.", ptx.provider_payment_id, reference)
         return "unknown_reference"
 

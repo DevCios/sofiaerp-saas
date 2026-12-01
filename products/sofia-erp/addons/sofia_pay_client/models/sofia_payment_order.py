@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Orden de pago local de Odoo frente a SOFIA PAYMENTS (ADR-018).
+"""Orden de pago local de Odoo frente a SOFIA PAY (ADR-018).
 
-El pedido es de Odoo; el pago es de PAYMENTS. Odoo nunca habla con Mercado Pago ni guarda su token: crea la orden en
-PAYMENTS, redirige al checkout y solo da por pagado lo que llega en un **evento firmado** con el mismo importe y
-moneda, o lo que PAYMENTS confirma al consultarlo (respaldo). Lo que hay que hacer al cobrar (por ejemplo, aprovisionar
+El pedido es de Odoo; el pago es de SOFIA PAY. Odoo nunca habla con Mercado Pago ni guarda su token: crea la orden en
+SOFIA PAY, redirige al checkout y solo da por pagado lo que llega en un **evento firmado** con el mismo importe y
+moneda, o lo que SOFIA PAY confirma al consultarlo (respaldo). Lo que hay que hacer al cobrar (por ejemplo, aprovisionar
 un ERP) lo implementa cada addon en `_sofia_on_paid`, con reintentos por cron y una sola ejecución exitosa.
 """
 import logging
@@ -30,7 +30,7 @@ def _money(value):
 
 class SofiaPaymentOrder(models.Model):
     _name = "sofia.payment.order"
-    _description = "Orden de pago en SOFIA PAYMENTS"
+    _description = "Orden de pago en SOFIA PAY"
     _order = "id desc"
 
     name = fields.Char("Referencia", required=True, readonly=True, copy=False, index=True)
@@ -47,7 +47,7 @@ class SofiaPaymentOrder(models.Model):
     partner_id = fields.Many2one("res.partner", readonly=True)
     sale_order_id = fields.Many2one("sale.order", readonly=True)
     payload = fields.Json("Datos del pedido", readonly=True)
-    payment_order_id = fields.Char("Orden en PAYMENTS (po_…)", readonly=True, copy=False, index=True)
+    payment_order_id = fields.Char("Orden en SOFIA PAY (po_…)", readonly=True, copy=False, index=True)
     checkout_url = fields.Char(readonly=True, copy=False)
     provider_payment_id = fields.Char("Pago en Mercado Pago", readonly=True, copy=False)
     paid_at = fields.Datetime(readonly=True, copy=False)
@@ -57,14 +57,14 @@ class SofiaPaymentOrder(models.Model):
                                       ("error", "Error (revisar)")], default="none", readonly=True, index=True)
     process_attempts = fields.Integer(readonly=True)
     process_error = fields.Text(readonly=True)
-    # Enlace de la página de resultado con el navegador que compró (nunca se envía a PAYMENTS)
+    # Enlace de la página de resultado con el navegador que compró (nunca se envía a SOFIA PAY)
     access_token = fields.Char(readonly=True, copy=False, groups="base.group_system")
     # Dato que se muestra UNA sola vez al comprador (p. ej. contraseña temporal) y se borra al mostrarlo o a las 24 h
     secret_once = fields.Char(readonly=True, copy=False, groups="base.group_system")
     secret_set_at = fields.Datetime(readonly=True, copy=False)
 
     _name_unique = models.Constraint("unique(name)", "La referencia de la orden de pago debe ser única.")
-    _payment_order_unique = models.Constraint("unique(payment_order_id)", "Esa orden de PAYMENTS ya está vinculada.")
+    _payment_order_unique = models.Constraint("unique(payment_order_id)", "Esa orden de SOFIA PAY ya está vinculada.")
 
     # --- configuración --------------------------------------------------------------------------------------------
     @api.model
@@ -89,10 +89,10 @@ class SofiaPaymentOrder(models.Model):
     # --- creación -------------------------------------------------------------------------------------------------
     @api.model
     def sofia_create_and_start(self, values, return_url_base, product_code, organization_ref):
-        """Crea la orden local y la orden en PAYMENTS. Devuelve el registro (con `checkout_url`).
+        """Crea la orden local y la orden en SOFIA PAY. Devuelve el registro (con `checkout_url`).
 
-        `return_url_base` es la URL https pública de este sitio (PAYMENTS solo acepta retornos a dominios autorizados).
-        Lanza PaymentsError si PAYMENTS no la crea: el comprador ve un error, nunca un "pago" falso.
+        `return_url_base` es la URL https pública de este sitio (SOFIA PAY solo acepta retornos a dominios autorizados).
+        Lanza PaymentsError si SOFIA PAY no la crea: el comprador ve un error, nunca un "pago" falso.
         """
         order = self.sudo().create({**values, "name": self._sofia_new_reference(),
                                     "access_token": secrets.token_urlsafe(32), "state": "draft"})
@@ -106,7 +106,7 @@ class SofiaPaymentOrder(models.Model):
 
     # --- eventos y consultas --------------------------------------------------------------------------------------
     def _sofia_apply(self, status, amount=None, currency=None, provider_payment_id=None, detail=None, source="evento"):
-        """Aplica un estado confirmado por PAYMENTS. Idempotente: repetir el mismo estado no cambia nada."""
+        """Aplica un estado confirmado por SOFIA PAY. Idempotente: repetir el mismo estado no cambia nada."""
         self.ensure_one()
         if status == "approved":
             if self.state == "paid":
@@ -154,15 +154,15 @@ class SofiaPaymentOrder(models.Model):
                                   detail=data.get("status_detail") or data.get("reason"))
 
     def sofia_refresh_from_payments(self):
-        """Respaldo si el evento no llegó: PAYMENTS es la fuente de verdad del pago."""
+        """Respaldo si el evento no llegó: SOFIA PAY es la fuente de verdad del pago."""
         for order in self.filtered(lambda o: o.state == "pending" and o.payment_order_id):
             try:
                 remote = self._sofia_api().get_order(order.payment_order_id)
             except PaymentsError as exc:
-                _logger.warning("Orden %s: no se pudo consultar PAYMENTS (%s)", order.name, exc)
+                _logger.warning("Orden %s: no se pudo consultar SOFIA PAY (%s)", order.name, exc)
                 continue
             if remote.get("consumer_order_ref") != order.name:
-                _logger.error("Orden %s: PAYMENTS devolvió otra referencia", order.name)
+                _logger.error("Orden %s: SOFIA PAY devolvió otra referencia", order.name)
                 continue
             approved = [t for t in remote.get("transactions") or [] if t.get("status") == "approved"]
             order._sofia_apply(remote.get("status"), amount=remote.get("amount"), currency=remote.get("currency"),
@@ -211,9 +211,9 @@ class SofiaPaymentOrder(models.Model):
 
 
 class SofiaPaymentEvent(models.Model):
-    """Eventos ya procesados: idempotencia por event_id (PAYMENTS entrega "al menos una vez")."""
+    """Eventos ya procesados: idempotencia por event_id (SOFIA PAY entrega "al menos una vez")."""
     _name = "sofia.payment.event"
-    _description = "Evento recibido de SOFIA PAYMENTS"
+    _description = "Evento recibido de SOFIA PAY"
     _order = "id desc"
 
     event_id = fields.Char(required=True, readonly=True, index=True)

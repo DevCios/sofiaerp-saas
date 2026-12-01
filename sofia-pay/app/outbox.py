@@ -17,7 +17,7 @@ from app.models import ConsumerApp, OutboxItem, PaymentAccount, PaymentEvent, Pa
 from app.providers import PaymentProviderInterface, ProviderError
 from sofia_common.signing import EVENT_ID_HEADER, sign
 
-_logger = logging.getLogger("sofia.payments.outbox")
+_logger = logging.getLogger("sofia.pay.outbox")
 BACKOFF_SECONDS = (60, 300, 1800, 7200, 21600, 43200)
 
 
@@ -67,7 +67,7 @@ async def deliver_event(session: AsyncSession, event_id: str, http: httpx.AsyncC
         raise ProviderError(f"Falta el secreto {consumer.webhook_secret_ref} del consumidor {consumer.code}")
     body = json.dumps({
         "event_id": event.id, "type": event.type, "occurred_at": event.occurred_at.isoformat(),
-        "source": "sofia-payments", "correlation_id": order.correlation_id, "data": event.data,
+        "source": "sofia-pay", "correlation_id": order.correlation_id, "data": event.data,
     }, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     headers = {"Content-Type": "application/json", EVENT_ID_HEADER: event.id, **sign(shared_secret, body)}
     try:

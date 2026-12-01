@@ -1,4 +1,4 @@
-"""Administración por consola en core-01 (como el usuario `payments`):
+"""Administración por consola en pay-01 (como el usuario `sofiapay`; ver infrastructure/pay-node/pay-cli.sh):
 
     python -m app.cli bootstrap-provider --environment prod --credentials-ref MP_PROD --label "Cuenta SOFIA"
     python -m app.cli create-consumer --code erp --webhook-url https://sofiaerp.com/api/payments/events \
@@ -46,11 +46,11 @@ async def create_consumer(db: Database, code: str, webhook_url: str, secret_ref:
         await audit(session, "cli", "consumer.created", "consumer_app", code, after={"scopes": scopes, "hosts": hosts})
         await session.commit()
     print(f"Consumidor {code} creado. Clave de API (se muestra una sola vez):\n{key}")
-    print(f"Define {secret_ref} (>= 32 caracteres) en /etc/sofia/payments.env y el mismo valor en el receptor.")
+    print(f"Define {secret_ref} (>= 32 caracteres) en /etc/sofia/pay.env y el mismo valor en el receptor.")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="sofia-payments")
+    parser = argparse.ArgumentParser(prog="sofia-pay")
     sub = parser.add_subparsers(dest="command", required=True)
     p1 = sub.add_parser("bootstrap-provider")
     p1.add_argument("--environment", choices=["test", "prod"], required=True)

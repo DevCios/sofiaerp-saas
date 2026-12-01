@@ -1,6 +1,6 @@
 """Mercado Pago simulado para la prueba integral (solo biblioteca estándar).
 
-Implementa lo que usa SOFIA PAYMENTS de la API real: preferencias de Checkout Pro, consulta y búsqueda de pagos,
+Implementa lo que usa SOFIA PAY de la API real: preferencias de Checkout Pro, consulta y búsqueda de pagos,
 reembolsos y webhooks firmados con x-signature (HMAC-SHA256 de "id:<id>;request-id:<rid>;ts:<ts>;").
 El "comprador" se simula con GET /pagar/<preferencia>?estado=approved|rejected, que crea el pago y envía el webhook.
 """

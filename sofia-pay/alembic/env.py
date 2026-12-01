@@ -1,4 +1,4 @@
-"""Migraciones de SOFIA PAYMENTS (async, URL desde DATABASE_URL)."""
+"""Migraciones de SOFIA PAY (async, URL desde DATABASE_URL)."""
 import asyncio
 
 from alembic import context

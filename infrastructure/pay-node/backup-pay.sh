@@ -29,9 +29,9 @@ log "Backup local en $dir"
 if [ -n "${RCLONE_REMOTE:-}" ]; then
   archive="$BACKUPS/pay-$stamp.tar.age"
   tar -C "$BACKUPS" -cf - "$stamp" | age -r "$AGE_RECIPIENT" -o "$archive"
-  rclone copyto "$archive" "$RCLONE_REMOTE/payments/$(basename "$archive")"
+  rclone copyto "$archive" "$RCLONE_REMOTE/sofia-pay/$(basename "$archive")"
   rm -f "$archive"
-  log "Copia cifrada enviada a $RCLONE_REMOTE/payments/"
+  log "Copia cifrada enviada a $RCLONE_REMOTE/sofia-pay/"
 fi
 
 ls -1d "$BACKUPS"/2*/ 2>/dev/null | sort -r | tail -n +3 | while read -r old; do

@@ -1,4 +1,4 @@
-"""Esquema inicial de SOFIA PAYMENTS, congelado antes del primer despliegue (Fase 9).
+"""Esquema inicial de SOFIA PAY, congelado antes del primer despliegue (Fase 9).
 
 Generado con `alembic revision --autogenerate` contra PostgreSQL 17 vacío y revisado. Ya no depende de los modelos:
 cada cambio posterior va en una revisión nueva. `alembic check` en el CI verifica que modelos y migraciones coincidan.
@@ -218,8 +218,8 @@ def upgrade() -> None:
         # Auditoría de solo inserción para el rol de la aplicación (el rol se crea al instalar core-01)
         op.execute("""
             DO $$ BEGIN
-              IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'payments_app') THEN
-                REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM payments_app;
+              IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pay_app') THEN
+                REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM pay_app;
               END IF;
             END $$;
         """)
