@@ -338,7 +338,7 @@
                                             <li><i class="fa fa-check"></i> <span>Notas de Crédito y Débito</span></li>
                                             <li><i class="fa fa-check"></i> <span>Punto de Venta básico para mostrador</span></li>
                                             <li><i class="fa fa-check"></i> <span>Catálogo de productos y clientes</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Subdominio seguro <code>tuempresa.hazte.app</code></span></li>
+                                            <li><i class="fa fa-check"></i> <span>Subdominio seguro <code>tuempresa.sofiaerp.com</code></span></li>
                                         </ul>
                                     </div>
                                     <a href="/checkout?plan=emprendedor" class="odoo-btn-plan-secondary btn-plan-action" data-plan="emprendedor">

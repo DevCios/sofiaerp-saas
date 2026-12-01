@@ -1,5 +1,5 @@
 """
-Pruebas del resolvedor de dominios (ADR-017): <slug>.hazte.app para clientes, dominios legacy en
+Pruebas del resolvedor de dominios (ADR-017): <slug>.sofiaerp.com para clientes, dominios legacy en
 transición y nombres reservados que nunca puede tomar un tenant.
 """
 import pytest
@@ -11,15 +11,15 @@ from app.services.domain_service import DomainService
 @pytest.fixture(autouse=True)
 def _domains(monkeypatch):
     monkeypatch.setattr(domains.settings, "PLATFORM_DOMAIN", "sofiaerp.com")
-    monkeypatch.setattr(domains.settings, "TENANT_DOMAIN", "hazte.app")
-    monkeypatch.setattr(domains.settings, "LEGACY_TENANT_DOMAINS", "sofiaerp.com,erp.sofiaerp.com")
+    monkeypatch.setattr(domains.settings, "TENANT_DOMAIN", "sofiaerp.com")
+    monkeypatch.setattr(domains.settings, "LEGACY_TENANT_DOMAINS", "erp.sofiaerp.com")
 
 
-def test_tenant_subdomain_on_new_domain():
-    assert domains.slug_from_host("avantgarde.hazte.app") == "avantgarde"
-    assert domains.slug_from_host("Minera-Andina.HAZTE.app:443") == "minera-andina"
-    assert domains.tenant_url("avantgarde") == "https://avantgarde.hazte.app"
-    assert domains.tenant_url("avantgarde", "/web") == "https://avantgarde.hazte.app/web"
+def test_tenant_subdomain_on_primary_domain():
+    assert domains.slug_from_host("avantgarde.sofiaerp.com") == "avantgarde"
+    assert domains.slug_from_host("Minera-Andina.SOFIAERP.com:443") == "minera-andina"
+    assert domains.tenant_url("avantgarde") == "https://avantgarde.sofiaerp.com"
+    assert domains.tenant_url("avantgarde", "/web") == "https://avantgarde.sofiaerp.com/web"
 
 
 def test_legacy_domains_keep_resolving():
@@ -28,17 +28,18 @@ def test_legacy_domains_keep_resolving():
 
 
 def test_services_and_foreign_hosts_are_never_tenants():
-    for host in ("api.sofiaerp.com", "gateway.sofiaerp.com", "admin.hazte.app", "mail.hazte.app",
-                 "hazte.app", "erp.empresa.pe", "malicious-site.com", "avantgarde.hazte.app.evil.com",
-                 "a.b.hazte.app", "evilhazte.app", ""):
+    for host in ("api.sofiaerp.com", "gateway.sofiaerp.com", "admin.sofiaerp.com", "mail.sofiaerp.com",
+                 "pay.sofiaerp.com", "sofiaerp.com", "avantgarde.hazte.app", "erp.empresa.pe",
+                 "malicious-site.com", "avantgarde.sofiaerp.com.evil.com",
+                 "a.b.sofiaerp.com", "evilsofiaerp.com", ""):
         assert domains.slug_from_host(host) is None, host
 
 
 def test_changing_tenant_domain_is_only_configuration(monkeypatch):
     monkeypatch.setattr(domains.settings, "TENANT_DOMAIN", "nuevo-dominio.pe")
-    monkeypatch.setattr(domains.settings, "LEGACY_TENANT_DOMAINS", "hazte.app")
+    monkeypatch.setattr(domains.settings, "LEGACY_TENANT_DOMAINS", "sofiaerp.com")
     assert domains.slug_from_host("avantgarde.nuevo-dominio.pe") == "avantgarde"
-    assert domains.slug_from_host("avantgarde.hazte.app") == "avantgarde"
+    assert domains.slug_from_host("avantgarde.sofiaerp.com") == "avantgarde"
     assert domains.tenant_url("avantgarde") == "https://avantgarde.nuevo-dominio.pe"
 
 

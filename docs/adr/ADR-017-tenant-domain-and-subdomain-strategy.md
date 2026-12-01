@@ -1,7 +1,7 @@
-# ADR-017: Estrategia de dominios y subdominios (clientes en hazte.app)
+# ADR-017: Estrategia de dominios y subdominios (tenants en `*.sofiaerp.com`)
 
-- **Estado:** Aceptado
-- **Fecha:** 2026-11-30
+- **Estado:** Actualizado (2026-12-01 — subdominios de clientes unificados en `*.sofiaerp.com`; `hazte.app` retirado como dominio por defecto)
+- **Fecha:** 2026-11-30 (actualizado 2026-12-01)
 - **Relacionado:** ADR-004 (identidad OIDC/JWT), ADR-015 (dbfilter por cabecera), ADR-016 (endurecimiento)
 
 ## Contexto

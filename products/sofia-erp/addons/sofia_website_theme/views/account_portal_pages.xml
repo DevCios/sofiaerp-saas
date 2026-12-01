@@ -188,10 +188,10 @@
                                         <div class="col-lg-8">
                                             <h5 class="fw-bold text-dark mb-2">Conectar Dominio Propio (ej. erp.tuempresa.com)</h5>
                                             <p class="text-secondary small mb-2">
-                                                Disponible en planes <strong>Pyme Pro</strong> y <strong>Corporativo</strong>. Apunta un registro <code>CNAME</code> hacia <code>tuempresa.hazte.app</code> y verifica la propiedad con tu registro <code>TXT</code> en <code>_sofia-challenge</code> para emitir tu certificado SSL automático.
+                                                Disponible en planes <strong>Pyme Pro</strong> y <strong>Corporativo</strong>. Apunta un registro <code>CNAME</code> hacia <code>tuempresa.sofiaerp.com</code> y verifica la propiedad con tu registro <code>TXT</code> en <code>_sofia-challenge</code> para emitir tu certificado SSL automático.
                                             </p>
                                             <div class="small text-muted">
-                                                Tu subdominio base <code>tuempresa.hazte.app</code> siempre seguirá activo con certificado SSL Wildcard incluido.
+                                                Tu subdominio base <code>tuempresa.sofiaerp.com</code> siempre seguirá activo con certificado SSL Wildcard incluido.
                                             </div>
                                         </div>
                                         <div class="col-lg-4 text-lg-end">

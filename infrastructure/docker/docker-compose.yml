@@ -65,8 +65,8 @@ services:
       - ALLOWED_HOSTS=${ALLOWED_HOSTS:-https://api.sofiaerp.com,https://sofiaerp.com,https://admin.sofiaerp.com}
       - SOFIA_SUPERADMIN_EMAIL=${SOFIA_SUPERADMIN_EMAIL:-admin@sofiaerp.com}
       - PLATFORM_DOMAIN=${PLATFORM_DOMAIN:-sofiaerp.com}
-      - TENANT_DOMAIN=${TENANT_DOMAIN:-hazte.app}
-      - LEGACY_TENANT_DOMAINS=${LEGACY_TENANT_DOMAINS:-sofiaerp.com,erp.sofiaerp.com}
+      - TENANT_DOMAIN=${TENANT_DOMAIN:-sofiaerp.com}
+      - LEGACY_TENANT_DOMAINS=${LEGACY_TENANT_DOMAINS:-erp.sofiaerp.com}
       - SOFIA_SUPERADMIN_PASSWORD=${SOFIA_SUPERADMIN_PASSWORD:?SOFIA_SUPERADMIN_PASSWORD es obligatorio en .env}
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -205,7 +205,7 @@ services:
       - SOFIA_GATEWAY_URL=http://sunat-gateway-api:8010
       # Contraseña maestra de Odoo (gestor de bases). Vacía = aleatoria de un solo uso (ADR-016)
       - ODOO_MASTER_PASSWORD=${ODOO_MASTER_PASSWORD:-}
-      - SOFIA_TENANT_DOMAIN=${TENANT_DOMAIN:-hazte.app}
+      - SOFIA_TENANT_DOMAIN=${TENANT_DOMAIN:-sofiaerp.com}
       - MP_ACCESS_TOKEN=${MP_ACCESS_TOKEN:-}
       - MP_WEBHOOK_SECRET=${MP_WEBHOOK_SECRET:-}
       # SOFIA PAY en pay-01 (ADR-018). Con los tres definidos, sofiaerp.com y mercadowanka.com cobran por SOFIA PAY

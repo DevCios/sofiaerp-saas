@@ -26,8 +26,8 @@ SESSION_TOKENS_KEY = 'sofia_checkout_tokens'
 
 
 def _tenant_domain():
-    """Dominio de los ERPs de clientes (ADR-017): <slug>.hazte.app. Configurable con SOFIA_TENANT_DOMAIN."""
-    return (os.getenv('SOFIA_TENANT_DOMAIN') or 'hazte.app').strip().lower().strip('.')
+    """Dominio de los ERPs de clientes: <slug>.sofiaerp.com. Configurable con SOFIA_TENANT_DOMAIN."""
+    return (os.getenv('SOFIA_TENANT_DOMAIN') or 'sofiaerp.com').strip().lower().strip('.')
 
 MP_PREFERENCE_API = "https://api.mercadopago.com/checkout/preferences"
 

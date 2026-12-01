@@ -65,7 +65,7 @@ class TestDomainResolver(unittest.TestCase):
     def test_subdomain_pattern(self):
         from app.core.domains import slug_from_host
         self.assertEqual(slug_from_host("constructora.erp.sofiaerp.com"), "constructora")
-        self.assertEqual(slug_from_host("constructora.hazte.app"), "constructora")
+        self.assertEqual(slug_from_host("constructora.sofiaerp.com"), "constructora")
         self.assertIsNone(slug_from_host("external-site.com"))
 
     def test_token_generation(self):
