@@ -14,16 +14,47 @@
 # .app está en la lista HSTS preload: los navegadores solo aceptan HTTPS en este dominio.
 # ==============================================================================
 
-# hazte.app (raíz) -> sitio comercial
+# www.hazte.app -> hazte.app
 server {
     listen 443 ssl;
-    server_name hazte.app www.hazte.app;
+    server_name www.hazte.app;
 
     ssl_certificate /etc/letsencrypt/live/hazte.app/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/hazte.app/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
-    return 301 https://sofiaerp.com$request_uri;
+    return 301 https://hazte.app$request_uri;
+}
+
+# hazte.app (raíz) -> página estática "Ingresa a tu empresa" (nginx/static/hazte/index.html).
+# No consulta al control plane ni revela qué empresas existen: solo arma https://<slug>.hazte.app.
+server {
+    listen 443 ssl;
+    server_name hazte.app;
+
+    ssl_certificate /etc/letsencrypt/live/hazte.app/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/hazte.app/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    root /usr/share/nginx/sofia-static/hazte;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
+
+    location = / {
+        try_files /index.html =404;
+        expires -1;  # Cache-Control: no-cache sin anular los add_header del server
+    }
+
+    # Atajos de Odoo sin empresa (/web/login, /login, /odoo...) y cualquier otra ruta -> la página
+    location / {
+        return 302 /;
+    }
 }
 
 # <slug>.hazte.app -> ERP del cliente

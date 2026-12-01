@@ -39,6 +39,8 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      # Páginas estáticas propias (ej. hazte.app "Ingresa a tu empresa", ADR-017)
+      - ./nginx/static:/usr/share/nginx/sofia-static:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
     networks:
       - sofia-net-public
