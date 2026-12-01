@@ -83,7 +83,9 @@ nginx -t >/dev/null 2>&1 && nginx && ok "nginx acepta pay.sofiaerp.com" || fail 
 code() { curl -sk -o /dev/null -w '%{http_code}' --resolve pay.sofiaerp.com:443:127.0.0.1 "$@"; }
 [ "$(code https://pay.sofiaerp.com/v1/payment-orders/po_x)" = 403 ] && ok "API /v1/ cerrada a una IP que no está en la lista (403)" || fail "API abierta"
 [ "$(code -X POST https://pay.sofiaerp.com/webhooks/mercadopago)" != 403 ] && ok "webhook de Mercado Pago abierto (lo protege la firma)" || fail "webhook bloqueado"
-[ "$(code https://pay.sofiaerp.com/docs)" = 404 ] && ok "nada más se publica (/docs → 404)" || fail "/docs publicado"
+[ "$(code https://pay.sofiaerp.com/docs)" = 200 ] && ok "documentación pública de solo lectura activa (/docs → 200)" || fail "/docs no responde"
+[ "$(code https://pay.sofiaerp.com/openapi.json)" = 200 ] && ok "contrato OpenAPI disponible (/openapi.json → 200)" || fail "/openapi.json no responde"
+[ "$(code https://pay.sofiaerp.com/)" = 404 ] && ok "nada más se publica (/ → 404)" || fail "raíz publicada"
 printf 'allow 127.0.0.1;  # prueba\n' >> $NGINX_ALLOW && nginx -s reload && sleep 1
 [ "$(code https://pay.sofiaerp.com/v1/payment-orders/po_x)" = 401 ] && ok "desde una IP autorizada llega a la app y exige la clave (401)" || fail "API autorizada"
 

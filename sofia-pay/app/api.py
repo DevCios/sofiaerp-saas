@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import services
 from app.auth import authenticate, require_scope
+from app.docs_portal import DOCS_HTML
 from app.models import ConsumerApp, PaymentOrder, PaymentProvider, Transaction, WebhookEvent
 from app.providers import ProviderError
 from app.schemas import PaymentOrderCreate, PaymentOrderOut, RefundCreate, RefundOut, TransactionOut
@@ -235,6 +236,12 @@ def _page(title: str, message: str, back_url: str | None, refresh: bool = False)
             f"margin:16px}}a{{color:#017E84;font-weight:600}}</style></head><body><main>"
             f"<h1 style=\"font-size:20px\">{html.escape(title)}</h1><p>{html.escape(message)}</p>{link}"
             f"</main></body></html>")
+
+
+@router.get("/docs", response_class=HTMLResponse, include_in_schema=False)
+async def developer_docs():
+    """Portal de documentación pública de solo lectura (Odoo 20 Design System)."""
+    return HTMLResponse(DOCS_HTML)
 
 
 @router.get("/health")

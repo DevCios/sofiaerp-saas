@@ -51,8 +51,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None, reg
             await db.engine.dispose()
 
     app = FastAPI(title="SOFIA PAY", version="0.1.0", lifespan=lifespan,
-                  docs_url=None if settings.is_production else "/docs", redoc_url=None, openapi_url=
-                  None if settings.is_production else "/openapi.json")
+                  docs_url="/swagger", redoc_url=None, openapi_url="/openapi.json")
     app.state.settings = settings
     app.state.db = db
     app.state.registry = registry

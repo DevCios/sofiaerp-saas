@@ -69,3 +69,13 @@ async def test_refunds_require_scope(app_ctx):
 async def test_health(app_ctx):
     r = await app_ctx["client"].get("/health")
     assert r.status_code == 200 and r.json() == {"status": "ok"}
+
+
+async def test_public_developer_docs_and_openapi(app_ctx):
+    c = app_ctx["client"]
+    docs = await c.get("/docs")
+    assert docs.status_code == 200
+    assert "SOFIA PAY" in docs.text and "X-Sofia-Signature" in docs.text
+    spec = await c.get("/openapi.json")
+    assert spec.status_code == 200
+    assert "/v1/payment-orders" in spec.json()["paths"]
