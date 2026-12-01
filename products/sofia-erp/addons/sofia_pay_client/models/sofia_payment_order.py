@@ -12,6 +12,8 @@ import string
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
+from psycopg2 import OperationalError
+
 from odoo import api, fields, models
 
 from ..tools.payments_api import PaymentsApi, PaymentsError, settings_from_env
@@ -180,6 +182,9 @@ class SofiaPaymentOrder(models.Model):
                 with self.env.cr.savepoint():
                     order._sofia_on_paid()
                 order.write({"process_state": "done", "process_error": False})
+            except OperationalError:
+                # Dejar que Odoo reintente automáticamente ante SerializationFailure (concurrencia webhook + retorno)
+                raise
             except Exception as exc:  # noqa: BLE001 — se registra y se reintenta por cron
                 attempts = order.process_attempts + 1
                 order.write({"process_attempts": attempts, "process_error": str(exc)[:2000],
