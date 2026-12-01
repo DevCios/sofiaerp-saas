@@ -1,5 +1,5 @@
 #!/bin/bash
-# Valida pay-01 en Debian 13 real (sin systemd ni servidor): paquetes, PostgreSQL, setup, despliegue con
+# Valida pay-01 en Debian 13 o Ubuntu 24.04 reales (sin systemd ni servidor): paquetes, PostgreSQL, setup, despliegue con
 # migraciones, cuenta de Mercado Pago, alta de consumidores, lista de IP de la API en nginx, /health, backup
 # cifrado con age, prueba de restauración, vuelta atrás, monitoreo y unidades de systemd.
 #   docker run --rm -v "$PWD:/repo:ro" debian:trixie bash /repo/infrastructure/pay-node/tests/validate.sh
@@ -9,7 +9,7 @@ fail() { echo "FALLA: $*"; exit 1; }
 ok() { echo "OK    $*"; }
 apt-get update -q >/dev/null
 
-echo "== 1. Paquetes de bootstrap.sh en Debian 13"
+echo "== 1. Paquetes de bootstrap.sh en $(. /etc/os-release; echo "$PRETTY_NAME")"
 pkgs=$(sed -n '/apt-get install -y -q/,/^psql --version/p' /repo/infrastructure/pay-node/bootstrap.sh | grep -v 'psql --version' \
   | tr -d '\\' | sed 's/apt-get install -y -q --no-install-recommends//' | tr -s ' \n' ' ')
 apt-get install -s -y $pkgs >/tmp/sim.log 2>&1 || { tail -20 /tmp/sim.log; fail "algún paquete no existe"; }
@@ -32,7 +32,7 @@ git clone -q /tmp/src /opt/sofia/repo
 P=/opt/sofia/repo/infrastructure/pay-node
 . $P/lib.sh
 
-echo "== 3. PostgreSQL 17 con la configuración de pay-01"
+echo "== 3. PostgreSQL con la configuración de pay-01"
 pgver=$(ls /etc/postgresql | sort -V | tail -1)
 install -d /etc/postgresql/$pgver/main/conf.d
 cp $P/templates/postgresql-pay.conf /etc/postgresql/$pgver/main/conf.d/90-sofia.conf

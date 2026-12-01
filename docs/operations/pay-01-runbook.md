@@ -21,7 +21,11 @@
 
 ## 1. 🔒 Crear el servidor
 
-Linode 1 GB (Nanode), Debian 13, solo tu clave SSH. Anotar IPv4/IPv6. **Vuelta atrás:** borrar el Linode.
+Linode 1 GB (Nanode), **Debian 13 o Ubuntu 24.04** (ambos validados), solo tu clave SSH. Anotar IPv4/IPv6.
+**Vuelta atrás:** borrar el Linode.
+
+> **Cómo ejecutar este runbook:** un comando a la vez, revisando su salida antes del siguiente. Todo lo que va entre
+> `<` y `>` es un ejemplo que hay que reemplazar por el valor real (sin los signos). No pegar bloques enteros.
 
 ## 2. Instalar la base
 

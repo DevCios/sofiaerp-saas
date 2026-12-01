@@ -148,6 +148,9 @@ jobs:
       - name: Validar pay-01 en Debian 13 (base, despliegue, consumidores, lista de IP, backups cifrados, restauración, vuelta atrás y monitoreo)
         run: docker run --rm -v "$PWD:/repo:ro" debian:trixie bash /repo/infrastructure/pay-node/tests/validate.sh
 
+      - name: Validar pay-01 en Ubuntu 24.04 (PostgreSQL 16, nginx 1.24)
+        run: docker run --rm -v "$PWD:/repo:ro" ubuntu:24.04 bash /repo/infrastructure/pay-node/tests/validate.sh
+
   test-erp-checkout-pay:
     name: Checkout de sofiaerp.com cobrado por SOFIA PAY (Odoo 20 real)
     runs-on: ubuntu-latest
