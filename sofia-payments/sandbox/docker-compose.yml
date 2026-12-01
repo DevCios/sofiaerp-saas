@@ -1,0 +1,56 @@
+# Sandbox local de SOFIA PAYMENTS contra Mercado Pago (credenciales de PRUEBA). Solo para la PC de desarrollo.
+#   docker compose -f sofia-payments/sandbox/docker-compose.yml --env-file sofia-payments/sandbox/.env.sandbox up
+# Puertos solo en 127.0.0.1: nada queda expuesto a la red.
+name: sofia-payments-sandbox
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: payments_app
+      POSTGRES_PASSWORD: sandbox_only_password
+      POSTGRES_DB: sofia_payments
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "payments_app"]
+      interval: 3s
+      retries: 20
+
+  receiver:
+    # Simula a un producto consumidor (por ejemplo, el checkout de sofiaerp.com): recibe los eventos y verifica su firma HMAC
+    image: python:3.13-slim
+    working_dir: /repo
+    volumes: ["../..:/repo:ro"]
+    environment:
+      ERP_EVENTS_SECRET: ${ERP_EVENTS_SECRET}
+      PYTHONPATH: /repo/shared/python
+      PYTHONUNBUFFERED: "1"
+    command: ["python", "sofia-payments/sandbox/receiver.py"]
+
+  payments:
+    image: python:3.13-slim
+    working_dir: /repo/sofia-payments
+    volumes:
+      - "../..:/repo:ro"
+      - "state:/state"
+    depends_on:
+      db: { condition: service_healthy }
+      receiver: { condition: service_started }
+    ports: ["127.0.0.1:8101:8101"]
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+asyncpg://payments_app:sandbox_only_password@db:5432/sofia_payments
+      PUBLIC_BASE_URL: http://localhost:8101
+      MP_ENVIRONMENT: test
+      MP_TEST_ACCESS_TOKEN: ${MP_TEST_ACCESS_TOKEN}
+      MP_TEST_WEBHOOK_SECRET: ${MP_TEST_WEBHOOK_SECRET:-sin-webhook-en-local}
+      ERP_EVENTS_SECRET: ${ERP_EVENTS_SECRET}
+      # Sin webhooks en local: se consulta a Mercado Pago 30 s después de crear la orden
+      PENDING_POLL_AFTER_SECONDS: "30"
+      OUTBOX_POLL_SECONDS: "2"
+      PYTHONPATH: /repo/shared/python
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    command: ["sh", "sandbox/start.sh"]
+
+volumes:
+  state:

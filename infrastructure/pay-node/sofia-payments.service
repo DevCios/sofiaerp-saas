@@ -1,0 +1,41 @@
+# /etc/systemd/system/sofia-payments.service — VPS exclusivo pay-01 (Debian 13, sin Docker). ADR-018 / ADR-019.
+[Unit]
+Description=SOFIA PAYMENTS (FastAPI)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=payments
+Group=payments
+WorkingDirectory=/opt/sofia/sofia-payments
+EnvironmentFile=/etc/sofia/payments.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/sofia/venvs/payments/bin/uvicorn app.main:create_app --factory \
+    --host 127.0.0.1 --port 8101 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header
+Restart=on-failure
+RestartSec=5
+
+# Límites: aunque el servicio está solo en pay-01, un fallo no puede agotar la memoria del servidor
+MemoryMax=300M
+TasksMax=64
+
+# Endurecimiento
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+ReadOnlyPaths=/opt/sofia/sofia-payments /opt/sofia/venvs/payments
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+# /etc/systemd/system/sofia-pay-backup.service — pay-01: backup de la base de pagos y /etc/sofia
+[Unit]
+Description=SOFIA pay-01: backup de la base de pagos y /etc/sofia
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/sofia/repo/infrastructure/pay-node/backup-pay.sh
+Nice=10

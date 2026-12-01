@@ -1,0 +1,10 @@
+# /etc/systemd/system/sofia-pay-check.timer — cada 5 minutos
+[Unit]
+Description=SOFIA pay-01: monitoreo cada 5 minutos
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,300 @@
+openapi: 3.1.0
+info:
+  title: SOFIA PAYMENTS API
+  version: 0.1.0-diseno
+  summary: Órdenes de pago para todos los productos del ecosistema SOFIA (ADR-018).
+  description: |
+    Contrato de diseño de la Fase 1. SOFIA PAYMENTS confirma el resultado financiero; el producto consumidor decide
+    qué activar. Importes como texto decimal con 2 decimales; monedas ISO 4217 (MVP: PEN).
+
+    Autenticación de productos: cabecera `Authorization: Bearer <api_key>` de la `consumer_app`.
+    Toda creación exige `Idempotency-Key` (misma clave + mismo cuerpo → misma respuesta; misma clave + otro cuerpo → 409).
+servers:
+  - url: https://pagos.sofiaerp.com
+    description: Producción
+  - url: https://pagos-staging.sofiaerp.com
+    description: Staging (credenciales de prueba de Mercado Pago)
+security:
+  - consumerApiKey: []
+tags:
+  - name: Órdenes de pago
+  - name: Reembolsos
+  - name: Conciliación
+  - name: Webhooks de proveedores
+  - name: Salud
+paths:
+  /v1/payment-orders:
+    post:
+      tags: [Órdenes de pago]
+      operationId: createPaymentOrder
+      summary: Crear una orden de pago y su checkout
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentOrderCreate' }
+      responses:
+        '201':
+          description: Orden creada (o la misma orden, si se repite la clave de idempotencia)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrder' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: La clave de idempotencia o `consumer_order_ref` ya existe con otro contenido
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502':
+          description: El proveedor de pagos no respondió; reintentar con la misma clave de idempotencia
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/payment-orders/{payment_order_id}:
+    get:
+      tags: [Órdenes de pago]
+      operationId: getPaymentOrder
+      summary: Consultar el estado de una orden de pago (respaldo de las notificaciones)
+      parameters:
+        - $ref: '#/components/parameters/PaymentOrderId'
+      responses:
+        '200':
+          description: Orden con sus transacciones
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrder' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/payment-orders/{payment_order_id}/attempts:
+    post:
+      tags: [Órdenes de pago]
+      operationId: createPaymentAttempt
+      summary: Nuevo intento de pago (tras un rechazo o un checkout vencido) sin duplicar la orden
+      parameters:
+        - $ref: '#/components/parameters/PaymentOrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Nuevo `checkout_url`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrder' }
+        '409':
+          description: La orden ya está aprobada, reembolsada o cancelada
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/payment-orders/{payment_order_id}/cancel:
+    post:
+      tags: [Órdenes de pago]
+      operationId: cancelPaymentOrder
+      summary: Cancelar una orden pendiente (por ejemplo, el cliente abandona la compra)
+      parameters:
+        - $ref: '#/components/parameters/PaymentOrderId'
+      responses:
+        '200':
+          description: Orden cancelada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentOrder' }
+        '409':
+          description: La orden ya no está pendiente
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/payment-orders/{payment_order_id}/refunds:
+    post:
+      tags: [Reembolsos]
+      operationId: createRefund
+      summary: Solicitar un reembolso total o parcial
+      description: Solo consumidores con el permiso `refunds:write` o personal interno con rol `payments_admin` y MFA.
+      parameters:
+        - $ref: '#/components/parameters/PaymentOrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefundCreate' }
+      responses:
+        '201':
+          description: Reembolso registrado (su estado final llega por evento)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Refund' }
+        '409':
+          description: La orden no está aprobada o el importe supera lo reembolsable
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/reconciliation:
+    get:
+      tags: [Conciliación]
+      operationId: listReconciliation
+      summary: Líneas de conciliación y diferencias en un rango de fechas (uso interno)
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: until, in: query, required: true, schema: { type: string, format: date } }
+        - name: result
+          in: query
+          schema: { type: string, enum: [matched, missing_local, missing_provider, amount_mismatch] }
+      responses:
+        '200':
+          description: Líneas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReconciliationRecord' }
+  /webhooks/mercadopago:
+    post:
+      tags: [Webhooks de proveedores]
+      operationId: mercadoPagoWebhook
+      summary: Notificaciones de Mercado Pago (solo registra y responde)
+      description: |
+        Valida `x-signature` con el manifiesto `id:<data.id>;request-id:<x-request-id>;ts:<ts>;` y una ventana de
+        antigüedad de `ts`. Guarda el evento (único por `x-request-id`) y responde 200. La verificación contra
+        `GET /v1/payments/{id}` y los cambios de estado ocurren en la outbox.
+      security: []
+      parameters:
+        - { name: x-signature, in: header, required: true, schema: { type: string } }
+        - { name: x-request-id, in: header, required: true, schema: { type: string } }
+        - { name: data.id, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Recibido (también si ya se había procesado) }
+        '401': { description: Firma inválida o vencida }
+  /health:
+    get:
+      tags: [Salud]
+      operationId: health
+      security: []
+      summary: Estado del servicio y de su base de datos (sin datos sensibles)
+      responses:
+        '200': { description: OK }
+        '503': { description: Degradado }
+components:
+  securitySchemes:
+    consumerApiKey:
+      type: http
+      scheme: bearer
+      description: Clave de API de la `consumer_app` (se guarda solo su hash).
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+    PaymentOrderId:
+      name: payment_order_id
+      in: path
+      required: true
+      schema: { type: string, pattern: '^po_[0-9A-Za-z]{20,32}$' }
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Money:
+      type: string
+      pattern: '^[0-9]{1,10}\.[0-9]{2}$'
+      examples: ['290.00']
+    Currency:
+      type: string
+      enum: [PEN]
+      description: MVP solo PEN; USD se habilita cuando se valide con Mercado Pago Perú.
+    PaymentStatus:
+      type: string
+      enum: [pending, approved, rejected, cancelled, refunded, disputed]
+    PaymentOrderCreate:
+      type: object
+      required: [consumer_order_ref, product_code, organization_ref, concept, currency, amount, return_url]
+      additionalProperties: false
+      properties:
+        consumer_order_ref: { type: string, maxLength: 64, description: Único por producto consumidor (p. ej. HZ-ORD-000123) }
+        product_code: { type: string, maxLength: 40, examples: [SOFIA_WEB] }
+        organization_ref: { type: string, maxLength: 64 }
+        customer_ref: { type: string, maxLength: 64 }
+        payer_email: { type: string, format: email, description: Opcional; se envía a Mercado Pago para precargar el checkout }
+        concept: { type: string, maxLength: 120 }
+        currency: { $ref: '#/components/schemas/Currency' }
+        amount: { $ref: '#/components/schemas/Money' }
+        return_url: { type: string, format: uri, description: Debe pertenecer a un dominio registrado para la consumer_app }
+        expires_in_minutes: { type: integer, minimum: 15, maximum: 4320, default: 1440 }
+        correlation_id: { type: string, maxLength: 64 }
+    PaymentOrder:
+      type: object
+      required: [id, status, consumer_order_ref, currency, amount, created_at]
+      properties:
+        id: { type: string, examples: [po_8Jz1qK3m2Xc9VbN0aLp4] }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        consumer_order_ref: { type: string }
+        product_code: { type: string }
+        organization_ref: { type: string }
+        concept: { type: string }
+        currency: { $ref: '#/components/schemas/Currency' }
+        amount: { $ref: '#/components/schemas/Money' }
+        amount_refunded: { $ref: '#/components/schemas/Money' }
+        checkout_url: { type: [string, 'null'], format: uri, description: Solo mientras está pendiente y no vencida }
+        expires_at: { type: string, format: date-time }
+        provider: { type: string, enum: [mercadopago] }
+        transactions:
+          type: array
+          items: { $ref: '#/components/schemas/Transaction' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Transaction:
+      type: object
+      properties:
+        id: { type: string }
+        provider_payment_id: { type: string }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        status_detail: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        fee_amount: { $ref: '#/components/schemas/Money' }
+        net_amount: { $ref: '#/components/schemas/Money' }
+        payment_method: { type: string, examples: [visa, yape, pagoefectivo_atm] }
+        approved_at: { type: [string, 'null'], format: date-time }
+    RefundCreate:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        amount: { $ref: '#/components/schemas/Money', description: Omitido = reembolso total }
+        reason: { type: string, maxLength: 200 }
+    Refund:
+      type: object
+      properties:
+        id: { type: string }
+        payment_order_id: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        status: { type: string, enum: [requested, approved, rejected] }
+        created_at: { type: string, format: date-time }
+    ReconciliationRecord:
+      type: object
+      properties:
+        provider_line_id: { type: string }
+        transaction_id: { type: [string, 'null'] }
+        settlement_date: { type: string, format: date }
+        gross: { $ref: '#/components/schemas/Money' }
+        fee: { $ref: '#/components/schemas/Money' }
+        net: { $ref: '#/components/schemas/Money' }
+        result: { type: string, enum: [matched, missing_local, missing_provider, amount_mismatch] }
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        correlation_id: { type: string }

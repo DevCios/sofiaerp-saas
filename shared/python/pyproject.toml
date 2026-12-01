@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sofia-common"
+version = "0.1.0"
+description = "Piezas compartidas de los servicios SOFIA: firma de eventos e identificadores (ADR-016, ADR-019)"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["sofia_common*"]

@@ -1,0 +1,11 @@
+# /etc/systemd/system/sofia-pay-backup.timer — todos los días 03:15, con margen aleatorio
+[Unit]
+Description=SOFIA pay-01: backup diario
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

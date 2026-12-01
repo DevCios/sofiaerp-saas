@@ -1,0 +1,10 @@
+# /etc/systemd/system/sofia-pay-restore-test.timer — el día 2 de cada mes, después del backup
+[Unit]
+Description=SOFIA pay-01: prueba de restauración mensual
+
+[Timer]
+OnCalendar=*-*-02 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

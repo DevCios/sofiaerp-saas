@@ -1,0 +1,9 @@
+# /etc/systemd/system/sofia-pay-check.service — monitoreo ligero de pay-01 (configuración en /etc/sofia/check.env)
+[Unit]
+Description=SOFIA pay-01: comprobaciones y alertas
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/sofia/repo/infrastructure/pay-node/check-pay.sh
+# Un problema detectado no es un fallo de la unidad (si no, la propia unidad aparecería como fallida)
+SuccessExitStatus=1

@@ -1,0 +1,8 @@
+# Scripts que se ejecutan en Linux: siempre LF, aunque se clonen en Windows
+*.sh text eol=lf
+*.service text eol=lf
+infrastructure/web-node/** text eol=lf
+infrastructure/core-node/** text eol=lf
+sofia-web/theme/** text eol=lf
+sofia-web/connector/** text eol=lf
+sofia-web/tests/** text eol=lf
