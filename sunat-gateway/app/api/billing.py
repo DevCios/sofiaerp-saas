@@ -972,7 +972,7 @@ async def create_billing_checkout(
             "failure": f"{base}/?billing=failure",
         },
         "auto_return": "approved",
-        "notification_url": f"{base}/api/v1/billing/mp-webhook",
+        "notification_url": f"{base}/api/v1/billing/mp-webhook?source_news=webhooks",
         "statement_descriptor": "API SUNAT",
     }
 

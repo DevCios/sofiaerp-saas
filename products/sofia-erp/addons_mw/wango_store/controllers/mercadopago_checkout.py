@@ -212,7 +212,38 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
                 and paid_amount + 0.05 >= expected_amount
             ):
                 if order.state in ('draft', 'sent'):
-                    order.sudo().write({'client_order_ref': ref_tag})
+                    order_vals = {'client_order_ref': ref_tag}
+                    try:
+                        public_partner = request.env.ref('base.public_partner', raise_if_not_found=False)
+                        is_public_partner = (
+                            (public_partner and order.partner_id.id == public_partner.id)
+                            or (order.partner_id.name or '').strip().lower() == 'public user'
+                        )
+                        if is_public_partner:
+                            payer = pdata.get('payer') or {}
+                            p_email = (payer.get('email') or '').strip().lower()
+                            first = (payer.get('first_name') or '').strip()
+                            last = (payer.get('last_name') or '').strip()
+                            full_name = f"{first} {last}".strip() or (p_email.split('@')[0] if p_email else 'Cliente Mercado Wanka')
+                            ident = (payer.get('identification') or {}).get('number') or ''
+                            p_vat = ''.join(ch for ch in str(ident) if ch.isdigit())[:11]
+                            Partner = request.env['res.partner'].sudo()
+                            partner = Partner.search([('email', '=', p_email)], limit=1) if p_email else Partner.browse()
+                            if not partner:
+                                p_vals = {'name': full_name, 'email': p_email or False}
+                                if p_vat:
+                                    p_vals['vat'] = p_vat
+                                note_txt = html.unescape(str(order.note or '')).replace('</p>', ' ').replace('<p>', ' ')
+                                if 'Ref:' in note_txt:
+                                    p_vals['street'] = note_txt.split('Ref:', 1)[1].strip()[:200]
+                                partner = Partner.create(p_vals)
+                            if partner:
+                                order_vals['partner_id'] = partner.id
+                                order_vals['partner_invoice_id'] = partner.id
+                                order_vals['partner_shipping_id'] = partner.id
+                    except Exception as p_exc:
+                        _logger.warning("Mercado Wanka: no se pudo asociar partner desde MP payer: %s", p_exc)
+                    order.sudo().write(order_vals)
                     order.sudo().action_confirm()
                     _logger.info("Mercado Wanka: orden %s confirmada con pago verificado %s (S/ %.2f)", order.name, ref_tag, paid_amount)
                 return True
