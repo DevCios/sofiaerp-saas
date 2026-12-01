@@ -50,8 +50,12 @@ def trigger_control_plane_provisioning(subdomain, company_name, admin_email, pla
     except (ValueError, TypeError):
         safe_users = 1
 
+    clean_company = (company_name or "").strip()
+    if len(clean_company) < 3:
+        clean_company = f"Empresa {clean_company}" if clean_company else f"Empresa {subdomain.capitalize()}"
+
     payload = {
-        "name": company_name or f"Empresa {subdomain.capitalize()}",
+        "name": clean_company,
         "slug": subdomain.lower().strip(),
         "runtime_mode": "SHARED_PROTECTED",
         "admin_email": admin_email.lower().strip(),

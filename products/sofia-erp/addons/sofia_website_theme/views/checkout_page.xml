@@ -493,7 +493,7 @@
                                             <!-- Nombre de la empresa -->
                                             <div class="col-md-6">
                                                 <label class="form-label fw-semibold small text-dark">Nombre de la empresa o Razón Social *</label>
-                                                <input type="text" class="form-control form-control-sofia" id="inputCompanyName" placeholder="Ej. Distribuidora Lima S.A.C." required="required"/>
+                                                <input type="text" class="form-control form-control-sofia" id="inputCompanyName" placeholder="Ej. Distribuidora Lima S.A.C." minlength="3" required="required"/>
                                             </div>
                                             <!-- Número de RUC -->
                                             <div class="col-md-6">
