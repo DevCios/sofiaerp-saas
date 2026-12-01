@@ -65,7 +65,15 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
         return hmac.compare_digest(expected, v1)
 
     def _get_current_website(self):
-        return getattr(request, 'website', None) or request.env['website'].get_current_website()
+        website = getattr(request, 'website', None)
+        if website:
+            return website
+        Website = request.env['website'].sudo()
+        if hasattr(Website, 'get_current_website'):
+            return Website.get_current_website()
+        if hasattr(Website, '_get_current_website'):
+            return Website._get_current_website()
+        return Website.search([], limit=1)
 
     def _get_current_order(self):
         order = getattr(request, 'cart', None)
@@ -218,11 +226,13 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
             order = request.env['sale.order'].sudo().browse(int(order_id))
             if order.exists() and self._verify_and_confirm_order(order, payment_id):
                 request.session['sale_last_order_id'] = order.id
-                website = self._get_current_website()
-                if website and hasattr(website, 'sale_reset'):
-                    website.sale_reset()
-                else:
-                    request.session.pop('sale_order_id', None)
+                request.session.pop('sale_order_id', None)
+                try:
+                    website = self._get_current_website()
+                    if website and hasattr(website, 'sale_reset'):
+                        website.sale_reset()
+                except Exception as exc:
+                    _logger.warning("Mercado Wanka: sale_reset omitido en callback: %s", exc)
                 return request.redirect('/shop/confirmation')
         return request.redirect('/shop/cart')
 
