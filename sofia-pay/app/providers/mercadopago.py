@@ -112,8 +112,14 @@ class MercadoPagoProvider:
         """Firma x-signature de Mercado Pago: HMAC-SHA256(secreto, "id:<data.id>;request-id:<x-request-id>;ts:<ts>;")."""
         lower = {k.lower(): v for k, v in headers.items()}
         request_id = lower.get("x-request-id")
-        topic = query.get("type") or query.get("topic") or body.get("type") or (body.get("action") or "").split(".")[0] or None
-        resource_id = query.get("data.id") or str((body.get("data") or {}).get("id") or "") or None
+        raw_action = body.get("action")
+        action_prefix = raw_action.split(".")[0] if isinstance(raw_action, str) and raw_action else None
+        raw_type = body.get("type")
+        body_type = raw_type if isinstance(raw_type, str) and raw_type else None
+        topic = query.get("type") or query.get("topic") or body_type or action_prefix or None
+        raw_data = body.get("data")
+        data_id = raw_data.get("id") if isinstance(raw_data, dict) else None
+        resource_id = query.get("data.id") or (str(data_id) if data_id is not None else "") or None
         if not self._webhook_secret:
             return WebhookCheck(False, request_id, topic, resource_id, "secreto de webhook no configurado")
 
@@ -179,4 +185,8 @@ class MercadoPagoProvider:
         body = {} if amount is None else {"amount": float(amount)}
         data = await self._request("POST", f"/v1/payments/{provider_payment_id}/refunds", json=body,
                                    headers={"X-Idempotency-Key": idempotency_key})
-        return ProviderRefund(provider_refund_id=str(data.get("id")), status=str(data.get("status") or "requested"))
+        raw_id = data.get("id")
+        return ProviderRefund(
+            provider_refund_id=str(raw_id) if raw_id is not None else None,
+            status=str(data.get("status") or "requested"),
+        )

@@ -168,7 +168,8 @@ async def refund(order_id: str, body: RefundCreate, request: Request,
     except services.ConflictError as exc:
         return problem(409, "Conflicto", str(exc))
     except ProviderError as exc:
-        return problem(502, "Mercado Pago no disponible", str(exc))
+        _logger.warning("Error de proveedor al reembolsar %s: %s", order.id, exc)
+        return _provider_problem(exc)
     return RefundOut(id=result.id, payment_order_id=order.id, amount=services.money_str(result.amount),
                      status=result.status, created_at=result.created_at)
 

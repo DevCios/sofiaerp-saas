@@ -25,3 +25,4 @@ access_wango_package_portal,wango.package.portal,wango.package,base.group_portal
 access_wango_checkpoint_user,wango.shipment.checkpoint.user,wango.shipment.checkpoint,base.group_user,crud,
 access_wango_checkpoint_portal,wango.shipment.checkpoint.portal,wango.shipment.checkpoint,base.group_portal,r,
 access_wango_delivery_wizard_user,wango.delivery.wizard.user,wango.delivery.wizard,base.group_user,crud,
+access_delivery_dashboard_user,delivery.dashboard.user,delivery.dashboard,base.group_user,cru,

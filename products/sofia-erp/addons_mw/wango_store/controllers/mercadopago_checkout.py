@@ -531,11 +531,20 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
             if ref.startswith("MW-") and len(parts) >= 2 and parts[1].isdigit():
                 order = request.env['sale.order'].sudo().browse(int(parts[1]))
                 if order.exists():
+                    po_id = (data.get("payment_order_id") or "").strip()
+                    ref_cur = (order.client_order_ref or "").strip()
+                    if ref_cur.startswith("SP-PENDING-") and po_id and po_id != ref_cur[len("SP-PENDING-"):]:
+                        _logger.warning(
+                            "Mercado Wanka SOFIA PAY: payment_order_id %s distinto al actual %s en orden %s",
+                            po_id, ref_cur, order.name,
+                        )
+                        return http.Response(status=204)
                     self._confirm_order_from_sofia_pay(
                         order,
-                        payment_order_id=data.get("payment_order_id") or event_id,
+                        payment_order_id=po_id or event_id,
                         provider_payment_id=data.get("provider_payment_id"),
                         paid_amount=data.get("amount"),
                         paid_currency=data.get("currency"),
+                        payer_email=data.get("payer_email"),
                     )
         return http.Response(status=204)

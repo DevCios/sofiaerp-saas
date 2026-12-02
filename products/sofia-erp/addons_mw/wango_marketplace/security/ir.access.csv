@@ -7,8 +7,8 @@ access_store_branch_seller,Seller Store Branch Access,delivery.store.branch,wang
 access_store_branch_manager,Manager Store Branch Access,delivery.store.branch,wango_marketplace.group_marketplace_manager,crud,
 access_marketplace_settlement_manager,Manager Settlement Access,marketplace.settlement,wango_marketplace.group_marketplace_manager,crud,
 access_marketplace_settlement_seller,Seller Settlement Access,marketplace.settlement,wango_marketplace.group_marketplace_seller,r,"[('seller_id', '=', user.partner_id.id)]"
-access_wango_claim_public,Public Claim Access,wango.claim,base.group_public,c,
-access_wango_claim_portal,Portal Claim Access,wango.claim,base.group_portal,c,
+access_wango_claim_public,Public Claim Access,wango.claim,base.group_public,r,"[('id', '=', 0)]"
+access_wango_claim_portal,Portal Claim Access,wango.claim,base.group_portal,cru,"[('create_uid', '=', user.id)]"
 access_wango_claim_user,User Claim Access,wango.claim,base.group_user,r,
 access_wango_claim_manager,Manager Claim Access,wango.claim,wango_marketplace.group_marketplace_manager,crud,
 access_mw_webhook_outbox_manager,Manager Outbox Access,mw.webhook.outbox,wango_marketplace.group_marketplace_manager,crud,

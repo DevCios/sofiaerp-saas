@@ -15,13 +15,13 @@ _MP_STATUS = {
 }
 
 _TRANSITIONS = {
-    "pending": {"approved", "rejected", "cancelled"},
+    "pending": {"approved", "rejected", "cancelled", "refunded", "disputed"},
     "rejected": {"pending", "approved", "cancelled"},   # un nuevo intento puede quedar pendiente o aprobarse
     "approved": {"refunded", "disputed"},
     "disputed": {"approved", "refunded"},
     # El checkout de Mercado Pago sigue abierto hasta su vencimiento: si el cliente paga una orden ya cancelada,
     # el dinero es real y se notifica al producto, que decide (activar o reembolsar).
-    "cancelled": {"approved"},
+    "cancelled": {"approved", "refunded", "disputed"},
     "refunded": set(),
 }
 

@@ -220,9 +220,9 @@
         <field name="target">self</field>
     </record>
 
-    <menuitem id="menu_pos_express_root" name="POS Express" web_icon="sofia_pos_express,static/description/icon.png" sequence="32"/>
-    <menuitem id="menu_pos_express_dashboard" name="Cajas" parent="menu_pos_express_root" action="action_pos_express_config" sequence="10"/>
-    <menuitem id="menu_pos_express_terminal" name="Abrir Terminal" parent="menu_pos_express_root" action="action_pos_express_open_url" sequence="15"/>
-    <menuitem id="menu_pos_express_sessions" name="Turnos y Arqueos" parent="menu_pos_express_root" action="action_pos_express_session" sequence="20"/>
-    <menuitem id="menu_pos_express_moves" name="Comprobantes" parent="menu_pos_express_root" action="action_pos_express_moves" sequence="30"/>
+    <menuitem id="menu_pos_express_root" name="POS Express" web_icon="sofia_pos_express,static/description/icon.png" sequence="32" groups="sofia_pos_express.group_pos_express_user"/>
+    <menuitem id="menu_pos_express_dashboard" name="Cajas" parent="menu_pos_express_root" action="action_pos_express_config" sequence="10" groups="sofia_pos_express.group_pos_express_manager"/>
+    <menuitem id="menu_pos_express_terminal" name="Abrir Terminal" parent="menu_pos_express_root" action="action_pos_express_open_url" sequence="15" groups="sofia_pos_express.group_pos_express_user"/>
+    <menuitem id="menu_pos_express_sessions" name="Turnos y Arqueos" parent="menu_pos_express_root" action="action_pos_express_session" sequence="20" groups="sofia_pos_express.group_pos_express_user"/>
+    <menuitem id="menu_pos_express_moves" name="Comprobantes" parent="menu_pos_express_root" action="action_pos_express_moves" sequence="30" groups="sofia_pos_express.group_pos_express_user"/>
 </odoo>

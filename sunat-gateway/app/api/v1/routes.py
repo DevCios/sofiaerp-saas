@@ -666,12 +666,41 @@ async def list_clients(actor: dict = Depends(get_gateway_admin), db: AsyncSessio
     ]
 
 
+def _validate_webhook_url_ssrf(webhook_url: Optional[str]) -> Optional[str]:
+    """Valida webhook_url contra SSRF hacia red Docker interna o IPs privadas."""
+    if not webhook_url:
+        return None
+    import ipaddress
+    from urllib.parse import urlparse
+
+    url = webhook_url.strip()
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise HTTPException(status_code=400, detail="webhook_url inválida.")
+    if parsed.scheme not in ("https", "http"):
+        raise HTTPException(status_code=400, detail="webhook_url debe usar HTTPS.")
+    if settings.is_production and parsed.scheme != "https":
+        raise HTTPException(status_code=400, detail="webhook_url debe usar HTTPS en producción.")
+    # Bloquear hostnames sin dominio público (servicios Docker internos, localhost)
+    if host in ("localhost", "ip6-localhost") or "." not in host or host.endswith((".local", ".internal")):
+        raise HTTPException(status_code=400, detail="webhook_url no puede apuntar a hosts internos o locales.")
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise HTTPException(status_code=400, detail="webhook_url no puede apuntar a direcciones IP privadas.")
+    except ValueError:
+        pass
+    return url
+
+
 @router.post("/clients", tags=["API Clients"], status_code=status.HTTP_201_CREATED)
 async def create_client(
     body: ApiClientCreateRequest,
     actor: dict = Depends(get_gateway_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    safe_webhook_url = _validate_webhook_url_ssrf(body.webhook_url)
     ws_id = get_actor_workspace_id(actor)
     ws_rucs = await _get_workspace_rucs(db, actor)
     allowed_rucs = body.allowed_rucs
@@ -691,7 +720,7 @@ async def create_client(
         key_prefix=key_prefix,
         key_hash=key_hash,
         allowed_rucs=allowed_rucs,
-        webhook_url=body.webhook_url,
+        webhook_url=safe_webhook_url,
         webhook_secret_enc=encrypt_secret(body.webhook_secret) if body.webhook_secret else None,
     )
     db.add(client)
@@ -783,8 +812,13 @@ async def emit_document(
         month_start = now_lima.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
         if issuer.workspace_id:
             ws_obj = await db.get(Workspace, issuer.workspace_id)
-            quota_limit = int(ws_obj.monthly_quota) if ws_obj else int(issuer.monthly_quota or 50)
-            plan_name = ws_obj.plan_name if ws_obj else (issuer.plan_name or "FREE")
+            if ws_obj and ws_obj.plan_name != "FREE" and ws_obj.plan_expires_at and ws_obj.plan_expires_at < datetime.now(timezone.utc):
+                # Plan vencido: aplicar cuota del plan FREE hasta renovación
+                quota_limit = 50
+                plan_name = "FREE (plan vencido)"
+            else:
+                quota_limit = int(ws_obj.monthly_quota) if ws_obj else int(issuer.monthly_quota or 50)
+                plan_name = ws_obj.plan_name if ws_obj else (issuer.plan_name or "FREE")
             ws_rucs_rows = await db.execute(select(Issuer.ruc).where(Issuer.workspace_id == issuer.workspace_id))
             ws_rucs_list = [r[0] for r in ws_rucs_rows.all()] or [issuer.ruc]
             used_month = (

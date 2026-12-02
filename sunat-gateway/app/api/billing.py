@@ -827,7 +827,21 @@ async def remove_workspace_member(
         raise HTTPException(status_code=404, detail="Miembro no encontrado.")
     if mem.role == "owner":
         raise HTTPException(status_code=400, detail="No puedes eliminar al Propietario del workspace.")
+    target_user_id = mem.user_id
+    target_ws_id = mem.workspace_id
     await db.delete(mem)
+    await db.flush()
+    # Evitar que _ensure_user_memberships reactive al usuario eliminado como owner
+    target_user = await db.get(GatewayUser, target_user_id)
+    if target_user and target_user.workspace_id == target_ws_id:
+        other = (
+            await db.execute(
+                select(WorkspaceMember.workspace_id)
+                .where(WorkspaceMember.user_id == target_user_id)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        target_user.workspace_id = other
     await db.commit()
     return {"removed": True}
 
@@ -1006,16 +1020,20 @@ async def create_billing_checkout(
         if payer_email and "@" in payer_email and "mercado" not in payer_email.split("@", 1)[1]:
             sp_payload["payer_email"] = payer_email
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(
-                f"{sp_cfg['url']}/v1/payment-orders",
-                json=sp_payload,
-                headers={
-                    "Authorization": f"Bearer {sp_cfg['api_key']}",
-                    "Idempotency-Key": f"gw-order-{order.id}",
-                    "Accept": "application/json",
-                },
-            )
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(
+                    f"{sp_cfg['url']}/v1/payment-orders",
+                    json=sp_payload,
+                    headers={
+                        "Authorization": f"Bearer {sp_cfg['api_key']}",
+                        "Idempotency-Key": f"gw-order-{order.id}",
+                        "Accept": "application/json",
+                    },
+                )
+        except httpx.HTTPError as exc:
+            _logger.error("Gateway SOFIA PAY error de red al crear orden %s: %s", order.id, exc)
+            raise HTTPException(status_code=502, detail="SOFIA PAY temporalmente no disponible. Intente nuevamente.")
         if resp.status_code not in (200, 201):
             _logger.error("Gateway SOFIA PAY checkout error (%s): %s", resp.status_code, resp.text[:400])
             raise HTTPException(status_code=502, detail="No se pudo iniciar el pago con SOFIA PAY.")
@@ -1217,23 +1235,44 @@ async def billing_sofia_pay_events(request: Request, db: AsyncSession = Depends(
     if not event_id or event.get("source") != "sofia-pay":
         return Response(status_code=400)
 
-    if event.get("type") == "payment.approved":
-        data = event.get("data") or {}
-        ref = (data.get("consumer_order_ref") or "").strip()
-        if ref.startswith("GW-"):
-            oid = ref[3:]
-            order = await db.get(BillingOrder, oid)
-            if order:
-                po_id = (data.get("payment_order_id") or "").strip()
-                if order.mp_preference_id and po_id and po_id != order.mp_preference_id:
-                    _logger.error("Gateway SOFIA PAY: payment_order_id distinto para orden %s", order.id)
-                    return Response(status_code=204)
-                paid_amount = float(data.get("amount") or 0.0)
-                currency_ok = (data.get("currency") or "PEN").upper() == "PEN"
-                if currency_ok and paid_amount + 0.05 >= float(order.amount_pen):
-                    pid = str(data.get("provider_payment_id") or po_id or event_id)
-                    await apply_paid_order_upgrade(db, order, pid)
-                    _logger.info("Gateway SOFIA PAY: orden %s activada (evento %s, pago %s)", order.id, event_id, pid)
-                else:
-                    _logger.error("Gateway SOFIA PAY: anomalía importe/moneda en orden %s (%s %s)", order.id, paid_amount, data.get("currency"))
+    event_type = event.get("type")
+    data = event.get("data") or {}
+    ref = (data.get("consumer_order_ref") or "").strip()
+    if not ref.startswith("GW-"):
+        return Response(status_code=204)
+
+    order = await db.get(BillingOrder, ref[3:])
+    if not order:
+        return Response(status_code=204)
+
+    po_id = (data.get("payment_order_id") or "").strip()
+    if order.mp_preference_id and po_id and po_id != order.mp_preference_id:
+        _logger.error("Gateway SOFIA PAY: payment_order_id distinto para orden %s", order.id)
+        return Response(status_code=204)
+
+    if event_type == "payment.approved":
+        try:
+            paid_amount = float(data.get("amount") or 0.0)
+        except (TypeError, ValueError):
+            _logger.error("Gateway SOFIA PAY: importe inválido en orden %s (%r)", order.id, data.get("amount"))
+            return Response(status_code=204)
+        currency_ok = (data.get("currency") or "PEN").upper() == "PEN"
+        if currency_ok and paid_amount + 0.05 >= float(order.amount_pen):
+            pid = str(data.get("provider_payment_id") or po_id or event_id)
+            await apply_paid_order_upgrade(db, order, pid)
+            _logger.info("Gateway SOFIA PAY: orden %s activada (evento %s, pago %s)", order.id, event_id, pid)
+        else:
+            _logger.error("Gateway SOFIA PAY: anomalía importe/moneda en orden %s (%s %s)", order.id, paid_amount, data.get("currency"))
+    elif event_type in ("payment.refunded", "payment.disputed"):
+        order.status = "REFUNDED" if event_type == "payment.refunded" else "DISPUTED"
+        ws = await db.get(Workspace, order.workspace_id)
+        if ws and ws.plan_name == order.plan_name:
+            ws.plan_name = "FREE"
+            ws.monthly_quota = 50
+            ws.plan_expires_at = None
+        await db.commit()
+        _logger.warning("Gateway SOFIA PAY: orden %s marcada %s; workspace revertido a FREE", order.id, order.status)
+    elif event_type in ("payment.cancelled", "payment.rejected") and order.status == "PENDING":
+        order.status = "CANCELLED" if event_type == "payment.cancelled" else "REJECTED"
+        await db.commit()
     return Response(status_code=204)

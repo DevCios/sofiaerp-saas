@@ -152,8 +152,9 @@ class PosExpressSession(models.Model):
     # Control de acceso de la API (todas las rutas usan sudo para escribir)
     # -------------------------------------------------------------------------
     @api.model
-    def _pos_is_manager(self):
-        return self.env.user.has_group('sofia_pos_express.group_pos_express_manager')
+    def _pos_is_manager(self, operator=None):
+        user = operator or self.env.user
+        return user.has_group('sofia_pos_express.group_pos_express_manager')
 
     @api.model
     def _pos_user_can_use_config(self, config):
@@ -620,6 +621,8 @@ class PosExpressSession(models.Model):
             amount_paid = 0.0
 
         # Validar el medio de pago ANTES de crear el comprobante
+        if not is_credit and not payment_journal_id:
+            return {'error': 'Debe seleccionar un medio de pago válido.'}
         if payment_journal_id:
             try:
                 pay_journal = self.env['account.journal'].sudo().browse(int(payment_journal_id))
@@ -670,10 +673,13 @@ class PosExpressSession(models.Model):
                 ('amount', '=', 0.0),
             ], limit=1)
 
+        # Cajero activo (cambio de cajero con PIN): gobierna permisos de descuento/precio y supervisor
+        cashier = self._pos_cashier_from_token(cashier_token, session)
+        effective_operator = cashier or self.env.user
         invoice_lines = []
         total_estimate = 0.0
         clean_lines = []
-        max_discount = 100.0 if self._pos_is_manager() else float(config.max_discount_pct or 0.0)
+        max_discount = 100.0 if self._pos_is_manager(effective_operator) else float(config.max_discount_pct or 0.0)
         # Autorización de supervisor (PIN) solo se valida si alguna línea la necesita
         supervisor = self.env['res.users']
         needs_supervisor = []
@@ -702,7 +708,7 @@ class PosExpressSession(models.Model):
                 # El POS muestra el precio de lista para 1 unidad; se aceptan ambos sin autorización
                 unit_ref = self._pos_price(prod, pricelist, 1.0)
                 if abs(asked - price) > 0.0001 and abs(asked - unit_ref) > 0.0001:
-                    if not config.allow_price_edit and not self._pos_is_manager():
+                    if not config.allow_price_edit and not self._pos_is_manager(effective_operator):
                         needs_supervisor.append(f'cambiar el precio de "{prod.display_name}"')
                     price = asked
             if not config.enable_discount:
@@ -717,7 +723,9 @@ class PosExpressSession(models.Model):
         if credit_warning:
             needs_supervisor.append(credit_warning)
         if needs_supervisor:
-            supervisor, pin_error = self._pos_require_supervisor(supervisor_pin, 'Autoriza: ' + '; '.join(needs_supervisor))
+            supervisor, pin_error = self._pos_require_supervisor(
+                supervisor_pin, 'Autoriza: ' + '; '.join(needs_supervisor), operator=effective_operator
+            )
             if pin_error:
                 return pin_error
 
@@ -1396,10 +1404,11 @@ class PosExpressSession(models.Model):
         return user
 
     @api.model
-    def _pos_require_supervisor(self, supervisor_pin, reason):
-        """(supervisor, None) si el usuario es administrador POS o el PIN es de uno; si no (None, error)."""
-        if self._pos_is_manager():
-            return self.env.user, None
+    def _pos_require_supervisor(self, supervisor_pin, reason, operator=None):
+        """(supervisor, None) si el operador efectivo es administrador POS o el PIN es de uno; si no (None, error)."""
+        effective = operator or self.env.user
+        if self._pos_is_manager(effective):
+            return effective, None
         if not supervisor_pin:
             return None, {'error': f'Se requiere autorización de un supervisor. {reason}', 'need_pin': True}
         supervisor = self._pos_verify_pin(supervisor_pin, manager_only=True)

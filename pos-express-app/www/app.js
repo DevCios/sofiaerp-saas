@@ -171,6 +171,11 @@ async function doAppLogin(e) {
 function showLoginView() {
   AUTH = null;
   localStorage.removeItem(STORAGE_AUTH);
+  try {
+    Object.keys(sessionStorage).forEach((k) => {
+      if (k.startsWith('sofia_pos_cashier_')) sessionStorage.removeItem(k);
+    });
+  } catch (_) {}
   document.getElementById('appView').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
 }

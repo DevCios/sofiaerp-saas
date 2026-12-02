@@ -319,32 +319,51 @@ async def check_order(session: AsyncSession, provider: PaymentProviderInterface,
 async def request_refund(session: AsyncSession, provider: PaymentProviderInterface, order: PaymentOrder,
                          amount: Decimal | None, reason: str, idempotency_key: str, actor: str) -> Refund:
     scoped_key = f"{order.id}:{idempotency_key}"
+    # Bloquear la orden para evitar sobre-reembolsos concurrentes (TOCTOU)
+    locked_order = (await session.execute(
+        select(PaymentOrder).where(PaymentOrder.id == order.id).with_for_update()
+    )).scalar_one()
+
     existing = (await session.execute(select(Refund).where(Refund.idempotency_key == scoped_key))).scalar_one_or_none()
-    if existing:
+    if existing and (existing.provider_refund_id is not None or existing.status != "requested"):
         return existing
-    if order.status != "approved":
+
+    if locked_order.status != "approved":
         raise ConflictError("Solo se reembolsan órdenes aprobadas")
-    tx = (await session.execute(select(Transaction).where(Transaction.payment_order_id == order.id,
+    tx = (await session.execute(select(Transaction).where(Transaction.payment_order_id == locked_order.id,
                                                           Transaction.status == "approved")
                                 .order_by(Transaction.created_at.desc()).limit(1))).scalar_one_or_none()
     if tx is None:
         raise ConflictError("La orden no tiene una transacción aprobada")
-    refundable = order.amount - order.amount_refunded
-    value = refundable if amount is None else amount
-    if value <= 0 or value > refundable:
-        raise ConflictError(f"Importe a reembolsar fuera de rango (máximo {money_str(refundable)})")
 
-    refund = Refund(transaction_id=tx.id, idempotency_key=scoped_key, amount=value, reason=reason, requested_by=actor)
-    session.add(refund)
-    await audit(session, actor, "refund.requested", "payment_order", order.id,
-                after={"amount": money_str(value), "reason": reason})
-    await session.commit()
+    if existing is not None:
+        # Reintento con la misma Idempotency-Key tras un 502/timeout previo antes de recibir respuesta de MP
+        refund = existing
+        value = refund.amount
+    else:
+        prior_refunds = (await session.execute(
+            select(Refund.amount).where(
+                Refund.transaction_id == tx.id,
+                Refund.status.in_(("requested", "approved")),
+            )
+        )).scalars().all()
+        committed_refunded = max(locked_order.amount_refunded, sum(prior_refunds, Decimal("0.00")))
+        refundable = locked_order.amount - committed_refunded
+        value = refundable if amount is None else amount
+        if value <= 0 or value > refundable:
+            raise ConflictError(f"Importe a reembolsar fuera de rango (máximo {money_str(refundable)})")
 
-    full = value == order.amount and order.amount_refunded == 0
+        refund = Refund(transaction_id=tx.id, idempotency_key=scoped_key, amount=value, reason=reason, requested_by=actor)
+        session.add(refund)
+        await audit(session, actor, "refund.requested", "payment_order", locked_order.id,
+                    after={"amount": money_str(value), "reason": reason})
+        await session.commit()
+
+    full = value == locked_order.amount and locked_order.amount_refunded == 0
     result = await provider.refund(tx.provider_payment_id, None if full else value, scoped_key)
     refund.provider_refund_id = result.provider_refund_id
     refund.status = result.status if result.status in ("approved", "rejected") else "requested"
     # El estado de la orden se confirma releyendo el pago en la API (nunca por la respuesta del reembolso)
-    await enqueue(session, "verify_payment", order.id, {"provider_payment_id": tx.provider_payment_id})
+    await enqueue(session, "verify_payment", locked_order.id, {"provider_payment_id": tx.provider_payment_id})
     await session.commit()
     return refund

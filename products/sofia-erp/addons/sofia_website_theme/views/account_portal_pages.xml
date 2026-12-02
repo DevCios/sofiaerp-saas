@@ -29,7 +29,7 @@
 
                             <t t-if="tenant_host">
                                 <div class="d-inline-block px-3 py-2 rounded-3 bg-light border fw-semibold text-dark mb-3">
-                                    Instancia: <span t-esc="tenant_host"/>
+                                    Instancia: <span t-out="tenant_host"/>
                                 </div>
                             </t>
 
