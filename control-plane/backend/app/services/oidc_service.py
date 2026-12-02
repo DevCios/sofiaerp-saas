@@ -67,10 +67,11 @@ class OIDCService:
             "nonce": nonce,
         }
 
-        if self.redis:
-            key = f"oidc:auth_code:{auth_code}"
-            await self.redis.setex(key, ttl_seconds, json.dumps(payload))
-            
+        if not self.redis:
+            raise RuntimeError("Redis no disponible: OIDC requiere almacenamiento de códigos de un solo uso.")
+
+        key = f"oidc:auth_code:{auth_code}"
+        await self.redis.setex(key, ttl_seconds, json.dumps(payload))
         return auth_code
 
     async def exchange_code_for_token(
@@ -85,12 +86,7 @@ class OIDCService:
         Garantiza que el código de autorización sea de un solo uso (One-Time Use).
         """
         if not self.redis:
-            # Modo fallback en pruebas sin Redis
-            return {
-                "access_token": create_access_token(subject="test_user"),
-                "token_type": "bearer",
-                "expires_in": 3600,
-            }
+            raise RuntimeError("Redis no disponible: no se puede validar el código OIDC.")
 
         key = f"oidc:auth_code:{auth_code}"
         data = await self.redis.get(key)

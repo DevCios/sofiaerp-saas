@@ -349,8 +349,8 @@ async def _execute_mcp_tool(
         stmt = select(Issuer).where(Issuer.is_active.is_(True)).order_by(desc(Issuer.created_at))
         if ws_id:
             stmt = stmt.where(Issuer.workspace_id == ws_id)
-        if api_client and api_client.allowed_rucs:
-            stmt = stmt.where(Issuer.ruc.in_(api_client.allowed_rucs))
+        if api_client and api_client.allowed_rucs is not None:
+            stmt = stmt.where(Issuer.ruc.in_(api_client.allowed_rucs or ["__none__"]))
         res = await db.execute(stmt)
         issuers = res.scalars().all()
         return {
@@ -377,7 +377,7 @@ async def _execute_mcp_tool(
         if ws_id:
             ws_rows = await db.execute(select(Issuer.ruc).where(Issuer.workspace_id == ws_id))
             ws_rucs = [r[0] for r in ws_rows.all()]
-        if api_client and api_client.allowed_rucs:
+        if api_client and api_client.allowed_rucs is not None:
             if ruc:
                 assert_ruc_access(api_client, ruc)
                 if ws_rucs is not None and ruc not in ws_rucs:

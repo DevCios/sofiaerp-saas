@@ -32,6 +32,11 @@ async def get_current_user(
 
     try:
         payload = decode_token(credentials.credentials)
+        # Los tokens de soporte (Ghost Login) son exclusivos para /sofia/auth/callback en un tenant,
+        # nunca deben aceptarse como Bearer token administrativo en el Control Plane.
+        roles = payload.get("roles") or []
+        if payload.get("token_use") == "tenant_support" or "SUPERADMIN_SUPPORT" in roles:
+            raise ValueError("Token de soporte restringido solo a acceso de tenant.")
         user_id = payload.get("sub")
         if not user_id:
             raise ValueError("Token sin sujeto (sub).")
@@ -83,5 +88,6 @@ async def verify_admin_or_internal(
         if hmac.compare_digest(x_internal_service_key, settings.INTERNAL_SERVICE_KEY):
             return "internal_service"
 
-    user = await get_current_superadmin(credentials=credentials, db=db)
+    user = await get_current_user(credentials=credentials, db=db)
+    user = await get_current_superadmin(user=user)
     return str(user.id)

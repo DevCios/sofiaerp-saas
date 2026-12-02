@@ -711,6 +711,7 @@ async def generate_support_token(
         roles=["SUPERADMIN_SUPPORT"],
         expires_delta=timedelta(minutes=30),
         extra_claims={
+            "token_use": "tenant_support",
             "email": admin.email,
             "tenant_slug": tenant.slug,
             "target_db": tenant.database_name,

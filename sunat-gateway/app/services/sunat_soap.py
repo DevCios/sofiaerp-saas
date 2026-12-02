@@ -5,6 +5,7 @@ import time
 import zipfile
 from dataclasses import dataclass
 from typing import Optional
+from xml.sax.saxutils import escape as xml_escape
 
 import httpx
 from lxml import etree
@@ -199,9 +200,9 @@ def send_bill_to_sunat(
 
     zip_filename, zip_b64 = _zip_xml_bytes(xml_filename, xml_bytes)
     envelope = SOAP_SEND_BILL_TPL.format(
-        username=ws_user,
-        password=ws_pass,
-        zip_filename=zip_filename,
+        username=xml_escape(ws_user),
+        password=xml_escape(ws_pass),
+        zip_filename=xml_escape(zip_filename),
         zip_b64=zip_b64,
     ).encode("utf-8")
 
@@ -291,12 +292,12 @@ def recover_cdr_from_sunat(
 
     num_int = str(int(correlativo))
     envelope = SOAP_GET_STATUS_CDR_TPL.format(
-        username=ws_user,
-        password=ws_pass,
-        ruc=ruc,
-        doc_type=doc_type,
-        serie=serie,
-        correlativo=num_int,
+        username=xml_escape(ws_user),
+        password=xml_escape(ws_pass),
+        ruc=xml_escape(ruc),
+        doc_type=xml_escape(doc_type),
+        serie=xml_escape(serie),
+        correlativo=xml_escape(num_int),
     ).encode("utf-8")
 
     t0 = time.monotonic()
@@ -369,9 +370,9 @@ def send_summary_to_sunat(
 
     zip_filename, zip_b64 = _zip_xml_bytes(xml_filename, xml_bytes)
     envelope = SOAP_SEND_SUMMARY_TPL.format(
-        username=ws_user,
-        password=ws_pass,
-        zip_filename=zip_filename,
+        username=xml_escape(ws_user),
+        password=xml_escape(ws_pass),
+        zip_filename=xml_escape(zip_filename),
         zip_b64=zip_b64,
     ).encode("utf-8")
 
@@ -440,9 +441,9 @@ def get_summary_status_from_sunat(
     ws_pass = "MODDATOS" if is_beta else sol_password
 
     envelope = SOAP_GET_STATUS_TPL.format(
-        username=ws_user,
-        password=ws_pass,
-        ticket=ticket,
+        username=xml_escape(ws_user),
+        password=xml_escape(ws_pass),
+        ticket=xml_escape(ticket),
     ).encode("utf-8")
 
     t0 = time.monotonic()

@@ -51,8 +51,8 @@ async def lifespan(app: FastAPI):
         for stmt in migration_statements:
             try:
                 await conn.execute(text(stmt))
-            except Exception:
-                pass
+            except Exception as exc:
+                _logger.warning("DDL de arranque omitido (%s): %s", stmt, exc)
 
     # Seed inicial seguro de Superadministrador SOFIA
     async with AsyncSessionLocal() as session:

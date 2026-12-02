@@ -1036,12 +1036,12 @@ async def list_documents(
     api_client, actor = auth
     ws_rucs = await _get_workspace_rucs(db, actor)
     stmt = select(Document).order_by(desc(Document.created_at)).limit(limit)
-    if api_client and api_client.allowed_rucs:
+    if api_client and api_client.allowed_rucs is not None:
         if ruc:
             assert_ruc_access(api_client, ruc)
             stmt = stmt.where(Document.issuer_ruc == ruc)
         else:
-            stmt = stmt.where(Document.issuer_ruc.in_(api_client.allowed_rucs))
+            stmt = stmt.where(Document.issuer_ruc.in_(api_client.allowed_rucs or ["__none__"]))
     elif ws_rucs is not None:
         if ruc:
             if ruc not in ws_rucs:

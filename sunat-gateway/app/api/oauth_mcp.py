@@ -228,7 +228,15 @@ async def oauth_authorize_submit(
         ac = res.scalar_one_or_none()
         if ac:
             subject = ac.name
-            allowed_rucs = list(ac.allowed_rucs) if ac.allowed_rucs else None
+            if ac.allowed_rucs is not None:
+                allowed_rucs = list(ac.allowed_rucs)
+            elif ac.workspace_id:
+                ws_rows = await db.execute(
+                    select(Issuer.ruc).where(Issuer.workspace_id == ac.workspace_id, Issuer.is_active.is_(True))
+                )
+                allowed_rucs = [r[0] for r in ws_rows.all()]
+            else:
+                allowed_rucs = None
     elif email.strip() and password:
         clean_email = email.strip().lower()
         ip = client_ip(request)
@@ -271,10 +279,25 @@ async def oauth_authorize_submit(
             status_code=401,
         )
 
+    if allowed_rucs is not None and len(allowed_rucs) == 0:
+        return HTMLResponse(
+            _render_consent_html(
+                client_name=client.client_name,
+                client_id=client_id,
+                redirect_uri=redirect_uri,
+                state=state,
+                code_challenge=code_challenge,
+                code_challenge_method=code_challenge_method,
+                issuers=[],
+                error_msg="Tu workspace aún no tiene empresas emisoras activas. Registra un RUC antes de conectar IA.",
+            ),
+            status_code=403,
+        )
+
     clean_ruc = restricted_ruc.strip()
     if clean_ruc:
-        if allowed_rucs and clean_ruc not in allowed_rucs:
-            raise HTTPException(status_code=403, detail="La API Key no tiene permiso sobre el RUC elegido.")
+        if allowed_rucs is not None and clean_ruc not in allowed_rucs:
+            raise HTTPException(status_code=403, detail="La credencial no tiene permiso sobre el RUC elegido.")
         allowed_rucs = [clean_ruc]
 
     code = secrets.token_urlsafe(32)

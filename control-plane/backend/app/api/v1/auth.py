@@ -195,47 +195,111 @@ async def mfa_enable(
 # ------------------------------------------------------------------------------
 # Endpoints OIDC con PKCE
 # ------------------------------------------------------------------------------
+def _validate_oidc_redirect_uri(redirect_uri: str) -> None:
+    """Impide open-redirect exigiendo HTTPS y host perteneciente al ecosistema SOFIA."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse((redirect_uri or "").strip())
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="redirect_uri inválida.")
+    if parsed.scheme == "http" and host in ("localhost", "127.0.0.1") and settings.ENVIRONMENT != "production":
+        return
+    if parsed.scheme != "https":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="redirect_uri debe usar HTTPS.")
+    allowed_roots = {
+        settings.PLATFORM_DOMAIN.lower(),
+        settings.TENANT_DOMAIN.lower(),
+        "mercadowanka.com",
+        "apisunat.pro",
+    }
+    if not any(host == root or host.endswith(f".{root}") for root in allowed_roots):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="redirect_uri fuera de los dominios autorizados.")
+
+
+def _get_oidc_redis():
+    import redis.asyncio as aioredis
+    return aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+
+
 @router.post("/oauth/authorize", summary="Solicitar código de autorización OIDC con PKCE")
-async def oauth_authorize(payload: AuthorizeRequest, db: AsyncSession = Depends(get_db_session)):
+async def oauth_authorize(
+    payload: AuthorizeRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db_session),
+):
     """
     Valida las credenciales del usuario y emite un authorization code vinculado al code_challenge (S256).
     """
-    stmt = select(User).where(User.email == payload.email)
+    _validate_oidc_redirect_uri(payload.redirect_uri)
+
+    clean_email = str(payload.email).strip().lower()
+    ip = client_ip(request)
+    await _login_guard.check(clean_email, ip)
+
+    stmt = select(User).where(User.email == clean_email)
     res = await db.execute(stmt)
     user = res.scalar_one_or_none()
 
-    if not user or not verify_password(payload.password, user.password_hash):
+    if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
+        await _login_guard.register_failure(clean_email, ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas.")
 
     if user.mfa_enabled:
         if not payload.mfa_code or not MFAService.verify_totp_code(user.mfa_secret, payload.mfa_code):
+            await _login_guard.register_failure(clean_email, ip)
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Código MFA requerido o incorrecto.")
 
+    await _login_guard.register_success(clean_email)
+
     tenant_id = None
-    roles = []
+    roles: List[str] = ["SUPERADMIN"] if user.is_superadmin else []
     if payload.tenant_slug:
         t_res = await db.execute(select(Tenant).where(Tenant.slug == payload.tenant_slug))
         tenant = t_res.scalar_one_or_none()
-        if tenant:
-            tenant_id = str(tenant.id)
+        if not tenant:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant no encontrado.")
+        if not user.is_superadmin:
+            m_res = await db.execute(
+                select(UserTenantMembership).where(
+                    UserTenantMembership.user_id == user.id,
+                    UserTenantMembership.tenant_id == tenant.id,
+                    UserTenantMembership.is_enabled.is_(True),
+                )
+            )
+            membership = m_res.scalar_one_or_none()
+            if not membership:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Sin acceso al tenant solicitado.")
+            roles = [membership.role] if getattr(membership, "role", None) else ["USER"]
+        tenant_id = str(tenant.id)
 
-    oidc = OIDCService(redis_client=None)  # En producción inyecta el cliente Redis
-    auth_code = await oidc.create_authorization_code(
-        client_id=payload.client_id,
-        redirect_uri=payload.redirect_uri,
-        user_id=str(user.id),
-        tenant_id=tenant_id,
-        roles=roles,
-        code_challenge=payload.code_challenge,
-        code_challenge_method=payload.code_challenge_method,
-        state=payload.state,
-        nonce=payload.nonce,
-    )
+    redis_client = _get_oidc_redis()
+    try:
+        oidc = OIDCService(redis_client=redis_client)
+        auth_code = await oidc.create_authorization_code(
+            client_id=payload.client_id,
+            redirect_uri=payload.redirect_uri,
+            user_id=str(user.id),
+            tenant_id=tenant_id,
+            roles=roles,
+            code_challenge=payload.code_challenge,
+            code_challenge_method=payload.code_challenge_method,
+            state=payload.state,
+            nonce=payload.nonce,
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Servicio de autorización OIDC temporalmente no disponible.",
+        )
+    finally:
+        await redis_client.aclose()
 
+    sep = "&" if "?" in payload.redirect_uri else "?"
     return {
         "code": auth_code,
         "state": payload.state,
-        "redirect_uri": f"{payload.redirect_uri}?code={auth_code}&state={payload.state or ''}",
+        "redirect_uri": f"{payload.redirect_uri}{sep}code={auth_code}&state={payload.state or ''}",
     }
 
 
@@ -247,8 +311,9 @@ async def oauth_token(payload: TokenExchangeRequest):
     if payload.grant_type != "authorization_code":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Grant type no soportado.")
 
-    oidc = OIDCService(redis_client=None)
+    redis_client = _get_oidc_redis()
     try:
+        oidc = OIDCService(redis_client=redis_client)
         tokens = await oidc.exchange_code_for_token(
             auth_code=payload.code,
             code_verifier=payload.code_verifier,
@@ -258,6 +323,13 @@ async def oauth_token(payload: TokenExchangeRequest):
         return tokens
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Servicio de tokens OIDC temporalmente no disponible.",
+        )
+    finally:
+        await redis_client.aclose()
 
 
 @router.get("/.well-known/jwks.json", summary="Claves públicas JWKS (RFC 7517) para validación offline")
