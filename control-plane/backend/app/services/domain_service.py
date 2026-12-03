@@ -39,6 +39,8 @@ class DomainService:
             
             if tenant.status == "SUSPENDED":
                 raise TenantSuspendedException(f"El tenant '{slug}' se encuentra temporalmente suspendido.")
+            if tenant.status != "ACTIVE":
+                raise TenantNotFoundException(f"El tenant '{slug}' no está disponible (estado: {tenant.status}).")
 
             return cls._build_resolution_payload(tenant, clean_host)
 
@@ -63,6 +65,8 @@ class DomainService:
 
         if tenant.status == "SUSPENDED":
             raise TenantSuspendedException(f"El tenant '{tenant.slug}' se encuentra suspendido.")
+        if tenant.status != "ACTIVE":
+            raise TenantNotFoundException(f"El tenant '{tenant.slug}' no está disponible (estado: {tenant.status}).")
 
         return cls._build_resolution_payload(tenant, clean_host)
 

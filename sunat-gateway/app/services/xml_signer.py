@@ -74,7 +74,12 @@ def sign_ubl_xml(xml_bytes: bytes, pfx_bytes: bytes, password: str) -> tuple[byt
     if private_key is None or cert is None:
         raise ValueError("Certificado .pfx inválido o contraseña incorrecta.")
 
-    parser = etree.XMLParser(remove_blank_text=False)
+    parser = etree.XMLParser(
+        remove_blank_text=False,
+        resolve_entities=False,
+        no_network=True,
+        dtd_validation=False,
+    )
     root = etree.fromstring(xml_bytes, parser=parser)
 
     # Buscar o crear ext:ExtensionContent

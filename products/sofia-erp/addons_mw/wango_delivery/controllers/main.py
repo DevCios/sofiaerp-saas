@@ -42,11 +42,7 @@ class WangoDeliveryController(http.Controller):
         debug_lines.append("origin_dept_id: %s" % origin_dept_id)
 
         if not district.exists():
-            try:
-                with open("C:/Users/Dev/AppData/Local/Temp/wango_debug.log", "a", encoding="utf-8") as f:
-                    f.write("\n".join(debug_lines) + "\n")
-            except Exception:
-                pass
+            _logger.debug("wango_delivery: %s", " | ".join(debug_lines))
             return False, 0.0
 
         dest_dept_id = district.province_id.state_id.id if district.province_id and district.province_id.state_id else False

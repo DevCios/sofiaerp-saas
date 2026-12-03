@@ -149,7 +149,8 @@ def parse_cdr_zip(cdr_zip_bytes: bytes) -> tuple[str, str, list[str]]:
     """Extrae ResponseCode, Description y Notes del XML contenido dentro del CDR .zip de SUNAT."""
     cdr_xml = extract_cdr_xml_from_zip(cdr_zip_bytes)
 
-    root = etree.fromstring(cdr_xml)
+    parser = etree.XMLParser(resolve_entities=False, no_network=True, dtd_validation=False)
+    root = etree.fromstring(cdr_xml, parser=parser)
     ns = {
         "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
         "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
@@ -158,7 +159,9 @@ def parse_cdr_zip(cdr_zip_bytes: bytes) -> tuple[str, str, list[str]]:
     desc_nodes = root.xpath(".//cac:DocumentResponse/cac:Response/cbc:Description/text()", namespaces=ns)
     notes = [n.strip() for n in root.xpath(".//cbc:Note/text()", namespaces=ns) if n.strip()]
 
-    code = code_nodes[0].strip() if code_nodes else "0"
+    if not code_nodes or not code_nodes[0].strip():
+        raise ValueError("El CDR de SUNAT no contiene un cbc:ResponseCode válido.")
+    code = code_nodes[0].strip()
     desc = desc_nodes[0].strip() if desc_nodes else "Comprobante procesado por SUNAT."
     return code, desc, notes
 

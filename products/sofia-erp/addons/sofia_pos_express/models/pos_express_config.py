@@ -137,7 +137,7 @@ class PosExpressConfig(models.Model):
     )
     ticket_footer = fields.Char(
         string='Pie de Ticket',
-        default='¡Gracias por su compra! Consulte su comprobante en gateway.sofiaerp.com/consulta',
+        default='¡Gracias por su compra! Consulte su comprobante en apisunat.pro/consulta',
     )
     yape_info = fields.Char(
         string='Datos Yape / Plin (opcional)',

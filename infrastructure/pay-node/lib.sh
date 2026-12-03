@@ -20,7 +20,7 @@ random_secret() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }    # 48
 set_env() {
   local file="$1" key="$2" value="$3"
   if grep -q "^${key}=" "$file"; then
-    awk -v k="$key" -v v="$value" 'BEGIN { FS = OFS = "=" } $1 == k { print k "=" v; next } { print }' "$file" > "$file.tmp"
+    ( umask 077; awk -v k="$key" -v v="$value" 'BEGIN { FS = OFS = "=" } $1 == k { print k "=" v; next } { print }' "$file" > "$file.tmp" )
     cat "$file.tmp" > "$file" && rm -f "$file.tmp"
   else
     printf '%s=%s\n' "$key" "$value" >> "$file"

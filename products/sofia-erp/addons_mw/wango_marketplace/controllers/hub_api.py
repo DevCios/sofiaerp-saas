@@ -67,7 +67,7 @@ class MercadoWankaHubAPI(http.Controller):
             'is_marketplace_seller': True,
             'marketplace_seller_status': 'approved' if plan_paid else 'pending',
             'sofia_tenant_slug': slug,
-            'sofia_tenant_url': (data.get('tenant_url') or f"https://{slug}.{(os.getenv('SOFIA_TENANT_DOMAIN') or 'hazte.app').strip('.')}").rstrip('/'),
+            'sofia_tenant_url': (data.get('tenant_url') or f"https://{slug}.{(os.getenv('SOFIA_TENANT_DOMAIN') or 'sofiaerp.com').strip('.')}").rstrip('/'),
             'sofia_subscription_active': plan_paid,
         }
         if data.get('logo_b64'):
