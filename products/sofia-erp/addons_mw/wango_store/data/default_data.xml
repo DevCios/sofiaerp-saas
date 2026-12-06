@@ -14,6 +14,8 @@
         <field name="title">Envío gratis desde S/ 50</field>
         <field name="description">Compra con envíos rápidos en el Valle del Mantaro y disfruta de envío gratis en compras mayores a 50 soles.</field>
         <field name="icon_class">fa fa-truck</field>
+        <field name="link_text">Ver envíos disponibles</field>
+        <field name="link_url">/shop</field>
         <field name="sequence">20</field>
     </record>
 

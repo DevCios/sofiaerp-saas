@@ -197,7 +197,7 @@
     <!-- Forzar el mismo estilo de fuente en el cuerpo principal -->
     <template id="layout_font_body_inherit_wango_marketplace" inherit_id="website.layout" name="Custom Font Body">
         <xpath expr="//body" position="attributes">
-            <attribute name="style">font-family: 'Montserrat', sans-serif !important;</attribute>
+            <attribute name="style">font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;</attribute>
         </xpath>
     </template>
 

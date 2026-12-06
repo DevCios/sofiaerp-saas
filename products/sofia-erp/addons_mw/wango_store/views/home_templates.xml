@@ -238,12 +238,12 @@
                         <div class="carousel-item active">
                             <div class="wango-default-hero-banner d-flex align-items-center justify-content-center text-white text-center py-5">
                                 <div class="container py-4">
-                                    <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold text-uppercase mb-2">
-                                        Mercado Wanka • WanGO Store
+                                    <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold text-uppercase mb-2" style="background-color: #FACC15 !important; letter-spacing: 0.04em;">
+                                        Mercado Wanka • Marketplace Oficial
                                     </span>
-                                    <h1 class="display-4 fw-bold mt-2">Tus marcas favoritas en un solo lugar</h1>
-                                    <p class="lead text-white-50">Envíos rápidos FULL en todo el Valle del Mantaro | Hasta 30% OFF</p>
-                                    <a href="/shop" class="btn btn-warning btn-lg rounded-pill fw-bold px-4 mt-2">
+                                    <h1 class="display-4 fw-bold mt-2 text-white" style="color: #FFFFFF !important;">Tus marcas favoritas en un solo lugar</h1>
+                                    <p class="lead mt-2 mb-3" style="color: #E2E8F0 !important; font-weight: 500;">Envíos rápidos FULL en todo el Valle del Mantaro · Hasta 30% OFF</p>
+                                    <a href="/shop" class="btn btn-warning btn-lg rounded-pill fw-bold px-4 mt-2" style="background-color: #FACC15 !important; border-color: #FACC15 !important; color: #111827 !important;">
                                         Explorar Ofertas
                                     </a>
                                 </div>
@@ -632,7 +632,7 @@
         <t t-set="badges" t-value="request.env['wango.home.trust.badge'].sudo().get_active_badges(website_id=website.id)"/>
 
         <div class="wango-home-box wango-trust-box bg-white p-4 rounded-3 shadow-sm mt-4 mb-4">
-            <div class="row g-4 align-items-center text-center">
+            <div class="row g-4 align-items-start text-center">
                 <t t-foreach="badges" t-as="badge">
                     <div t-att-class="'col-12 col-md-4 %s' % ('wango-trust-col-border' if not badge_last else '')">
                         <div class="wango-trust-item px-2 px-md-3">

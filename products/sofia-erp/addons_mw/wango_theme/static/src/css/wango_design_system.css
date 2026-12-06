@@ -1,43 +1,55 @@
 /* ==========================================================================
-   MERCADO WANKA - MASTER DESIGN SYSTEM & UX/UI ARCHITECTURE
-   Inspirado en Mercado Libre / Falabella (Senior E-commerce Standard)
-   Tipografía Central Unificada: Montserrat (Google Fonts)
-   Paleta: Amarillo Wanka (#FFE600), Verde Éxito (#00A650), Azul Mercado (#3483FA)
+   MERCADO WANKA - MASTER DESIGN SYSTEM & UX/UI ARCHITECTURE (UI/UX Pro Max)
+   Tipografía Única Unificada: Inter (pesos 400, 500, 600, 700, 800)
+   Paleta Única: Azul Confianza (#2563EB), Verde Éxito (#059669), Amarillo Wanka (#FACC15)
    ========================================================================== */
 
-/* 1. IMPORTACIÓN ROBUSTA DE FUENTE (TODOS LOS PESOS) */
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap');
+/* 1. IMPORTACIÓN DE FUENTE ÚNICA (SIN PESOS FINOS 300) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-/* 2. DESIGN TOKENS GLOBALES */
+/* 2. DESIGN TOKENS GLOBALES + OVERRIDE BOOTSTRAP 5.3 / ODOO 20 */
 :root {
-    /* Tipografía */
-    --mw-font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    
-    /* Colores Principales */
-    --mw-yellow: #FFE600;
-    --mw-yellow-hover: #F2D800;
-    --mw-yellow-light: #FFF9DB;
-    --mw-green: #00A650;
-    --mw-green-hover: #008F45;
-    --mw-green-light: #E6F7EE;
-    --mw-blue: #3483FA;
-    --mw-blue-hover: #1A6BE6;
-    --mw-blue-light: #EAF1FC;
-    
-    /* Escala Neutra / Slate Moderno */
-    --mw-text-main: #0F172A;      /* slate-900: Títulos de alto impacto */
-    --mw-text-title: #1E293B;     /* slate-800: Títulos de sección y tarjetas */
-    --mw-text-body: #334155;      /* slate-700: Párrafos y descripciones */
-    --mw-text-muted: #64748B;     /* slate-500: Subtítulos e información secundaria */
-    --mw-text-light: #94A3B8;     /* slate-400: Precios tachados y placeholders */
-    
+    /* Tipografía única */
+    --mw-font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    /* Paleta Unificada Mercado Wanka */
+    --mw-blue: #2563EB;
+    --mw-blue-hover: #1D4ED8;
+    --mw-blue-light: #EFF6FF;
+    --mw-green: #059669;
+    --mw-green-hover: #047857;
+    --mw-green-light: #ECFDF5;
+    --mw-yellow: #FACC15;
+    --mw-yellow-hover: #EAB308;
+    --mw-yellow-light: #FEFCE8;
+
+    /* Escala Neutra (WCAG AA >= 4.5:1) */
+    --mw-text-main: #111827;
+    --mw-text-title: #1F2937;
+    --mw-text-body: #374151;
+    --mw-text-muted: #4B5563;
+    --mw-text-light: #6B7280;
+
     /* Superficies y Bordes */
     --mw-surface: #FFFFFF;
-    --mw-bg-canvas: #F8F9FA;
-    --mw-border: #E2E8F0;
-    --mw-border-subtle: #F1F5F9;
-    --mw-border-focus: #3483FA;
-    
+    --mw-bg-canvas: #F5F6F8;
+    --mw-border: #E5E7EB;
+    --mw-border-subtle: #F3F4F6;
+    --mw-border-focus: #2563EB;
+
+    /* Override Bootstrap 5.3 / Odoo 20 (elimina filtración de morado #714B67) */
+    --bs-primary: #2563EB;
+    --bs-primary-rgb: 37, 99, 235;
+    --bs-success: #059669;
+    --bs-success-rgb: 5, 150, 105;
+    --bs-link-color: #2563EB;
+    --bs-link-hover-color: #1D4ED8;
+    --bs-body-font-family: var(--mw-font-family);
+    --bs-body-font-weight: 400;
+    --bs-body-color: #374151;
+    --o-color-1: #2563EB;
+    --o-color-2: #059669;
+
     /* Bordes Redondeados (Radii) */
     --mw-radius-xs: 4px;
     --mw-radius-sm: 8px;
@@ -45,26 +57,88 @@
     --mw-radius-lg: 16px;
     --mw-radius-xl: 20px;
     --mw-radius-pill: 9999px;
-    
+
     /* Sombras y Elevaciones */
-    --mw-shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --mw-shadow-card: 0 1px 4px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
-    --mw-shadow-card-hover: 0 10px 25px rgba(15, 23, 42, 0.09);
-    --mw-shadow-modal: 0 20px 45px -10px rgba(15, 23, 42, 0.22);
-    
+    --mw-shadow-subtle: 0 1px 2px rgba(17, 24, 39, 0.05);
+    --mw-shadow-card: 0 1px 3px rgba(17, 24, 39, 0.06), 0 4px 12px rgba(17, 24, 39, 0.04);
+    --mw-shadow-card-hover: 0 10px 24px rgba(17, 24, 39, 0.09);
+    --mw-shadow-modal: 0 20px 45px -10px rgba(17, 24, 39, 0.22);
+
     /* Transiciones */
     --mw-transition-fast: all 0.15s ease;
-    --mw-transition-normal: all 0.25s cubic-bezier(0.165, 0.84, 0.44, 1);
+    --mw-transition-normal: all 0.22s cubic-bezier(0.165, 0.84, 0.44, 1);
 }
 
 /* ==========================================================================
-   3. TIPOGRAFÍA LIMPIA (Herencia natural sin pisar íconos nativos de Odoo 20)
+   3. TIPOGRAFÍA LIMPIA Y OVERRIDE DE BOTONES ODOO 20
    ========================================================================== */
 html, body, #wrapwrap {
-    font-family: var(--mw-font-family);
+    font-family: var(--mw-font-family) !important;
+    font-weight: 400;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+}
+
+/* Botones primarios, PDP Agregar al carrito y Ver tienda: 100% Azul Confianza */
+.btn-primary,
+#add_to_cart,
+.o_wsale_product_page .btn-primary {
+    background-color: var(--mw-blue) !important;
+    border-color: var(--mw-blue) !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22) !important;
+}
+.btn-primary:hover,
+.btn-primary:focus,
+#add_to_cart:hover,
+#add_to_cart:focus {
+    background-color: var(--mw-blue-hover) !important;
+    border-color: var(--mw-blue-hover) !important;
+    color: #FFFFFF !important;
+}
+.btn-outline-primary {
+    color: var(--mw-blue) !important;
+    border-color: var(--mw-blue) !important;
+    font-weight: 600 !important;
+}
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+    background-color: var(--mw-blue) !important;
+    border-color: var(--mw-blue) !important;
+    color: #FFFFFF !important;
+}
+.text-primary {
+    color: var(--mw-blue) !important;
+}
+.text-success {
+    color: var(--mw-green) !important;
+}
+
+/* Eliminar breadcrumb duplicado "< Todos los productos" en PDP Odoo 20 */
+.o_wsale_product_page .o_wsale_breadcrumb_back,
+.o_wsale_product_page .breadcrumb li:last-child a[href="/shop"] {
+    display: none !important;
+}
+.o_wsale_product_page .breadcrumb li:has(a[href="/shop"]):not(:first-child) {
+    display: none !important;
+}
+
+/* Contraste nítido en botones de tarjetas rápidas del Home */
+.wango-quick-card .btn,
+.wango-quick-card a.wango-quick-card-btn {
+    background-color: #EFF6FF !important;
+    color: #1D4ED8 !important;
+    border: 1px solid #BFDBFE !important;
+    font-weight: 600 !important;
+}
+.wango-quick-card .btn:hover,
+.wango-quick-card a.wango-quick-card-btn:hover {
+    background-color: #2563EB !important;
+    border-color: #2563EB !important;
+    color: #FFFFFF !important;
 }
 
 /* Los íconos (.fa, .oi, .material-icons) usan las fuentes nativas de Odoo 20 sin sobrescrituras */
