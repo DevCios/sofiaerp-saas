@@ -362,8 +362,8 @@
                                         <td><span t-field="sett.name"/></td>
                                         <td><span t-field="sett.date_start"/> al <span t-field="sett.date_end"/></td>
                                         <td>
-                                            <span t-if="sett.state == 'draft'" class="badge badge-secondary">Borrador</span>
-                                            <span t-if="sett.state == 'confirmed'" class="badge badge-primary">Pendiente de Pago</span>
+                                            <span t-if="sett.state == 'draft'" class="badge text-bg-secondary">Borrador</span>
+                                            <span t-if="sett.state == 'confirmed'" class="badge text-bg-primary">Pendiente de Pago</span>
                                             <span t-if="sett.state == 'paid'" class="badge badge-success">Pagado</span>
                                         </td>
                                         <td class="text-right font-weight-bold text-success">
@@ -412,7 +412,7 @@
                                     <td><span t-field="order.partner_id.name"/></td>
                                     <td>
                                         <span t-if="order.state == 'sale'" class="badge badge-success">Confirmada</span>
-                                        <span t-if="order.state == 'done'" class="badge badge-secondary">Entregada</span>
+                                        <span t-if="order.state == 'done'" class="badge text-bg-secondary">Entregada</span>
                                     </td>
                                     <td class="text-right font-weight-bold">
                                         <span t-field="order.amount_total" t-options="{'widget': 'monetary', 'display_currency': order.currency_id}"/>
@@ -596,7 +596,7 @@
                                                 </span>
                                             </t>
                                             <t t-else="">
-                                                <span class="badge badge-primary text-white px-2 py-1 font-weight-bold" style="font-size: 0.8rem; background-color: #0d6efd;">
+                                                <span class="badge text-bg-primary text-white px-2 py-1 font-weight-bold" style="font-size: 0.8rem; background-color: #0d6efd;">
                                                     <i class="fa fa-truck mr-1"></i> Despacho a Domicilio
                                                 </span>
                                             </t>
@@ -953,7 +953,7 @@
                                                         <t t-if="product and product.image_1920">
                                                             <img t-attf-src="/web/image/product.template/#{product.id}/image_1920" class="img-fluid rounded mb-1" style="max-height: 110px; object-fit: contain;"/>
                                                             <div class="small font-weight-bold text-dark">Portada Actual</div>
-                                                            <span class="badge badge-secondary" style="font-size: 0.65rem;">Clic para cambiar</span>
+                                                            <span class="badge text-bg-secondary" style="font-size: 0.65rem;">Clic para cambiar</span>
                                                         </t>
                                                         <t t-else="">
                                                             <i class="fa fa-camera fa-2x text-muted mb-2"></i>
@@ -982,7 +982,7 @@
                                                         <t t-if="product and product.product_template_image_ids and len(product.product_template_image_ids) >= 1">
                                                             <img t-attf-src="/web/image/product.image/#{product.product_template_image_ids[0].id}/image_1920" class="img-fluid rounded mb-1" style="max-height: 110px; object-fit: contain;"/>
                                                             <div class="small font-weight-bold text-dark">Foto 2 Actual</div>
-                                                            <span class="badge badge-secondary" style="font-size: 0.65rem;">Clic para cambiar</span>
+                                                            <span class="badge text-bg-secondary" style="font-size: 0.65rem;">Clic para cambiar</span>
                                                         </t>
                                                         <t t-else="">
                                                             <i class="fa fa-plus-circle fa-2x text-muted mb-2"></i>
@@ -1010,7 +1010,7 @@
                                                         <t t-if="product and product.product_template_image_ids and len(product.product_template_image_ids) >= 2">
                                                             <img t-attf-src="/web/image/product.image/#{product.product_template_image_ids[1].id}/image_1920" class="img-fluid rounded mb-1" style="max-height: 110px; object-fit: contain;"/>
                                                             <div class="small font-weight-bold text-dark">Foto 3 Actual</div>
-                                                            <span class="badge badge-secondary" style="font-size: 0.65rem;">Clic para cambiar</span>
+                                                            <span class="badge text-bg-secondary" style="font-size: 0.65rem;">Clic para cambiar</span>
                                                         </t>
                                                         <t t-else="">
                                                             <i class="fa fa-plus-circle fa-2x text-muted mb-2"></i>
@@ -1038,7 +1038,7 @@
                                                         <t t-if="product and product.product_template_image_ids and len(product.product_template_image_ids) >= 3">
                                                             <img t-attf-src="/web/image/product.image/#{product.product_template_image_ids[2].id}/image_1920" class="img-fluid rounded mb-1" style="max-height: 110px; object-fit: contain;"/>
                                                             <div class="small font-weight-bold text-dark">Foto 4 Actual</div>
-                                                            <span class="badge badge-secondary" style="font-size: 0.65rem;">Clic para cambiar</span>
+                                                            <span class="badge text-bg-secondary" style="font-size: 0.65rem;">Clic para cambiar</span>
                                                         </t>
                                                         <t t-else="">
                                                             <i class="fa fa-plus-circle fa-2x text-muted mb-2"></i>
@@ -1460,7 +1460,7 @@
                                 </t>
                                 <t t-else="">
                                     <div class="mb-2">
-                                        <span class="badge badge-primary text-white mb-1">Dirección del Cliente</span>
+                                        <span class="badge text-bg-primary text-white mb-1">Dirección del Cliente</span>
                                         <div class="font-weight-bold text-dark">
                                             <t t-out="street"/>
                                         </div>
@@ -2052,7 +2052,7 @@
                                         </div>
                                         <t t-if="shipment">
                                             <div class="mt-2 pt-2 border-top">
-                                                <span class="badge badge-primary text-white">Guía: <t t-out="shipment.name"/></span>
+                                                <span class="badge text-bg-primary text-white">Guía: <t t-out="shipment.name"/></span>
                                                 <span class="badge badge-light border ml-1">Estado Encomienda: <t t-out="shipment.state"/></span>
                                             </div>
                                         </t>

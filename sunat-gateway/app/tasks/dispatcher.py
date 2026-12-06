@@ -309,12 +309,20 @@ def check_deadline_alerts():
 def sync_daily_exchange_rate_task():
     """Sincroniza diariamente el Tipo de Cambio oficial SUNAT (USD -> PEN) a las 07:30 AM Lima (ADR-013)."""
     import asyncio
-    from app.core.database import AsyncSessionLocal
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+    from app.core.config import get_settings
     from app.services.lookup_service import get_exchange_rate_cached
 
     async def _run():
-        async with AsyncSessionLocal() as db:
-            return await get_exchange_rate_cached(db, force_refresh=True)
+        # Engine aislado con NullPool por ejecución para evitar conexiones asyncpg ligadas a un loop cerrado
+        task_engine = create_async_engine(get_settings().DATABASE_URL, poolclass=NullPool)
+        session_factory = async_sessionmaker(task_engine, class_=AsyncSession, expire_on_commit=False)
+        try:
+            async with session_factory() as db:
+                return await get_exchange_rate_cached(db, force_refresh=True)
+        finally:
+            await task_engine.dispose()
 
     try:
         res = asyncio.run(_run())

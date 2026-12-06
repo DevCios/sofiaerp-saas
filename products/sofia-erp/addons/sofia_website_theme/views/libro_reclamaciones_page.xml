@@ -55,33 +55,33 @@
                                 <div class="form-section-title">1. Identificación del Consumidor Reclamante</div>
                                 <div class="row g-3 mb-4">
                                     <div class="col-md-6">
-                                        <label class="form-label small fw-bold">Nombres y Apellidos *</label>
-                                        <input type="text" class="form-control" required="required" placeholder="Ej: Juan Pérez"/>
+                                        <label for="lr_fullname" class="form-label small fw-bold">Nombres y Apellidos *</label>
+                                        <input id="lr_fullname" name="fullname" type="text" class="form-control" required="required" placeholder="Ej: Juan Pérez"/>
                                     </div>
                                     <div class="col-md-3">
-                                        <label class="form-label small fw-bold">Tipo de Documento *</label>
-                                        <select class="form-select">
-                                            <option>DNI</option>
-                                            <option>RUC</option>
-                                            <option>Carné de Extranjería</option>
-                                            <option>Pasaporte</option>
+                                        <label for="lr_doc_type" class="form-label small fw-bold">Tipo de Documento *</label>
+                                        <select id="lr_doc_type" name="doc_type" class="form-select">
+                                            <option value="DNI">DNI</option>
+                                            <option value="RUC">RUC</option>
+                                            <option value="CE">Carné de Extranjería</option>
+                                            <option value="PASAPORTE">Pasaporte</option>
                                         </select>
                                     </div>
                                     <div class="col-md-3">
-                                        <label class="form-label small fw-bold">Número de Documento *</label>
-                                        <input type="text" class="form-control" required="required" placeholder="Número"/>
+                                        <label for="lr_doc_num" class="form-label small fw-bold">Número de Documento *</label>
+                                        <input id="lr_doc_num" name="doc_number" type="text" class="form-control" required="required" placeholder="Número"/>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label small fw-bold">Correo Electrónico *</label>
-                                        <input type="email" class="form-control" required="required" placeholder="tu@empresa.com"/>
+                                        <label for="lr_email" class="form-label small fw-bold">Correo Electrónico *</label>
+                                        <input id="lr_email" name="email" type="email" class="form-control" required="required" placeholder="tu@empresa.com"/>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label small fw-bold">Teléfono o Celular *</label>
-                                        <input type="tel" class="form-control" required="required" placeholder="+51 999 999 999"/>
+                                        <label for="lr_phone" class="form-label small fw-bold">Teléfono o Celular *</label>
+                                        <input id="lr_phone" name="phone" type="tel" class="form-control" required="required" placeholder="+51 999 999 999"/>
                                     </div>
                                     <div class="col-12">
-                                        <label class="form-label small fw-bold">Dirección / Domicilio *</label>
-                                        <input type="text" class="form-control" required="required" placeholder="Av. Principal 123, Distrito, Ciudad"/>
+                                        <label for="lr_address" class="form-label small fw-bold">Dirección / Domicilio *</label>
+                                        <input id="lr_address" name="address" type="text" class="form-control" required="required" placeholder="Av. Principal 123, Distrito, Ciudad"/>
                                     </div>
                                 </div>
 
@@ -89,17 +89,17 @@
                                 <div class="form-section-title">2. Identificación del Bien Contratado</div>
                                 <div class="row g-3 mb-4">
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-bold">Tipo de Bien *</label>
-                                        <select class="form-select">
-                                            <option>Servicio SaaS Cloud</option>
-                                            <option>Suscripción Mensual</option>
-                                            <option>Servicio de Implementación</option>
-                                            <option>Otro</option>
+                                        <label for="lr_good_type" class="form-label small fw-bold">Tipo de Bien *</label>
+                                        <select id="lr_good_type" name="good_type" class="form-select">
+                                            <option value="saas">Servicio SaaS Cloud</option>
+                                            <option value="subscription">Suscripción Mensual</option>
+                                            <option value="implementation">Servicio de Implementación</option>
+                                            <option value="other">Otro</option>
                                         </select>
                                     </div>
                                     <div class="col-md-8">
-                                        <label class="form-label small fw-bold">Descripción del Servicio / Plan Contratado *</label>
-                                        <input type="text" class="form-control" placeholder="Ej: Plan Pyme Pro con Facturación SUNAT"/>
+                                        <label for="lr_service_desc" class="form-label small fw-bold">Descripción del Servicio / Plan Contratado *</label>
+                                        <input id="lr_service_desc" name="service_description" type="text" class="form-control" required="required" placeholder="Ej: Plan Pyme Pro con Facturación SUNAT"/>
                                     </div>
                                 </div>
 

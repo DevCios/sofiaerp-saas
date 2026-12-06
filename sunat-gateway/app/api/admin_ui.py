@@ -36,6 +36,8 @@ PANEL_HTML = r"""<!DOCTYPE html>
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--o20-teal); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
     .hidden { display: none !important; }
 
     /* === LAYOUT DEVELOPER CONSOLE (ESTRUCTURA SIDEBAR + PALETA OFICIAL ODOO 20) === */
@@ -84,7 +86,7 @@ PANEL_HTML = r"""<!DOCTYPE html>
     .sb-dot-prod { background: var(--o20-teal); }
     .sb-dot-beta { background: var(--warn); }
 
-    .sb-group-lbl { font-size: 11px; font-weight: 600; color: #9CA3AF; padding: 8px 10px 3px 10px; }
+    .sb-group-lbl { font-size: 11px; font-weight: 600; color: #6B7280; padding: 8px 10px 3px 10px; }
     .sb-item {
       width: 100%; background: transparent; border: none; border-radius: 8px;
       padding: 6px 10px; margin-bottom: 1px; cursor: pointer;

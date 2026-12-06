@@ -195,4 +195,4 @@ def build_ubl21_xml(req: EmitDocumentRequest, issuer: Issuer, totals: dict) -> b
         pr = _sub(line, NS_CAC, "Price")
         _sub(pr, NS_CBC, "PriceAmount", _q2(item.unit_price_without_tax), currencyID=req.currency)
 
-    return etree.tostring(root, xml_declaration=True, encoding="ISO-8859-1", pretty_print=False)
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=False)

@@ -32,6 +32,26 @@ body {
     background-color: #FFFFFF;
 }
 
+/* Accesibilidad WCAG 2.2 AA: foco visible por teclado y reducción de movimiento */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--sofia-teal) !important;
+    outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
 // ------------------------------------------------------------------------------
 // Componentes Globales del Sistema de Diseño Unificado SOFIA ERP
 // ------------------------------------------------------------------------------

@@ -64,10 +64,11 @@ def validate_emit_request(req: EmitDocumentRequest, issuer: Issuer) -> dict:
         if not req.raw_xml_base64:
             errors.append(f"Los Resúmenes Diarios (RC) y Bajas (RA) requieren enviar raw_xml_base64.")
 
-    # 3. Validación de fecha de emisión (alerta si excede 3 días hacia atrás en Producción)
+    # 3. Validación de fecha de emisión en zona horaria America/Lima (alerta si excede 3 días en Producción)
     try:
+        from zoneinfo import ZoneInfo
         issue_dt = datetime.strptime(req.issue_date, "%Y-%m-%d").date()
-        today = datetime.now(timezone.utc).date()
+        today = datetime.now(ZoneInfo("America/Lima")).date()
         delta_days = (today - issue_dt).days
         if not issuer.is_beta and req.doc_type in ("01", "07", "08") and delta_days > 3:
             errors.append(

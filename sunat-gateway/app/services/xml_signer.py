@@ -137,13 +137,14 @@ def sign_ubl_xml(xml_bytes: bytes, pfx_bytes: bytes, password: str) -> tuple[byt
     x509_cert = etree.SubElement(x509_data, f"{{{NS_DS}}}X509Certificate")
     x509_cert.text = base64.b64encode(cert.public_bytes(serialization.Encoding.DER)).decode("ascii")
 
-    signed_bytes = etree.tostring(root, xml_declaration=True, encoding="ISO-8859-1", pretty_print=False)
+    signed_bytes = etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=False)
     return signed_bytes, digest_value
 
 
 def extract_digest_from_signed_xml(xml_bytes: bytes) -> str | None:
     try:
-        root = etree.fromstring(xml_bytes)
+        parser = etree.XMLParser(resolve_entities=False, no_network=True, dtd_validation=False)
+        root = etree.fromstring(xml_bytes, parser=parser)
         nodes = root.xpath(".//ds:DigestValue/text()", namespaces={"ds": NS_DS})
         return nodes[0].strip() if nodes else None
     except Exception:

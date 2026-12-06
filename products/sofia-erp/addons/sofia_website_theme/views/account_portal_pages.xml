@@ -39,7 +39,7 @@
                             </p>
 
                             <div class="d-flex flex-column flex-sm-row justify-content-center gap-3 mb-4">
-                                <a href="/checkout?plan=pyme-pro" class="btn btn-lg fw-bold text-white px-4" style="background-color: #7D1A6A; border-radius: 12px;">
+                                <a href="/checkout?plan=pyme-pro" class="btn btn-lg fw-bold text-white px-4" style="background-color: #714B67; border-radius: 12px;">
                                     Renovar Suscripción Ahora →
                                 </a>
                                 <a href="/soporte" class="btn btn-lg btn-outline-secondary fw-semibold px-4" style="border-radius: 12px;">

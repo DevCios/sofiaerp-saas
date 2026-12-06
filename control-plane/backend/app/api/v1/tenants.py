@@ -373,8 +373,8 @@ async def evaluate_subscriptions(
         if not t.subscription_expires_at:
             continue
         
-        # 3 días de gracia
-        grace_deadline = t.subscription_expires_at + timedelta(days=3)
+        # 5 días de gracia (alineado con BillingService.GRACE_PERIOD_DAYS)
+        grace_deadline = t.subscription_expires_at + timedelta(days=5)
         if now > grace_deadline:
             if t.status != "SUSPENDED":
                 t.status = "SUSPENDED"
@@ -533,37 +533,54 @@ async def create_tenant_backup(
     pg_host = os.getenv("POSTGRES_HOST", "postgres")
     pg_port = str(os.getenv("POSTGRES_PORT", "5432"))
     pg_user = os.getenv("POSTGRES_USER", "sofia_admin")
-    pg_pass = os.getenv("POSTGRES_PASSWORD", "sofia_pass")
+    pg_pass = os.getenv("POSTGRES_PASSWORD") or ""
+    if not pg_pass:
+        raise HTTPException(status_code=500, detail="POSTGRES_PASSWORD no configurado en el servidor.")
 
     env = os.environ.copy()
     env["PGPASSWORD"] = pg_pass
 
-    try:
-        # Ejecución segura sin shell=True (cero riesgo de Command Injection)
-        proc = subprocess.Popen(
-            [
-                "pg_dump",
-                "-h", pg_host,
-                "-p", pg_port,
-                "-U", pg_user,
-                "-d", tenant.database_name,
-                "--no-owner",
-                "--no-acl",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=env,
-        )
-        with gzip.open(filepath, "wb", compresslevel=6) as gz_out:
-            assert proc.stdout is not None
-            for chunk in iter(lambda: proc.stdout.read(65536), b""):
-                gz_out.write(chunk)
-        _, stderr_bytes = proc.communicate(timeout=300)
-        if proc.returncode != 0:
+    def _run_pg_dump() -> None:
+        import tempfile
+        proc = None
+        err_file = tempfile.TemporaryFile()
+        try:
+            proc = subprocess.Popen(
+                [
+                    "pg_dump",
+                    "-h", pg_host,
+                    "-p", pg_port,
+                    "-U", pg_user,
+                    "-d", tenant.database_name,
+                    "--no-owner",
+                    "--no-acl",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=err_file,
+                env=env,
+            )
+            with gzip.open(filepath, "wb", compresslevel=6) as gz_out:
+                assert proc.stdout is not None
+                for chunk in iter(lambda: proc.stdout.read(65536), b""):
+                    gz_out.write(chunk)
+            proc.wait(timeout=300)
+            if proc.returncode != 0:
+                err_file.seek(0)
+                err_msg = err_file.read(2048).decode("utf-8", errors="ignore").strip()
+                raise RuntimeError(err_msg or f"pg_dump retornó código {proc.returncode}")
+        except Exception:
+            if proc and proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
             if os.path.exists(filepath):
                 os.remove(filepath)
-            err_msg = stderr_bytes.decode("utf-8", errors="ignore").strip()
-            raise RuntimeError(err_msg or f"pg_dump retornó código {proc.returncode}")
+            raise
+        finally:
+            err_file.close()
+
+    try:
+        import asyncio
+        await asyncio.to_thread(_run_pg_dump)
     except Exception as ex:
         raise HTTPException(status_code=500, detail=f"Error al generar backup: {str(ex)}")
 
