@@ -6,6 +6,137 @@
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
             <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap"/>
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"/>
+            <style id="mw-global-theme" type="text/css">
+                <![CDATA[
+                :root {
+                    --bs-primary: #2563EB;
+                    --bs-primary-rgb: 37, 99, 235;
+                    --bs-success: #059669;
+                    --bs-link-color: #2563EB;
+                    --bs-link-hover-color: #1D4ED8;
+                    --o-color-1: #2563EB;
+                    --o-color-2: #059669;
+                    --mw-blue: #2563EB;
+                    --mw-blue-hover: #1D4ED8;
+                }
+                html, body, #wrapwrap {
+                    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+                    font-weight: 400;
+                }
+                /* Override global de botones morados Odoo 20 -> Azul Confianza Mercado Wanka */
+                .btn-primary,
+                #add_to_cart,
+                form.oe_login_form button.btn-primary,
+                form.oe_signup_form button.btn-primary,
+                form.oe_reset_password_form button.btn-primary {
+                    --btn-bg: #2563EB;
+                    --btn-border-color: #2563EB;
+                    --btn-hover-bg: #1D4ED8;
+                    --btn-hover-border-color: #1D4ED8;
+                    background-color: #2563EB !important;
+                    background-image: none !important;
+                    border-color: #2563EB !important;
+                    color: #FFFFFF !important;
+                    font-weight: 600 !important;
+                    border-radius: 10px !important;
+                }
+                .btn-primary:hover,
+                #add_to_cart:hover,
+                form.oe_login_form button.btn-primary:hover,
+                form.oe_signup_form button.btn-primary:hover,
+                form.oe_reset_password_form button.btn-primary:hover {
+                    background-color: #1D4ED8 !important;
+                    border-color: #1D4ED8 !important;
+                    color: #FFFFFF !important;
+                }
+                .btn-outline-primary {
+                    color: #2563EB !important;
+                    border-color: #2563EB !important;
+                    font-weight: 600 !important;
+                }
+                .btn-outline-primary:hover {
+                    background-color: #2563EB !important;
+                    border-color: #2563EB !important;
+                    color: #FFFFFF !important;
+                }
+                .text-primary { color: #2563EB !important; }
+                .text-success { color: #059669 !important; }
+
+                /* Tarjeta unificada de Login / Registro / Recuperación */
+                main:has(.oe_login_form),
+                main:has(.oe_signup_form),
+                main:has(.oe_reset_password_form) {
+                    background-color: #F5F6F8 !important;
+                    padding: 2.5rem 1rem !important;
+                }
+                form.oe_login_form,
+                form.oe_signup_form,
+                form.oe_reset_password_form {
+                    max-width: 420px !important;
+                    margin: 0 auto !important;
+                    background: #FFFFFF !important;
+                    border: 1px solid #E5E7EB !important;
+                    border-radius: 16px !important;
+                    padding: 2rem 2rem 1.75rem !important;
+                    box-shadow: 0 8px 24px rgba(17, 24, 39, 0.06) !important;
+                }
+                form.oe_login_form::before {
+                    content: "Ingresa a tu cuenta";
+                    display: block;
+                    font-size: 1.25rem;
+                    font-weight: 700;
+                    color: #111827;
+                    letter-spacing: -0.02em;
+                    margin-bottom: 1.25rem;
+                    text-align: center;
+                }
+                form.oe_signup_form::before {
+                    content: "Crea tu cuenta en Mercado Wanka";
+                    display: block;
+                    font-size: 1.2rem;
+                    font-weight: 700;
+                    color: #111827;
+                    letter-spacing: -0.02em;
+                    margin-bottom: 1.25rem;
+                    text-align: center;
+                }
+                form.oe_login_form label,
+                form.oe_signup_form label,
+                form.oe_reset_password_form label {
+                    font-size: 0.8125rem !important;
+                    font-weight: 600 !important;
+                    color: #1F2937 !important;
+                    margin-bottom: 0.35rem !important;
+                }
+                form.oe_login_form .form-control,
+                form.oe_signup_form .form-control,
+                form.oe_reset_password_form .form-control {
+                    height: 42px !important;
+                    font-size: 0.875rem !important;
+                    border-radius: 10px !important;
+                    border: 1px solid #D1D5DB !important;
+                }
+                form.oe_login_form button.btn-primary,
+                form.oe_signup_form button.btn-primary,
+                form.oe_reset_password_form button.btn-primary {
+                    height: 42px !important;
+                    font-size: 0.875rem !important;
+                }
+                form.oe_login_form a,
+                form.oe_signup_form a,
+                form.oe_reset_password_form a {
+                    color: #2563EB !important;
+                    font-size: 0.8125rem !important;
+                    font-weight: 600 !important;
+                    text-decoration: none !important;
+                }
+                form.oe_login_form a:hover,
+                form.oe_signup_form a:hover {
+                    color: #1D4ED8 !important;
+                    text-decoration: underline !important;
+                }
+                ]]>
+            </style>
         </xpath>
         <xpath expr="//header" position="replace">
             <header id="top" data-anchor="true" data-name="Header" class="falabella-header-wrapper bg-white border-bottom o_header_standard">
