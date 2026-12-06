@@ -40,9 +40,85 @@
                     display: none !important;
                 }
                 #mw_cart_express_wrapper {
-                    margin-top: 16px !important;
+                    margin-top: 8px !important;
                     padding-top: 0 !important;
                     padding-bottom: 24px !important;
+                }
+                /* Flujo 2 pasos: Paso 1 = Carrito, Paso 2 = Entrega y Pago (cero scroll largo en móvil) */
+                body.mw-cart-step-1 #mw_cart_express_wrapper {
+                    display: none !important;
+                }
+                body.mw-cart-step-2 #mw_cart_express_wrapper {
+                    display: block !important;
+                }
+                .mw-step-bar {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    margin-bottom: 14px;
+                    font-size: 0.85rem;
+                    font-weight: 600;
+                    color: #64748B;
+                }
+                .mw-step-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 5px 12px;
+                    border-radius: 999px;
+                    background: #FFFFFF;
+                    border: 1px solid #E2E8F0;
+                    color: #64748B;
+                    cursor: pointer;
+                    transition: all 0.15s ease;
+                }
+                .mw-step-pill.is-active {
+                    background: #EFF6FF;
+                    border-color: #2563EB;
+                    color: #1D4ED8;
+                }
+                .mw-step-pill.is-done {
+                    background: #ECFDF5;
+                    border-color: #A7F3D0;
+                    color: #065F46;
+                }
+                .mw-btn-continue-step2 {
+                    display: flex !important;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 8px;
+                    width: 100%;
+                    padding: 12px 16px;
+                    margin: 12px 0 6px;
+                    border: none;
+                    border-radius: 10px;
+                    background: #2563EB !important;
+                    color: #FFFFFF !important;
+                    font-size: 0.95rem;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: background-color 0.15s ease;
+                }
+                .mw-btn-continue-step2:hover {
+                    background: #1D4ED8 !important;
+                }
+                .mw-back-to-cart-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    background: #FFFFFF;
+                    border: 1px solid #CBD5E1;
+                    border-radius: 8px;
+                    padding: 6px 12px;
+                    font-size: 0.84rem;
+                    font-weight: 600;
+                    color: #334155;
+                    cursor: pointer;
+                    margin-bottom: 12px;
+                }
+                .mw-back-to-cart-btn:hover {
+                    background: #F8FAFC;
+                    color: #0F172A;
                 }
                 #wrap .oe_cart a,
                 #wrap #o_cart_summary a {
@@ -284,6 +360,15 @@
                 </t>
 
                 <div class="mw-express-card">
+                    <!-- Barra rápida para volver al paso 1 (Carrito) -->
+                    <div class="px-3 px-md-4 pt-3 pb-0 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <button type="button" id="mw_btn_back_to_step1" class="mw-back-to-cart-btn mb-0">
+                            ← Volver a mi carrito
+                        </button>
+                        <span class="text-muted" style="font-size: 0.82rem; font-weight: 600;">
+                            Paso 2 de 2 · Total: <strong style="color:#0F172A;">S/ <t t-esc="'%.2f' % mw_order.amount_total"/></strong>
+                        </span>
+                    </div>
                     <!-- Header -->
                     <div class="mw-express-header d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <div class="d-flex align-items-center gap-3">
@@ -509,19 +594,45 @@
                         });
                     });
 
-                    // Alinear el bloque Checkout Express al mismo grid/ancho exacto que Resumen de la orden + Total
+                    // Flujo en 2 pasos (Paso 1: Carrito → Paso 2: Entrega y Pago SOFIA PAY)
                     var wrapper = document.getElementById('mw_cart_express_wrapper');
                     var cartEl = document.querySelector('#wrap .oe_cart');
-                    if (wrapper && cartEl) {
-                        var cartRow = cartEl.closest('.row');
-                        if (cartRow && cartRow.parentElement) {
-                            wrapper.classList.remove('container', 'pt-2');
-                            wrapper.classList.add('mt-4', 'px-0');
-                            cartRow.parentElement.insertBefore(wrapper, cartRow.nextSibling);
+                    var cartRow = cartEl ? cartEl.closest('.row') : null;
+                    if (wrapper && cartRow && cartRow.parentElement) {
+                        wrapper.classList.remove('container', 'pt-2');
+                        wrapper.classList.add('mt-2', 'px-0');
+                        cartRow.parentElement.insertBefore(wrapper, cartRow.nextSibling);
+
+                        // Barra indicadora de 2 pasos
+                        if (!document.getElementById('mw_cart_step_bar')) {
+                            var stepBar = document.createElement('div');
+                            stepBar.id = 'mw_cart_step_bar';
+                            stepBar.className = 'mw-step-bar';
+                            stepBar.innerHTML =
+                                '<button type="button" id="mw_pill_step1" class="mw-step-pill is-active">1. Tu carrito</button>' +
+                                '<span style="color:#94A3B8;">›</span>' +
+                                '<button type="button" id="mw_pill_step2" class="mw-step-pill">2. Entrega y pago</button>';
+                            cartRow.parentElement.insertBefore(stepBar, cartRow);
                         }
                     }
 
-                    // Ocultar separador huérfano "o" en el resumen si el botón nativo fue ocultado
+                    function setCartStep(step) {
+                        var isStep2 = (step === 2);
+                        document.body.classList.toggle('mw-cart-step-1', !isStep2);
+                        document.body.classList.toggle('mw-cart-step-2', isStep2);
+                        if (cartRow) {
+                            cartRow.style.display = isStep2 ? 'none' : '';
+                        }
+                        var p1 = document.getElementById('mw_pill_step1');
+                        var p2 = document.getElementById('mw_pill_step2');
+                        if (p1 && p2) {
+                            p1.className = 'mw-step-pill ' + (isStep2 ? 'is-done' : 'is-active');
+                            p2.className = 'mw-step-pill ' + (isStep2 ? 'is-active' : '');
+                        }
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+
+                    // Inyectar botón "Continuar compra →" dentro del resumen del carrito (Paso 1)
                     var summaryCard = document.querySelector('#o_cart_summary, .o_total_card');
                     if (summaryCard) {
                         summaryCard.querySelectorAll('span, div').forEach(function (el) {
@@ -529,6 +640,36 @@
                                 el.style.display = 'none';
                             }
                         });
+                        if (wrapper && !document.getElementById('mw_btn_go_step2')) {
+                            var continueBtn = document.createElement('button');
+                            continueBtn.type = 'button';
+                            continueBtn.id = 'mw_btn_go_step2';
+                            continueBtn.className = 'mw-btn-continue-step2';
+                            continueBtn.textContent = 'Continuar compra →';
+                            continueBtn.addEventListener('click', function () { setCartStep(2); });
+                            var targetContainer = summaryCard.querySelector('.card-body') || summaryCard;
+                            var backShopLink = targetContainer.querySelector('a[href="/shop"]');
+                            if (backShopLink && backShopLink.parentElement) {
+                                backShopLink.parentElement.insertBefore(continueBtn, backShopLink);
+                            } else {
+                                targetContainer.appendChild(continueBtn);
+                            }
+                        }
+                    }
+
+                    var backBtn = document.getElementById('mw_btn_back_to_step1');
+                    if (backBtn) backBtn.addEventListener('click', function () { setCartStep(1); });
+                    var pill1 = document.getElementById('mw_pill_step1');
+                    if (pill1) pill1.addEventListener('click', function () { setCartStep(1); });
+                    var pill2 = document.getElementById('mw_pill_step2');
+                    if (pill2) pill2.addEventListener('click', function () { setCartStep(2); });
+
+                    // Si viene de un error o fallo de pago, abrir directo Paso 2; si no, empezar en Paso 1
+                    var qs = window.location.search || '';
+                    if (qs.indexOf('mp_status=') !== -1 || qs.indexOf('error=') !== -1) {
+                        setCartStep(2);
+                    } else if (wrapper) {
+                        setCartStep(1);
                     }
                 }
                 if (document.readyState === 'loading') {
