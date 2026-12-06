@@ -159,6 +159,11 @@ def render_checkout_page(
       justify-content: space-between;
       gap: 28px;
     }}
+    .sp-aside-top {{
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }}
     .sp-back {{
       display: inline-flex;
       align-items: center;
@@ -509,10 +514,17 @@ def render_checkout_page(
       font-size: 14.5px;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       transition: background-color 150ms ease;
     }}
     .sp-btn-cip:hover {{ background: var(--sp-primary-hover); }}
     .sp-btn-cip:disabled {{ opacity: 0.65; cursor: not-allowed; }}
+    .sp-btn-card {{
+      margin-top: 14px;
+    }}
     .sp-divider {{
       display: flex;
       align-items: center;
@@ -558,7 +570,7 @@ def render_checkout_page(
         gap: 12px;
       }}
       .sp-aside-top {{
-        display: flex;
+        flex-direction: row;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
@@ -722,6 +734,10 @@ def render_checkout_page(
         <!-- 1. Tarjeta abierta de inmediato -->
         <div id="panel-card" class="sp-panel is-active" role="tabpanel" aria-labelledby="tile-card">
           <div id="cardPaymentBrick_container"></div>
+          <button id="sp-card-submit" type="button" class="sp-btn-cip sp-btn-card" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span id="sp-card-submit-label">Pagar {symbol} {amount_str}</span>
+          </button>
         </div>
 
         <!-- 2. Yape directo en 2 campos -->
@@ -825,6 +841,7 @@ def render_checkout_page(
 
     let mpInstance = null;
     let bricksBuilder = null;
+    let cardBrickController = null;
     let otherBrickMounted = false;
 
     function showAlert(kind, msg) {{
@@ -1007,6 +1024,31 @@ def render_checkout_page(
       }}
     }});
 
+    const cardSubmitBtn = document.getElementById("sp-card-submit");
+    const cardSubmitLabel = document.getElementById("sp-card-submit-label");
+
+    cardSubmitBtn.addEventListener("click", async () => {{
+      if (!cardBrickController) {{
+        showAlert("error", "El formulario de tarjeta aún está cargando. Intenta en un segundo.");
+        return;
+      }}
+      clearAlert();
+      cardSubmitBtn.disabled = true;
+      cardSubmitLabel.textContent = "Procesando pago...";
+      try {{
+        const cardFormData = await cardBrickController.getFormData();
+        await submitPaymentPayload(cardFormData);
+      }} catch (err) {{
+        console.error("SOFIA PAY Card submit error:", err);
+        if (alertBox.style.display === "none") {{
+          showAlert("error", "Revisa los datos de tu tarjeta e intenta nuevamente.");
+        }}
+      }} finally {{
+        cardSubmitBtn.disabled = false;
+        cardSubmitLabel.textContent = "Pagar " + SP_CFG.amountLabel;
+      }}
+    }});
+
     (async function initSofiaPay() {{
       if (typeof MercadoPago === "undefined") {{
         showAlert("error", "No se pudo cargar la pasarela de pago. Recarga la página e intenta nuevamente.");
@@ -1015,7 +1057,7 @@ def render_checkout_page(
       mpInstance = new MercadoPago(SP_CFG.publicKey, {{ locale: "es-PE" }});
       bricksBuilder = mpInstance.bricks();
 
-      await bricksBuilder.create("cardPayment", "cardPaymentBrick_container", {{
+      cardBrickController = await bricksBuilder.create("cardPayment", "cardPaymentBrick_container", {{
         initialization: {{
           amount: SP_CFG.amount,
           payer: {{ email: SP_CFG.payerEmail || undefined }},
@@ -1023,9 +1065,7 @@ def render_checkout_page(
         customization: {{
           visual: {{
             hideFormTitle: true,
-            texts: {{
-              formSubmit: "Pagar " + SP_CFG.amountLabel,
-            }},
+            hidePaymentButton: true,
             style: BRICK_STYLE,
           }},
           paymentMethods: {{
@@ -1033,17 +1073,10 @@ def render_checkout_page(
           }},
         }},
         callbacks: {{
-          onReady: () => {{}},
-          onSubmit: (cardFormData) => {{
-            return new Promise((resolve, reject) => {{
-              submitPaymentPayload(cardFormData)
-                .then((r) => (r.ok ? resolve() : reject()))
-                .catch(() => {{
-                  showAlert("error", "Error de conexión con SOFIA PAY. Intenta nuevamente.");
-                  reject();
-                }});
-            }});
+          onReady: () => {{
+            cardSubmitBtn.disabled = false;
           }},
+          onSubmit: () => Promise.resolve(),
           onError: (err) => {{
             console.error("SOFIA PAY Card Brick error:", err);
             showAlert("error", "Error al inicializar el formulario de tarjeta.");
