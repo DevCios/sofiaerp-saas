@@ -4,6 +4,11 @@
     // ── Helper de Apertura y Cierre de Modales (CSS + Bootstrap friendly) ──
     function wangoOpenModal(modalEl) {
         if (!modalEl) return;
+        // Mover el modal directo a <body> para sacarlo del stacking context de #wrapwrap (evita que .modal-backdrop lo tape)
+        if (modalEl.parentElement !== document.body) {
+            document.body.appendChild(modalEl);
+        }
+        modalEl.style.zIndex = '1060';
         if (window.bootstrap && window.bootstrap.Modal) {
             try {
                 var inst = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
@@ -21,7 +26,7 @@
         document.body.appendChild(bk);
         bk.addEventListener('click', function(){ wangoCloseModal(modalEl); });
         modalEl.style.display = 'block';
-        modalEl.style.zIndex  = '1055';
+        modalEl.style.zIndex  = '1060';
         modalEl.classList.add('show');
         document.body.classList.add('modal-open');
         document.body.style.overflow = 'hidden';
@@ -61,6 +66,9 @@
     // ── Gestor Global de Ubicación (Modal con GPS + Selector Manual) ──
     function initGlobalLocationModal() {
         var modal   = document.getElementById('wangoProductLocationModal');
+        if (modal && modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
         var form    = document.getElementById('wango_product_location_form');
         var selDept = document.getElementById('sel_product_department');
         var selProv = document.getElementById('sel_product_province');

@@ -245,7 +245,7 @@
     <!-- Global Location Selector Modal (Mercado Libre Style with GPS) -->
     <template id="wango_global_location_modal" inherit_id="website.layout" name="Global Delivery Location Modal" priority="50">
         <xpath expr="//footer" position="after">
-            <div class="modal fade" id="wangoProductLocationModal" tabindex="-1" role="dialog" aria-hidden="true" style="z-index: 1055;">
+            <div class="modal fade" id="wangoProductLocationModal" tabindex="-1" role="dialog" aria-hidden="true" style="z-index: 1060;">
                 <div class="modal-dialog modal-dialog-centered" role="document">
                     <div class="modal-content" style="border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
                         <div class="modal-header border-bottom py-3">
