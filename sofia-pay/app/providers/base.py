@@ -25,6 +25,7 @@ class CheckoutRequest:
     expires_at: datetime
     payer_email: str | None = None
     metadata: dict = field(default_factory=dict)
+    marketplace_fee: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,8 @@ class ProviderTransaction:
     collector_id: str | None
     approved_at: datetime | None
     snapshot: dict
+    mp_fee_amount: Decimal | None = None
+    application_fee_amount: Decimal | None = None
 
 
 @dataclass(frozen=True)

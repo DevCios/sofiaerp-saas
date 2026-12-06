@@ -25,7 +25,7 @@ from app import services
 from app.brand import sofia_pay_logo_html
 from app.config import Settings
 from app.crypto import encrypt_secret
-from app.models import ConsumerApp, Merchant, PaymentAccount, PaymentOrder
+from app.models import ConsumerApp, Merchant, PaymentAccount, PaymentOrder, Transaction
 
 router = APIRouter()
 
@@ -394,6 +394,18 @@ async def portal_dashboard(request: Request, session: AsyncSession = Depends(_ge
             </div>"""
         )
 
+    order_ids = [o.id for o in orders]
+    tx_by_order: dict[str, Transaction] = {}
+    if order_ids:
+        txs = (
+            await session.execute(
+                select(Transaction).where(Transaction.payment_order_id.in_(order_ids)).order_by(Transaction.created_at)
+            )
+        ).scalars().all()
+        for t in txs:
+            if t.payment_order_id not in tx_by_order or t.status == "approved":
+                tx_by_order[t.payment_order_id] = t
+
     order_rows = []
     for o in orders:
         st_cls = {
@@ -404,11 +416,19 @@ async def portal_dashboard(request: Request, session: AsyncSession = Depends(_ge
             "cancelled": "pill-muted",
         }.get(o.status, "pill-muted")
         created_txt = o.created_at.strftime("%Y-%m-%d %H:%M") if o.created_at else "—"
+        tx = tx_by_order.get(o.id)
+        mp_fee_txt = f"S/ {tx.mp_fee_amount:.2f}" if (tx and tx.mp_fee_amount is not None) else (f"S/ {tx.fee_amount:.2f}" if (tx and tx.fee_amount is not None) else "—")
+        app_fee_val = tx.application_fee_amount if (tx and tx.application_fee_amount is not None) else o.application_fee_planned
+        app_fee_txt = f"S/ {app_fee_val:.2f}" if app_fee_val is not None else "—"
+        net_txt = f"S/ {tx.net_amount:.2f}" if (tx and tx.net_amount is not None) else "—"
         order_rows.append(
             f"<tr>"
             f"<td><code>{html.escape(o.id)}</code><div class='sub'>{html.escape(o.consumer_order_ref)}</div></td>"
             f"<td>{html.escape(o.concept)}</td>"
             f"<td class='num'><strong>S/ {o.amount:.2f}</strong></td>"
+            f"<td class='num sub'>{mp_fee_txt}</td>"
+            f"<td class='num' style='color:#2563EB;font-weight:600'>{app_fee_txt}</td>"
+            f"<td class='num' style='color:#059669;font-weight:600'>{net_txt}</td>"
             f"<td><span class='pill {st_cls}'>{html.escape(o.status)}</span></td>"
             f"<td class='sub'>{created_txt}</td>"
             f"</tr>"
@@ -528,8 +548,8 @@ async def portal_dashboard(request: Request, session: AsyncSession = Depends(_ge
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Orden</th><th>Concepto</th><th>Monto</th><th>Estado</th><th>Fecha (UTC)</th></tr></thead>
-          <tbody>{''.join(order_rows) or '<tr><td colspan="5" class="sub">Aún no hay cobros registrados en tus páginas.</td></tr>'}</tbody>
+          <thead><tr><th>Orden</th><th>Concepto</th><th>Cobrado</th><th>Tarifa MP</th><th>SOFIA PAY</th><th>Neto recibido</th><th>Estado</th><th>Fecha (UTC)</th></tr></thead>
+          <tbody>{''.join(order_rows) or '<tr><td colspan="8" class="sub">Aún no hay cobros registrados en tus páginas.</td></tr>'}</tbody>
         </table>
       </div>
     </section>
@@ -723,16 +743,32 @@ async def portal_export_csv(request: Request, session: AsyncSession = Depends(_g
         else []
     )
 
+    order_ids = [o.id for o in orders]
+    tx_by_order: dict[str, Transaction] = {}
+    if order_ids:
+        txs = (
+            await session.execute(
+                select(Transaction).where(Transaction.payment_order_id.in_(order_ids)).order_by(Transaction.created_at)
+            )
+        ).scalars().all()
+        for t in txs:
+            if t.payment_order_id not in tx_by_order or t.status == "approved":
+                tx_by_order[t.payment_order_id] = t
+
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["order_id", "consumer_order_ref", "concept", "currency", "amount", "status", "created_at"])
+    writer.writerow(["order_id", "consumer_order_ref", "concept", "currency", "amount", "mp_fee", "sofia_pay_fee", "net_received", "status", "created_at"])
     for o in orders:
+        tx = tx_by_order.get(o.id)
         writer.writerow([
             o.id,
             o.consumer_order_ref,
             o.concept,
             o.currency,
             f"{o.amount:.2f}",
+            f"{tx.mp_fee_amount:.2f}" if (tx and tx.mp_fee_amount is not None) else "",
+            f"{tx.application_fee_amount:.2f}" if (tx and tx.application_fee_amount is not None) else "",
+            f"{tx.net_amount:.2f}" if (tx and tx.net_amount is not None) else "",
             o.status,
             o.created_at.isoformat() if o.created_at else "",
         ])

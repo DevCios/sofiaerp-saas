@@ -77,6 +77,13 @@ class ConsumerApp(Base):
     merchant_id: Mapped[str | None] = mapped_column(
         ForeignKey("merchants.id", name="fk_consumer_merchant"), nullable=True, index=True
     )
+    # Configuración Split 1:1 (Marketplace): cero comisiones hardcodeadas
+    split_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    fee_mode: Mapped[str] = mapped_column(String(24), default="none")  # none | percent | fixed | percent_plus_fixed
+    fee_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)  # ej. 0.0100 = 1.00%
+    fee_fixed: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    fee_min: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    fee_max: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     allowed_return_hosts: Mapped[list] = mapped_column(JSONType, default=list)
     scopes: Mapped[list] = mapped_column(JSONType, default=lambda: ["orders:write"])
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -106,6 +113,7 @@ class PaymentOrder(Base):
     currency: Mapped[str] = mapped_column(String(3))
     amount: Mapped[Decimal] = mapped_column(Money)
     amount_refunded: Mapped[Decimal] = mapped_column(Money, default=Decimal("0.00"))
+    application_fee_planned: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     payment_account_id: Mapped[str] = mapped_column(ForeignKey("payment_accounts.id"))
     return_url: Mapped[str] = mapped_column(Text)
@@ -143,6 +151,8 @@ class Transaction(Base):
     amount_refunded: Mapped[Decimal] = mapped_column(Money, default=Decimal("0.00"))
     currency: Mapped[str] = mapped_column(String(3))
     fee_amount: Mapped[Decimal | None] = mapped_column(Money)
+    mp_fee_amount: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    application_fee_amount: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     net_amount: Mapped[Decimal | None] = mapped_column(Money)
     payment_method: Mapped[str | None] = mapped_column(String(40))
     payer_email: Mapped[str | None] = mapped_column(String(254))

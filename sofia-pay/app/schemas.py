@@ -44,6 +44,8 @@ class TransactionOut(BaseModel):
     amount: str
     amount_refunded: str
     fee_amount: str | None
+    mp_fee_amount: str | None = None
+    application_fee_amount: str | None = None
     net_amount: str | None
     payment_method: str | None
     approved_at: datetime | None

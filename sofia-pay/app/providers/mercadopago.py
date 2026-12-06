@@ -99,6 +99,8 @@ class MercadoPagoProvider:
             body["auto_return"] = "approved"
         if request.payer_email:
             body["payer"] = {"email": request.payer_email}
+        if request.marketplace_fee and request.marketplace_fee > Decimal("0.00"):
+            body["marketplace_fee"] = float(request.marketplace_fee)
         data = await self._request("POST", "/checkout/preferences", json=body,
                                    headers={"X-Idempotency-Key": request.external_reference})
         url = data.get("init_point") or data.get("sandbox_init_point")
@@ -152,7 +154,21 @@ class MercadoPagoProvider:
 
     # --- Consultas ----------------------------------------------------------------------------------------------
     def _to_transaction(self, data: dict) -> ProviderTransaction:
-        fee = sum((_money(f.get("amount")) or Decimal("0")) for f in data.get("fee_details") or [])
+        fee_items = data.get("fee_details") or []
+        fee_total = Decimal("0")
+        mp_fee = Decimal("0")
+        app_fee = Decimal("0")
+        has_mp_fee = False
+        has_app_fee = False
+        for f in fee_items:
+            amt = _money(f.get("amount")) or Decimal("0")
+            fee_total += amt
+            if (f.get("type") or "").strip().lower() == "application_fee":
+                app_fee += amt
+                has_app_fee = True
+            else:
+                mp_fee += amt
+                has_mp_fee = True
         details = data.get("transaction_details") or {}
         return ProviderTransaction(
             provider_payment_id=str(data["id"]),
@@ -162,13 +178,15 @@ class MercadoPagoProvider:
             amount=_money(data.get("transaction_amount")) or Decimal("0.00"),
             amount_refunded=_money(data.get("transaction_amount_refunded")) or Decimal("0.00"),
             currency=str(data.get("currency_id") or "").upper(),
-            fee_amount=fee.quantize(CENT) if data.get("fee_details") else None,
+            fee_amount=fee_total.quantize(CENT) if fee_items else None,
             net_amount=_money(details.get("net_received_amount")),
             payment_method=data.get("payment_method_id"),
             payer_email=(data.get("payer") or {}).get("email"),
             collector_id=str(data["collector_id"]) if data.get("collector_id") is not None else None,
             approved_at=_parse_dt(data.get("date_approved")),
             snapshot={k: data.get(k) for k in _SNAPSHOT_KEYS if k in data},
+            mp_fee_amount=mp_fee.quantize(CENT) if has_mp_fee else None,
+            application_fee_amount=app_fee.quantize(CENT) if has_app_fee else None,
         )
 
     async def fetch_transaction(self, provider_payment_id: str) -> ProviderTransaction:

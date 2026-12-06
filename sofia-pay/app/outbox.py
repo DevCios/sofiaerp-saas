@@ -116,13 +116,34 @@ async def _handle(session: AsyncSession, item: OutboxItem, registry: ProviderReg
         return await deliver_event(session, item.payload["event_id"], http, settings)
     if item.kind == "check_order" and item.payment_order_id:
         order = await session.get(PaymentOrder, item.payment_order_id)
-        provider = await registry.for_order(session, order, settings) if order else await registry.default(session, settings)
+        if order:
+            account = await session.get(PaymentAccount, order.payment_account_id)
+            if account and account.oauth_access_token_enc:
+                from app.oauth_mp import ensure_fresh_oauth_token
+                await ensure_fresh_oauth_token(session, account, settings, http)
+            provider = await registry.for_order(session, order, settings)
+        else:
+            provider = await registry.default(session, settings)
         return await services.check_order(session, provider, item.payment_order_id, settings)
-    provider = await registry.default(session, settings)
     if item.kind == "verify_payment":
+        mp_user_id = str(item.payload.get("mp_user_id") or "").strip()
+        provider = None
+        if mp_user_id:
+            account = (
+                await session.execute(
+                    select(PaymentAccount).where(
+                        PaymentAccount.oauth_user_id == mp_user_id,
+                        PaymentAccount.oauth_access_token_enc.is_not(None),
+                    ).limit(1)
+                )
+            ).scalar_one_or_none()
+            if account is not None:
+                from app.oauth_mp import ensure_fresh_oauth_token
+                await ensure_fresh_oauth_token(session, account, settings, http)
+                provider = registry.for_account(account, settings)
+        if provider is None:
+            provider = await registry.default(session, settings)
         return await services.verify_payment(session, provider, str(item.payload["provider_payment_id"]), settings)
-    if item.kind == "check_order":
-        return await services.check_order(session, provider, item.payment_order_id, settings)
     raise ProviderError(f"Tipo de trabajo desconocido: {item.kind}", retryable=False)
 
 

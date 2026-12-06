@@ -64,6 +64,8 @@ async def _order_out(session: AsyncSession, order: PaymentOrder) -> PaymentOrder
             id=t.id, provider_payment_id=t.provider_payment_id, status=t.status, status_detail=t.status_detail,
             amount=money(t.amount), amount_refunded=money(t.amount_refunded),
             fee_amount=money(t.fee_amount) if t.fee_amount is not None else None,
+            mp_fee_amount=money(t.mp_fee_amount) if t.mp_fee_amount is not None else None,
+            application_fee_amount=money(t.application_fee_amount) if t.application_fee_amount is not None else None,
             net_amount=money(t.net_amount) if t.net_amount is not None else None,
             payment_method=t.payment_method, approved_at=t.approved_at) for t in txs],
         created_at=order.created_at, updated_at=order.updated_at)
@@ -78,6 +80,10 @@ async def _own_order(session: AsyncSession, consumer: ConsumerApp, order_id: str
 
 
 async def _provider_for_order(st, session: AsyncSession, order: PaymentOrder):
+    account = await session.get(PaymentAccount, order.payment_account_id)
+    if account and account.oauth_access_token_enc and getattr(st, "http", None) is not None:
+        from app.oauth_mp import ensure_fresh_oauth_token
+        await ensure_fresh_oauth_token(session, account, st.settings, st.http)
     if hasattr(st.registry, "for_order"):
         return await st.registry.for_order(session, order, st.settings)
     return await st.registry.default(session, st.settings)
@@ -172,7 +178,7 @@ async def refund(order_id: str, body: RefundCreate, request: Request,
     st = _state(request)
     order = await _own_order(session, consumer, order_id)
     try:
-        provider = await st.registry.default(session, st.settings)
+        provider = await _provider_for_order(st, session, order)
         result = await services.request_refund(session, provider, order, Decimal(body.amount) if body.amount else None,
                                                body.reason, key, f"consumer:{consumer.code}")
     except services.ConflictError as exc:
@@ -211,7 +217,11 @@ async def mercadopago_webhook(request: Request, session: AsyncSession = Depends(
         await session.rollback()
         return Response(status_code=200)       # ya recibido: idempotente
     if check.topic == "payment" and check.resource_id and check.resource_id.isdigit():
-        await services.enqueue(session, "verify_payment", None, {"provider_payment_id": check.resource_id})
+        wh_payload = {"provider_payment_id": check.resource_id}
+        mp_user_id = str(body.get("user_id") or "").strip()
+        if mp_user_id:
+            wh_payload["mp_user_id"] = mp_user_id
+        await services.enqueue(session, "verify_payment", None, wh_payload)
         event.result = "queued"
     else:
         event.result = "ignored_topic"
@@ -308,6 +318,16 @@ async def hosted_checkout_process(order_id: str, request: Request, session: Asyn
             mp_payload["installments"] = max(1, min(12, int(body["installments"])))
         except (TypeError, ValueError):
             mp_payload["installments"] = 1
+
+    # Split 1:1 (Marketplace): inyecta application_fee solo si la orden tiene comisión planificada en cuenta OAuth de tercero
+    if order.application_fee_planned and order.application_fee_planned > Decimal("0.00"):
+        account = await session.get(PaymentAccount, order.payment_account_id)
+        if (
+            account
+            and account.oauth_access_token_enc
+            and (not st.settings.MP_COLLECTOR_ID or account.oauth_user_id != st.settings.MP_COLLECTOR_ID)
+        ):
+            mp_payload["application_fee"] = float(order.application_fee_planned)
 
     provider = await _provider_for_order(st, session, order)
     if not hasattr(provider, "create_payment"):

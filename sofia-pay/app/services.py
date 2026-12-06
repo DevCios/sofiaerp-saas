@@ -16,6 +16,7 @@ from app.db import aware, utcnow
 from app.models import (AuditLog, ConsumerApp, OutboxItem, PaymentAccount, PaymentAttempt, PaymentEvent,
                         PaymentOrder, Refund, Transaction)
 from app.providers import CheckoutRequest, PaymentProviderInterface, ProviderTransaction
+from app.split import calculate_application_fee
 from app.state import EVENT_FOR_STATUS, can_transition, map_provider_status, order_status_from_transaction
 from sofia_common.ids import new_id
 
@@ -123,12 +124,33 @@ async def create_order(session: AsyncSession, consumer: ConsumerApp, idempotency
             account = await _default_account(session, settings)
     else:
         account = await _default_account(session, settings)
+
+    # Split 1:1 solo aplica cuando el negocio tiene split_enabled y cuenta OAuth propia (distinta al integrador)
+    is_third_party_oauth = bool(
+        account.oauth_access_token_enc
+        and (not settings.MP_COLLECTOR_ID or account.oauth_user_id != settings.MP_COLLECTOR_ID)
+    )
+    planned_fee = (
+        calculate_application_fee(
+            data.amount,
+            split_enabled=bool(getattr(consumer, "split_enabled", False)),
+            fee_mode=getattr(consumer, "fee_mode", "none") or "none",
+            fee_percent=getattr(consumer, "fee_percent", None),
+            fee_fixed=getattr(consumer, "fee_fixed", None),
+            fee_min=getattr(consumer, "fee_min", None),
+            fee_max=getattr(consumer, "fee_max", None),
+        )
+        if is_third_party_oauth
+        else Decimal("0.00")
+    )
+
     expires_at = utcnow() + timedelta(minutes=data.expires_in_minutes)
     order = PaymentOrder(
         id=new_id("po"), consumer_app_id=consumer.id, consumer_order_ref=data.consumer_order_ref,
         idempotency_key=idempotency_key, request_sha256=fingerprint, product_code=data.product_code,
         organization_ref=data.organization_ref, customer_ref=data.customer_ref, payer_email=data.payer_email,
         concept=data.concept, currency=data.currency, amount=data.amount, amount_refunded=Decimal("0.00"),
+        application_fee_planned=planned_fee if planned_fee > Decimal("0.00") else None,
         status="pending", payment_account_id=account.id, return_url=data.return_url,
         correlation_id=data.correlation_id, expires_at=expires_at)
     session.add(order)
@@ -158,6 +180,7 @@ async def ensure_checkout(session: AsyncSession, provider: PaymentProviderInterf
     # Si la cuenta de Mercado Pago tiene PUBLIC_KEY (OAuth o env var), usar Checkout Bricks hospedado en sofiapay.app
     account = await session.get(PaymentAccount, order.payment_account_id)
     public_key = (account.oauth_public_key or secret(account.credentials_ref, "PUBLIC_KEY")) if account else ""
+    mp_fee = order.application_fee_planned if (order.application_fee_planned and order.application_fee_planned > Decimal("0.00")) else None
     if account and public_key:
         # También creamos la preferencia para habilitar Dinero en cuenta (mercadoPago) dentro del Payment Brick
         if not attempt.provider_preference_id:
@@ -167,7 +190,7 @@ async def ensure_checkout(session: AsyncSession, provider: PaymentProviderInterf
                     amount=order.amount, notification_url=f"{settings.PUBLIC_BASE_URL.rstrip('/')}/webhooks/mercadopago",
                     return_url=f"{settings.PUBLIC_BASE_URL.rstrip('/')}/retorno/{order.id}",
                     expires_at=aware(attempt.expires_at), payer_email=order.payer_email,
-                    metadata={"payment_order_id": order.id}))
+                    metadata={"payment_order_id": order.id}, marketplace_fee=mp_fee))
                 attempt.provider_preference_id = session_.provider_reference
             except Exception as exc:  # noqa: BLE001
                 _logger.warning("No se pudo pre-crear preferenceId para Bricks en orden %s: %s", order.id, exc)
@@ -179,7 +202,7 @@ async def ensure_checkout(session: AsyncSession, provider: PaymentProviderInterf
         external_reference=attempt.external_reference, concept=order.concept, currency=order.currency,
         amount=order.amount, notification_url=f"{settings.PUBLIC_BASE_URL}/webhooks/mercadopago",
         return_url=f"{settings.PUBLIC_BASE_URL}/retorno/{order.id}", expires_at=aware(attempt.expires_at),
-        payer_email=order.payer_email, metadata={"payment_order_id": order.id}))
+        payer_email=order.payer_email, metadata={"payment_order_id": order.id}, marketplace_fee=mp_fee))
     attempt.provider_preference_id = session_.provider_reference
     attempt.checkout_url = session_.checkout_url
     await session.commit()
@@ -249,6 +272,8 @@ async def apply_transaction(session: AsyncSession, ptx: ProviderTransaction, set
     tx.amount_refunded = ptx.amount_refunded
     tx.currency = ptx.currency
     tx.fee_amount = ptx.fee_amount
+    tx.mp_fee_amount = ptx.mp_fee_amount
+    tx.application_fee_amount = ptx.application_fee_amount
     tx.net_amount = ptx.net_amount
     tx.payment_method = ptx.payment_method
     tx.payer_email = ptx.payer_email
