@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
+from app.config import Settings, secret
 from app.db import aware, utcnow
 from app.models import (AuditLog, ConsumerApp, OutboxItem, PaymentAccount, PaymentAttempt, PaymentEvent,
                         PaymentOrder, Refund, Transaction)
@@ -143,12 +143,20 @@ async def latest_attempt(session: AsyncSession, order_id: str) -> PaymentAttempt
 
 async def ensure_checkout(session: AsyncSession, provider: PaymentProviderInterface, order: PaymentOrder,
                           settings: Settings) -> PaymentAttempt:
-    """Crea la preferencia del último intento si aún no la tiene (reintento seguro tras un 502)."""
+    """Asigna checkout hospedado SOFIA PAY (Bricks) si hay PUBLIC_KEY, o crea preferencia Checkout Pro."""
     attempt = await latest_attempt(session, order.id)
     if attempt is None:
         raise ValidationProblem("La orden no tiene intentos")
     if attempt.checkout_url or order.status not in ("pending", "rejected"):
         return attempt
+
+    # Si la cuenta de Mercado Pago tiene PUBLIC_KEY configurada, usar Checkout Bricks hospedado en sofiapay.app
+    account = await session.get(PaymentAccount, order.payment_account_id)
+    if account and secret(account.credentials_ref, "PUBLIC_KEY"):
+        attempt.checkout_url = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/pagar/{order.id}"
+        await session.commit()
+        return attempt
+
     session_ = await provider.create_checkout(CheckoutRequest(
         external_reference=attempt.external_reference, concept=order.concept, currency=order.currency,
         amount=order.amount, notification_url=f"{settings.PUBLIC_BASE_URL}/webhooks/mercadopago",

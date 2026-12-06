@@ -181,6 +181,18 @@ class MercadoPagoProvider:
             "external_reference": external_reference, "sort": "date_created", "criteria": "desc", "limit": 20})
         return [self._to_transaction(item) for item in data.get("results") or [] if item.get("id")]
 
+    async def create_payment(self, payload: dict, idempotency_key: str) -> ProviderTransaction:
+        """Crea un pago directo vía Checkout API / Payment Brick (POST /v1/payments)."""
+        data = await self._request(
+            "POST",
+            "/v1/payments",
+            json=payload,
+            headers={"X-Idempotency-Key": idempotency_key},
+        )
+        if not data.get("id"):
+            raise ProviderError("Respuesta de pago incompleta", retryable=False)
+        return self._to_transaction(data)
+
     async def refund(self, provider_payment_id: str, amount: Decimal | None, idempotency_key: str) -> ProviderRefund:
         body = {} if amount is None else {"amount": float(amount)}
         data = await self._request("POST", f"/v1/payments/{provider_payment_id}/refunds", json=body,

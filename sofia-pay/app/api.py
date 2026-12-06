@@ -3,6 +3,7 @@ import hashlib
 import html
 import json
 import logging
+import secrets
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
@@ -13,8 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import services
 from app.auth import authenticate, require_scope
+from app.checkout_bricks import render_checkout_page
+from app.config import secret
 from app.docs_portal import DOCS_HTML
-from app.models import ConsumerApp, PaymentOrder, PaymentProvider, Transaction, WebhookEvent
+from app.models import ConsumerApp, PaymentAccount, PaymentOrder, PaymentProvider, Transaction, WebhookEvent
 from app.providers import ProviderError
 from app.schemas import PaymentOrderCreate, PaymentOrderOut, RefundCreate, RefundOut, TransactionOut
 
@@ -207,6 +210,138 @@ async def mercadopago_webhook(request: Request, session: AsyncSession = Depends(
         event.result = "ignored_topic"
     await session.commit()
     return Response(status_code=200)
+
+
+_REJECTION_MESSAGES = {
+    "cc_rejected_bad_filled_card_number": "Revisa el número de tu tarjeta e intenta nuevamente.",
+    "cc_rejected_bad_filled_date": "Revisa la fecha de vencimiento de tu tarjeta.",
+    "cc_rejected_bad_filled_security_code": "Revisa el código de seguridad (CVV) de tu tarjeta.",
+    "cc_rejected_bad_filled_other": "Revisa los datos ingresados e intenta nuevamente.",
+    "cc_rejected_insufficient_amount": "Tu tarjeta no cuenta con fondos suficientes.",
+    "cc_rejected_call_for_authorize": "Tu banco requiere que autorices este pago antes de reintentar.",
+    "cc_rejected_card_disabled": "Tu tarjeta no está habilitada para compras por internet.",
+    "cc_rejected_max_attempts": "Llegaste al límite de intentos con esta tarjeta. Prueba con otra.",
+    "cc_rejected_high_risk": "El pago fue rechazado por validación de seguridad. Prueba con otro medio.",
+}
+
+
+@router.get("/pagar/{order_id}", response_class=HTMLResponse, include_in_schema=False)
+async def hosted_checkout_page(order_id: str, session: AsyncSession = Depends(get_session)):
+    """Checkout hospedado de SOFIA PAY con Mercado Pago Payment Brick (PCI SAQ-A)."""
+    order = (await session.execute(select(PaymentOrder).where(PaymentOrder.id == order_id))).scalar_one_or_none()
+    if order is None:
+        return HTMLResponse(_page("Orden no encontrada", "No encontramos esta orden de pago.", None), status_code=404)
+    if order.status in ("approved", "cancelled", "refunded"):
+        return RedirectResponse(order.return_url, status_code=303)
+    account = await session.get(PaymentAccount, order.payment_account_id)
+    public_key = secret(account.credentials_ref, "PUBLIC_KEY") if account else ""
+    if not public_key:
+        return HTMLResponse(
+            _page("Checkout no disponible", "La pasarela de pago no está configurada para este comercio.", order.return_url),
+            status_code=503,
+        )
+    return HTMLResponse(render_checkout_page(order, public_key, account.environment))
+
+
+@router.post("/pagar/{order_id}/process", include_in_schema=False)
+async def hosted_checkout_process(order_id: str, request: Request, session: AsyncSession = Depends(get_session)):
+    """Procesa el token enviado por Mercado Pago Payment Brick forzando el monto real desde la BD."""
+    st = _state(request)
+    order = (await session.execute(select(PaymentOrder).where(PaymentOrder.id == order_id))).scalar_one_or_none()
+    if order is None:
+        return JSONResponse({"detail": "Orden de pago no encontrada."}, status_code=404)
+    if order.status not in ("pending", "rejected"):
+        return JSONResponse({"detail": "Esta orden ya fue procesada.", "redirect_url": order.return_url}, status_code=409)
+    attempt = await services.latest_attempt(session, order.id)
+    if attempt is None:
+        return JSONResponse({"detail": "No existe un intento de pago activo para esta orden."}, status_code=400)
+
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"detail": "Solicitud inválida."}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"detail": "Solicitud inválida."}, status_code=400)
+
+    payment_method_id = str(body.get("payment_method_id") or "").strip()
+    if not payment_method_id:
+        return JSONResponse({"detail": "Selecciona un medio de pago válido."}, status_code=422)
+
+    raw_payer = body.get("payer") if isinstance(body.get("payer"), dict) else {}
+    payer_email = str(raw_payer.get("email") or order.payer_email or "").strip()
+    if not payer_email:
+        return JSONResponse({"detail": "Ingresa un correo electrónico válido para el comprobante."}, status_code=422)
+
+    payer: dict = {"email": payer_email}
+    raw_id = raw_payer.get("identification")
+    if isinstance(raw_id, dict) and raw_id.get("type") and raw_id.get("number"):
+        payer["identification"] = {
+            "type": str(raw_id["type"]).strip(),
+            "number": str(raw_id["number"]).strip(),
+        }
+
+    # Monto, concepto, referencia y webhook SIEMPRE autoritativos desde el servidor (nunca del navegador)
+    mp_payload: dict = {
+        "transaction_amount": float(order.amount),
+        "description": (order.concept or "Pago SOFIA PAY")[:250],
+        "payment_method_id": payment_method_id,
+        "external_reference": attempt.external_reference,
+        "notification_url": f"{st.settings.PUBLIC_BASE_URL.rstrip('/')}/webhooks/mercadopago",
+        "payer": payer,
+        "metadata": {"payment_order_id": order.id},
+    }
+    if body.get("token"):
+        mp_payload["token"] = str(body["token"]).strip()
+    if body.get("issuer_id"):
+        mp_payload["issuer_id"] = str(body["issuer_id"]).strip()
+    if body.get("installments") is not None:
+        try:
+            mp_payload["installments"] = max(1, min(12, int(body["installments"])))
+        except (TypeError, ValueError):
+            mp_payload["installments"] = 1
+
+    provider = await st.registry.default(session, st.settings)
+    if not hasattr(provider, "create_payment"):
+        return JSONResponse({"detail": "La pasarela activa no soporta pagos directos con Bricks."}, status_code=501)
+
+    try:
+        ptx = await provider.create_payment(
+            mp_payload,
+            idempotency_key=f"brick-{attempt.external_reference}-{secrets.token_hex(6)}",
+        )
+    except ProviderError as exc:
+        _logger.warning("Pago Brick falló para orden %s: %s", order.id, exc)
+        return JSONResponse({"detail": "No pudimos procesar tu pago con Mercado Pago. Intenta nuevamente."}, status_code=502)
+
+    return_url = order.return_url
+    await services.apply_transaction(session, ptx, st.settings)
+
+    mp_status = (ptx.provider_status or "").lower()
+    if mp_status == "approved":
+        return JSONResponse({
+            "status": "approved",
+            "status_detail": ptx.status_detail,
+            "payment_id": ptx.provider_payment_id,
+            "redirect_url": return_url,
+        })
+    if mp_status in ("pending", "in_process", "authorized"):
+        return JSONResponse({
+            "status": mp_status,
+            "status_detail": ptx.status_detail,
+            "payment_id": ptx.provider_payment_id,
+            "redirect_url": f"/retorno/{order.id}?payment_id={ptx.provider_payment_id}",
+        })
+
+    msg = _REJECTION_MESSAGES.get(
+        ptx.status_detail or "",
+        "El pago fue rechazado por tu entidad financiera. Puedes intentar con otra tarjeta o medio de pago.",
+    )
+    return JSONResponse({
+        "status": mp_status or "rejected",
+        "status_detail": ptx.status_detail,
+        "payment_id": ptx.provider_payment_id,
+        "message": msg,
+    })
 
 
 @router.get("/retorno/{order_id}", response_class=HTMLResponse)
