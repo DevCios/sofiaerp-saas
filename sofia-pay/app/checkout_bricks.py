@@ -1,9 +1,11 @@
-"""Checkout hospedado simplificado de SOFIA PAY (https://sofiapay.app/pagar/{order_id}).
+"""Checkout hospedado de SOFIA PAY (https://sofiapay.app/pagar/{order_id}).
 
-Experiencia de pago en 1 paso bajo la marca SOFIA PAY · Pago Seguro:
-- Tarjeta (Card Payment Brick abierto de inmediato, sin acordeones; autodetecta Visa/Mastercard crédito/débito)
-- Yape (celular + código de aprobación OTP de 6 dígitos vía SDK v2 mp.yape)
-- PagoEfectivo / MP (código CIP pagable en bancos, agentes y Plin + Dinero en cuenta Mercado Pago + Status Screen Brick)
+Layout fintech de 2 columnas estilo Stripe Checkout:
+- Columna izquierda: identidad SOFIA PAY · Pago Seguro, comercio, monto destacado,
+  resumen del pedido y bloque de confianza (PCI-DSS, cifrado TLS, compra protegida).
+- Columna derecha: selector segmentado de 3 métodos (Tarjeta abierta de inmediato,
+  Yape instantáneo con OTP, y PagoEfectivo / Bancos / Mercado Pago Wallet) +
+  Status Screen Brick para códigos CIP sin salir de sofiapay.app.
 """
 from __future__ import annotations
 
@@ -19,11 +21,18 @@ def render_checkout_page(
     environment: str,
     preference_id: str | None = None,
 ) -> str:
-    """Devuelve el HTML completo del checkout simplificado de SOFIA PAY."""
+    """Devuelve el HTML del checkout hospedado de SOFIA PAY."""
     amount_str = f"{order.amount:.2f}"
     currency = (order.currency or "PEN").upper()
     symbol = "S/" if currency == "PEN" else currency
-    concept = html.escape(order.concept or "Pago en línea")
+    raw_concept = (order.concept or "Pago en línea").strip()
+    if "·" in raw_concept:
+        merchant_raw, item_raw = [p.strip() for p in raw_concept.split("·", 1)]
+    else:
+        merchant_raw = (order.product_code or "SOFIA ERP").replace("-", " ").title()
+        item_raw = raw_concept
+    merchant_name = html.escape(merchant_raw)
+    item_label = html.escape(item_raw)
     back_url = html.escape(order.return_url or "https://sofiaerp.com", quote=True)
     is_test = environment != "prod"
     payer_email_val = html.escape(order.payer_email or "", quote=True)
@@ -42,7 +51,7 @@ def render_checkout_page(
 
     test_banner = (
         '<div class="sp-test-banner" role="status">'
-        'Modo de pruebas activo — usa tarjetas de prueba de Mercado Pago (sin cobro real)'
+        'Modo de pruebas — usa tarjetas o cuentas de prueba de Mercado Pago (sin cobro real)'
         '</div>'
         if is_test
         else ""
@@ -61,9 +70,11 @@ def render_checkout_page(
   <script src="https://sdk.mercadopago.com/js/v2"></script>
   <style>
     :root {{
-      --sp-bg: #F7F7F5;
+      --sp-bg: #F1F5F9;
+      --sp-left: #F8FAFC;
       --sp-surface: #FFFFFF;
       --sp-ink: #0F172A;
+      --sp-ink-2: #334155;
       --sp-muted: #64748B;
       --sp-border: #E2E8F0;
       --sp-primary: #2563EB;
@@ -75,16 +86,13 @@ def render_checkout_page(
       --sp-yape-hover: #5E1B6B;
     }}
     * {{ box-sizing: border-box; }}
-    body {{
+    html, body {{
       margin: 0;
+      padding: 0;
+      min-height: 100%;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background: var(--sp-bg);
       color: var(--sp-ink);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 0 16px 36px;
       -webkit-font-smoothing: antialiased;
     }}
     .sp-test-banner {{
@@ -95,24 +103,54 @@ def render_checkout_page(
       text-align: center;
       font-size: 12px;
       font-weight: 500;
-      padding: 7px 12px;
+      padding: 7px 14px;
     }}
-    .sp-wrap {{
-      width: 100%;
-      max-width: 500px;
-      margin-top: 20px;
-    }}
-    .sp-brand-bar {{
+    .sp-page {{
+      min-height: calc(100vh - 34px);
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-      padding: 0 2px;
+      justify-content: center;
+      padding: 28px 20px 44px;
     }}
+    .sp-shell {{
+      width: 100%;
+      max-width: 940px;
+      background: var(--sp-surface);
+      border: 1px solid var(--sp-border);
+      border-radius: 18px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+    }}
+
+    /* --- Columna izquierda: Resumen y Confianza --- */
+    .sp-aside {{
+      background: var(--sp-left);
+      border-right: 1px solid var(--sp-border);
+      padding: 34px 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 28px;
+    }}
+    .sp-back {{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--sp-muted);
+      text-decoration: none;
+      margin-bottom: 22px;
+      transition: color 150ms ease;
+    }}
+    .sp-back:hover {{ color: var(--sp-ink); }}
     .sp-brand {{
       display: inline-flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
+      margin-bottom: 26px;
     }}
     .sp-wordmark {{
       display: flex;
@@ -120,75 +158,175 @@ def render_checkout_page(
       line-height: 1.05;
     }}
     .sp-wordmark-main {{
-      font-size: 19px;
+      font-size: 20px;
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       color: var(--sp-navy);
     }}
     .sp-wordmark-main span {{ color: var(--sp-primary); }}
     .sp-wordmark-sub {{
       font-size: 9.5px;
       font-weight: 600;
-      letter-spacing: 0.14em;
+      letter-spacing: 0.16em;
       color: var(--sp-navy);
       margin-top: 2px;
     }}
-    .sp-back {{
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--sp-muted);
-      text-decoration: none;
-    }}
-    .sp-back:hover {{ color: var(--sp-ink); }}
-    .sp-card {{
-      background: var(--sp-surface);
-      border: 1px solid var(--sp-border);
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-    }}
-    .sp-summary {{
-      padding: 16px 22px;
-      border-bottom: 1px solid var(--sp-border);
-      display: flex;
+    .sp-merchant-tag {{
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      background: #FAFAF9;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--sp-ink-2);
+      margin-bottom: 6px;
     }}
-    .sp-concept {{
-      font-size: 14.5px;
-      font-weight: 600;
-      color: var(--sp-ink);
-      margin: 0;
+    .sp-verified-dot {{
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #DCFCE7;
+      color: var(--sp-ok);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }}
-    .sp-amount {{
-      font-size: 21px;
+    .sp-total-label {{
+      font-size: 12.5px;
+      color: var(--sp-muted);
+      margin: 0 0 4px;
+    }}
+    .sp-total-amount {{
+      font-size: 36px;
       font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--sp-ink);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      margin: 0 0 22px;
+    }}
+    .sp-summary-box {{
+      border-top: 1px solid var(--sp-border);
+      border-bottom: 1px solid var(--sp-border);
+      padding: 14px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+    .sp-summary-row {{
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13.5px;
+    }}
+    .sp-summary-row-k {{ color: var(--sp-ink-2); }}
+    .sp-summary-row-v {{
+      font-weight: 600;
       color: var(--sp-ink);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }}
-    .sp-section-label {{
-      font-size: 12px;
+    .sp-summary-row-free {{
       font-weight: 600;
+      color: var(--sp-ok);
+      font-size: 12.5px;
+    }}
+    .sp-trust-list {{
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }}
+    .sp-trust-item {{
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 12px;
+      line-height: 1.45;
       color: var(--sp-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 16px 22px 8px;
+    }}
+    .sp-trust-item strong {{
+      color: var(--sp-ink-2);
+      font-weight: 600;
+      display: block;
+    }}
+    .sp-trust-ico {{
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: #FFFFFF;
+      border: 1px solid var(--sp-border);
+      color: var(--sp-navy);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }}
+    .sp-brands-strip {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 14px;
+      border-top: 1px solid var(--sp-border);
+    }}
+    .sp-chip {{
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--sp-ink-2);
+      background: #FFFFFF;
+      border: 1px solid var(--sp-border);
+      border-radius: 6px;
+      padding: 3px 8px;
+      letter-spacing: -0.01em;
+    }}
+
+    /* --- Columna derecha: Formulario de pago --- */
+    .sp-main {{
+      padding: 34px 36px;
+      display: flex;
+      flex-direction: column;
+    }}
+    .sp-main-head {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }}
+    .sp-main-title {{
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--sp-ink);
+      margin: 0;
+    }}
+    .sp-ssl-badge {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--sp-ok);
+      background: #ECFDF5;
+      border: 1px solid #D1FAE5;
+      border-radius: 999px;
+      padding: 3px 10px;
     }}
     .sp-tiles {{
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      padding: 0 22px;
+      gap: 10px;
+      margin-bottom: 20px;
     }}
     .sp-tile {{
+      position: relative;
       appearance: none;
       background: #FFFFFF;
       border: 1.5px solid var(--sp-border);
-      border-radius: 10px;
-      padding: 11px 8px;
+      border-radius: 11px;
+      padding: 12px 10px;
       font-family: inherit;
       cursor: pointer;
       display: flex;
@@ -197,7 +335,7 @@ def render_checkout_page(
       justify-content: center;
       gap: 6px;
       color: var(--sp-ink);
-      transition: border-color 150ms ease, background-color 150ms ease;
+      transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
     }}
     .sp-tile:hover {{
       border-color: #CBD5E1;
@@ -206,14 +344,16 @@ def render_checkout_page(
     .sp-tile[aria-selected="true"] {{
       border-color: var(--sp-primary);
       background: #EFF6FF;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10);
     }}
     .sp-tile.sp-tile-yape[aria-selected="true"] {{
       border-color: var(--sp-yape);
       background: #FAF5FF;
+      box-shadow: 0 0 0 3px rgba(116, 34, 132, 0.10);
     }}
     .sp-tile-icon {{
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       border-radius: 8px;
       display: flex;
       align-items: center;
@@ -225,24 +365,22 @@ def render_checkout_page(
     .sp-icon-yape {{ background: var(--sp-yape); color: #FFFFFF; }}
     .sp-icon-cip {{ background: #ECFDF5; color: var(--sp-ok); }}
     .sp-tile-title {{
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
       line-height: 1.1;
     }}
     .sp-tile-sub {{
-      font-size: 10.5px;
+      font-size: 11px;
       color: var(--sp-muted);
       line-height: 1.1;
     }}
-    .sp-body {{
-      padding: 16px 22px 22px;
-    }}
     .sp-alert {{
       display: none;
-      padding: 11px 13px;
-      border-radius: 8px;
+      padding: 12px 14px;
+      border-radius: 10px;
       font-size: 13px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
+      line-height: 1.45;
     }}
     .sp-alert-error {{
       background: #FEF2F2;
@@ -259,38 +397,37 @@ def render_checkout_page(
     .sp-yape-tip {{
       background: #FAF5FF;
       border: 1px solid #E9D5FF;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 12px;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12.5px;
       color: #581C87;
-      margin-bottom: 14px;
-      line-height: 1.4;
+      margin-bottom: 16px;
+      line-height: 1.45;
     }}
     .sp-row {{
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 12px;
     }}
-    .sp-field {{
-      margin-bottom: 12px;
-    }}
+    .sp-field {{ margin-bottom: 14px; }}
     .sp-field label {{
       display: block;
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 500;
-      color: var(--sp-ink);
-      margin-bottom: 5px;
+      color: var(--sp-ink-2);
+      margin-bottom: 6px;
     }}
     .sp-field input {{
       width: 100%;
-      padding: 10px 12px;
+      padding: 11px 13px;
       font-size: 14px;
       font-family: inherit;
       color: var(--sp-ink);
       background: #FFFFFF;
       border: 1px solid #CBD5E1;
-      border-radius: 8px;
+      border-radius: 10px;
       outline: none;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
     }}
     .sp-field input:focus {{
       border-color: var(--sp-yape);
@@ -298,106 +435,166 @@ def render_checkout_page(
     }}
     .sp-btn-yape {{
       width: 100%;
-      padding: 12px 16px;
+      padding: 13px 16px;
       border: none;
-      border-radius: 8px;
+      border-radius: 10px;
       background: var(--sp-yape);
       color: #FFFFFF;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 600;
       cursor: pointer;
+      transition: background-color 150ms ease;
     }}
     .sp-btn-yape:hover {{ background: var(--sp-yape-hover); }}
     .sp-btn-yape:disabled {{ opacity: 0.65; cursor: not-allowed; }}
     .sp-hint {{
-      margin: 10px 0 0;
+      margin: 12px 0 0;
+      font-size: 12px;
+      color: var(--sp-muted);
+      text-align: center;
+      line-height: 1.4;
+    }}
+    #statusScreenBrick_container {{ display: none; }}
+    .sp-main-footer {{
+      margin-top: auto;
+      padding-top: 20px;
       font-size: 11.5px;
       color: var(--sp-muted);
       text-align: center;
     }}
-    #statusScreenBrick_container {{ display: none; }}
-    .sp-footer {{
-      margin-top: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      font-size: 12px;
-      color: var(--sp-muted);
-    }}
-    .sp-dot {{
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--sp-ok);
-      display: inline-block;
-    }}
-    @media (max-width: 460px) {{
-      .sp-summary {{ padding: 14px 16px; }}
-      .sp-section-label {{ padding: 14px 16px 8px; }}
-      .sp-tiles {{ padding: 0 16px; gap: 6px; }}
-      .sp-body {{ padding: 14px 16px 18px; }}
+
+    /* Responsive móvil */
+    @media (max-width: 820px) {{
+      .sp-page {{ padding: 14px 12px 32px; align-items: flex-start; }}
+      .sp-shell {{ grid-template-columns: 1fr; border-radius: 14px; }}
+      .sp-aside {{
+        border-right: none;
+        border-bottom: 1px solid var(--sp-border);
+        padding: 20px 18px;
+        gap: 16px;
+      }}
+      .sp-back {{ margin-bottom: 12px; }}
+      .sp-brand {{ margin-bottom: 14px; }}
+      .sp-total-amount {{ font-size: 28px; margin-bottom: 14px; }}
+      .sp-trust-list, .sp-brands-strip {{ display: none; }}
+      .sp-main {{ padding: 20px 18px 24px; }}
+      .sp-tiles {{ gap: 8px; }}
       .sp-row {{ grid-template-columns: 1fr; gap: 0; }}
     }}
   </style>
 </head>
 <body>
   {test_banner}
-  <div class="sp-wrap">
-    <div class="sp-brand-bar">
-      <div class="sp-brand">
-        <svg width="30" height="34" viewBox="0 0 36 40" fill="none" aria-hidden="true">
-          <path d="M18 2L4 8V19C4 28.5 10.2 35.6 18 38C25.8 35.6 32 28.5 32 19V8L18 2Z" fill="#FFFFFF" stroke="#0B2545" stroke-width="2.6" stroke-linejoin="round"/>
-          <rect x="11.5" y="17.5" width="13" height="10.5" rx="2.5" fill="#2563EB"/>
-          <path d="M14 17.5V14.5C14 12.3 15.8 10.5 18 10.5C20.2 10.5 22 12.3 22 14.5V17.5" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
-          <path d="M15.2 22.8L17.1 24.7L21 20.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div class="sp-wordmark">
-          <span class="sp-wordmark-main">SOFIA <span>PAY</span></span>
-          <span class="sp-wordmark-sub">PAGO SEGURO</span>
-        </div>
-      </div>
-      <a class="sp-back" href="{back_url}">Volver</a>
-    </div>
+  <div class="sp-page">
+    <div class="sp-shell">
 
-    <div class="sp-card">
-      <div class="sp-summary">
-        <h1 class="sp-concept">{concept}</h1>
-        <div class="sp-amount">{symbol} {amount_str}</div>
-      </div>
+      <!-- Columna izquierda: Resumen de compra y respaldo SOFIA PAY -->
+      <aside class="sp-aside">
+        <div>
+          <a class="sp-back" href="{back_url}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Volver a {merchant_name}
+          </a>
 
-      <div id="sp-selector-wrap">
-        <div class="sp-section-label">Elige cómo pagar</div>
-        <div class="sp-tiles" role="tablist" aria-label="Método de pago">
-          <button type="button" id="tile-card" class="sp-tile" role="tab" aria-selected="true" aria-controls="panel-card">
-            <span class="sp-tile-icon sp-icon-card" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <div class="sp-brand">
+            <svg width="32" height="36" viewBox="0 0 36 40" fill="none" aria-hidden="true">
+              <path d="M18 2L4 8V19C4 28.5 10.2 35.6 18 38C25.8 35.6 32 28.5 32 19V8L18 2Z" fill="#FFFFFF" stroke="#0B2545" stroke-width="2.6" stroke-linejoin="round"/>
+              <rect x="11.5" y="17.5" width="13" height="10.5" rx="2.5" fill="#2563EB"/>
+              <path d="M14 17.5V14.5C14 12.3 15.8 10.5 18 10.5C20.2 10.5 22 12.3 22 14.5V17.5" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M15.2 22.8L17.1 24.7L21 20.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="sp-wordmark">
+              <span class="sp-wordmark-main">SOFIA <span>PAY</span></span>
+              <span class="sp-wordmark-sub">PAGO SEGURO</span>
+            </div>
+          </div>
+
+          <div class="sp-merchant-tag">
+            <span class="sp-verified-dot" aria-hidden="true">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             </span>
-            <span class="sp-tile-title">Tarjeta</span>
-            <span class="sp-tile-sub">Crédito / Débito</span>
-          </button>
+            Comercio verificado · {merchant_name}
+          </div>
+          <p class="sp-total-label">Total a pagar</p>
+          <p class="sp-total-amount">{symbol} {amount_str}</p>
 
-          <button type="button" id="tile-yape" class="sp-tile sp-tile-yape" role="tab" aria-selected="false" aria-controls="panel-yape">
-            <span class="sp-tile-icon sp-icon-yape" aria-hidden="true">Y</span>
-            <span class="sp-tile-title">Yape</span>
-            <span class="sp-tile-sub">Al instante</span>
-          </button>
-
-          <button type="button" id="tile-other" class="sp-tile" role="tab" aria-selected="false" aria-controls="panel-other">
-            <span class="sp-tile-icon sp-icon-cip" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
-            </span>
-            <span class="sp-tile-title">PagoEfectivo</span>
-            <span class="sp-tile-sub">Bancos · Plin · MP</span>
-          </button>
+          <div class="sp-summary-box">
+            <div class="sp-summary-row">
+              <span class="sp-summary-row-k">{item_label}</span>
+              <span class="sp-summary-row-v">{symbol} {amount_str}</span>
+            </div>
+            <div class="sp-summary-row">
+              <span class="sp-summary-row-k">Protección SOFIA PAY</span>
+              <span class="sp-summary-row-free">Incluida</span>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="sp-body">
+        <div>
+          <ul class="sp-trust-list">
+            <li class="sp-trust-item">
+              <span class="sp-trust-ico" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <span><strong>Cifrado bancario PCI-DSS</strong>Tus datos de tarjeta se tokenizan directo en servidores certificados.</span>
+            </li>
+            <li class="sp-trust-item">
+              <span class="sp-trust-ico" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </span>
+              <span><strong>Confirmación inmediata</strong>Tu pedido se valida al instante y recibes tu comprobante.</span>
+            </li>
+          </ul>
+          <div class="sp-brands-strip" aria-label="Medios aceptados">
+            <span class="sp-chip">Visa</span>
+            <span class="sp-chip">Mastercard</span>
+            <span class="sp-chip">Yape</span>
+            <span class="sp-chip">PagoEfectivo</span>
+            <span class="sp-chip">Plin (CIP)</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Columna derecha: Selector y Formulario -->
+      <main class="sp-main">
+        <div class="sp-main-head">
+          <h1 class="sp-main-title">Método de pago</h1>
+          <span class="sp-ssl-badge">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            SSL 256-bit
+          </span>
+        </div>
+
+        <div id="sp-selector-wrap">
+          <div class="sp-tiles" role="tablist" aria-label="Método de pago">
+            <button type="button" id="tile-card" class="sp-tile" role="tab" aria-selected="true" aria-controls="panel-card">
+              <span class="sp-tile-icon sp-icon-card" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <span class="sp-tile-title">Tarjeta</span>
+              <span class="sp-tile-sub">Crédito / Débito</span>
+            </button>
+
+            <button type="button" id="tile-yape" class="sp-tile sp-tile-yape" role="tab" aria-selected="false" aria-controls="panel-yape">
+              <span class="sp-tile-icon sp-icon-yape" aria-hidden="true">Y</span>
+              <span class="sp-tile-title">Yape</span>
+              <span class="sp-tile-sub">Al instante</span>
+            </button>
+
+            <button type="button" id="tile-other" class="sp-tile" role="tab" aria-selected="false" aria-controls="panel-other">
+              <span class="sp-tile-icon sp-icon-cip" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
+              </span>
+              <span class="sp-tile-title">Efectivo / MP</span>
+              <span class="sp-tile-sub">Bancos · Plin · CIP</span>
+            </button>
+          </div>
+        </div>
+
         <div id="sp-alert" class="sp-alert" role="alert"></div>
 
-        <!-- 1. Tarjeta abierta de inmediato (sin acordeón extra) -->
+        <!-- 1. Tarjeta abierta de inmediato -->
         <div id="panel-card" class="sp-panel is-active" role="tabpanel" aria-labelledby="tile-card">
           <div id="cardPaymentBrick_container"></div>
         </div>
@@ -428,19 +625,19 @@ def render_checkout_page(
           </form>
         </div>
 
-        <!-- 3. PagoEfectivo (código CIP para bancos, agentes y Plin) + Dinero en cuenta MP -->
+        <!-- 3. PagoEfectivo (CIP para bancos, agentes y Plin) + Mercado Pago Wallet -->
         <div id="panel-other" class="sp-panel" role="tabpanel" aria-labelledby="tile-other">
           <div id="otherPaymentBrick_container"></div>
-          <p class="sp-hint">Genera tu código CIP para pagar desde BCP, BBVA, Interbank, Scotiabank, Plin o agentes.</p>
+          <p class="sp-hint">Elige Mercado Pago Wallet, PagoEfectivo o Banca Móvil (compatible con BCP, BBVA, Interbank, Scotiabank y Plin vía código CIP).</p>
         </div>
 
         <div id="statusScreenBrick_container"></div>
-      </div>
-    </div>
 
-    <div class="sp-footer">
-      <span class="sp-dot"></span>
-      <span>Pago seguro encriptado · SOFIA PAY</span>
+        <div class="sp-main-footer">
+          Procesado con seguridad por <strong>SOFIA PAY</strong> · Tecnología Mercado Pago
+        </div>
+      </main>
+
     </div>
   </div>
 
@@ -459,6 +656,25 @@ def render_checkout_page(
       other: document.getElementById("panel-other"),
     }};
     const statusContainer = document.getElementById("statusScreenBrick_container");
+
+    const BRICK_STYLE = {{
+      theme: "default",
+      customVariables: {{
+        baseColor: "#2563EB",
+        textPrimaryColor: "#0F172A",
+        textSecondaryColor: "#475569",
+        inputBackgroundColor: "#FFFFFF",
+        formBackgroundColor: "#FFFFFF",
+        outlinePrimaryColor: "#2563EB",
+        outlineSecondaryColor: "#CBD5E1",
+        borderRadiusMedium: "10px",
+        borderRadiusLarge: "10px",
+        fontSizeSmall: "13px",
+        fontSizeMedium: "14px",
+        fontSizeLarge: "15px",
+        formPadding: "0px",
+      }},
+    }};
 
     let mpInstance = null;
     let bricksBuilder = null;
@@ -559,14 +775,10 @@ def render_checkout_page(
           customization: {{
             visual: {{
               hideFormTitle: true,
-              style: {{
-                theme: "default",
-                customVariables: {{
-                  baseColor: "#2563EB",
-                  borderRadiusMedium: "8px",
-                  formPadding: "0px",
-                }},
+              texts: {{
+                formSubmit: "Continuar · " + SP_CFG.amountLabel,
               }},
+              style: BRICK_STYLE,
             }},
             paymentMethods: paymentMethods,
           }},
@@ -584,7 +796,7 @@ def render_checkout_page(
             }},
             onError: (err) => {{
               console.error("SOFIA PAY Other Brick error:", err);
-              showAlert("error", "No hay otros medios locales disponibles en modo prueba. En producción se habilitan PagoEfectivo y Dinero en cuenta.");
+              showAlert("error", "No se pudieron cargar estos medios de pago. Intenta con Tarjeta o Yape.");
             }},
           }},
         }});
@@ -593,7 +805,6 @@ def render_checkout_page(
       }}
     }}
 
-    // Flujo Yape Perú (SDK v2 mp.yape)
     document.getElementById("sp-yape-form").addEventListener("submit", async (e) => {{
       e.preventDefault();
       if (!mpInstance) {{
@@ -649,7 +860,6 @@ def render_checkout_page(
       mpInstance = new MercadoPago(SP_CFG.publicKey, {{ locale: "es-PE" }});
       bricksBuilder = mpInstance.bricks();
 
-      // Card Payment Brick abierto de inmediato: cero clics extra para desplegar campos
       await bricksBuilder.create("cardPayment", "cardPaymentBrick_container", {{
         initialization: {{
           amount: SP_CFG.amount,
@@ -661,14 +871,7 @@ def render_checkout_page(
             texts: {{
               formSubmit: "Pagar " + SP_CFG.amountLabel,
             }},
-            style: {{
-              theme: "default",
-              customVariables: {{
-                baseColor: "#2563EB",
-                borderRadiusMedium: "8px",
-                formPadding: "0px",
-              }},
-            }},
+            style: BRICK_STYLE,
           }},
           paymentMethods: {{
             maxInstallments: 12,
