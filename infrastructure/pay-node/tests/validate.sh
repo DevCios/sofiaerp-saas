@@ -75,19 +75,19 @@ echo "== 7. Servicio, nginx y /health"
 as_pay "$TARGET" "$VENV_LINK/bin/uvicorn" app.main:create_app --factory --host 127.0.0.1 --port $PORT >/tmp/pay.out 2>&1 &
 for _ in $(seq 1 40); do curl -fsS http://127.0.0.1:$PORT/health >/dev/null 2>&1 && break; sleep 1; done
 curl -fsS http://127.0.0.1:$PORT/health >/dev/null && ok "SOFIA PAY responde /health" || { tail -20 /tmp/pay.out; fail "no responde"; }
-install -d /etc/letsencrypt/live/pay.sofiaerp.com
-openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj "/CN=pay.sofiaerp.com" -keyout /etc/letsencrypt/live/pay.sofiaerp.com/privkey.pem \
-  -out /etc/letsencrypt/live/pay.sofiaerp.com/fullchain.pem >/dev/null 2>&1
-rm -f /etc/nginx/sites-enabled/default && cp $P/nginx-pay.sofiaerp.com.conf /etc/nginx/sites-enabled/
-nginx -t >/dev/null 2>&1 && nginx && ok "nginx acepta pay.sofiaerp.com" || fail "nginx"
-code() { curl -sk -o /dev/null -w '%{http_code}' --resolve pay.sofiaerp.com:443:127.0.0.1 "$@"; }
-[ "$(code https://pay.sofiaerp.com/v1/payment-orders/po_x)" = 403 ] && ok "API /v1/ cerrada a una IP que no está en la lista (403)" || fail "API abierta"
-[ "$(code -X POST https://pay.sofiaerp.com/webhooks/mercadopago)" != 403 ] && ok "webhook de Mercado Pago abierto (lo protege la firma)" || fail "webhook bloqueado"
-[ "$(code https://pay.sofiaerp.com/docs)" = 200 ] && ok "documentación pública de solo lectura activa (/docs → 200)" || fail "/docs no responde"
-[ "$(code https://pay.sofiaerp.com/openapi.json)" = 200 ] && ok "contrato OpenAPI disponible (/openapi.json → 200)" || fail "/openapi.json no responde"
-[ "$(code https://pay.sofiaerp.com/)" = 404 ] && ok "nada más se publica (/ → 404)" || fail "raíz publicada"
+install -d /etc/letsencrypt/live/sofiapay.app
+openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj "/CN=sofiapay.app" -keyout /etc/letsencrypt/live/sofiapay.app/privkey.pem \
+  -out /etc/letsencrypt/live/sofiapay.app/fullchain.pem >/dev/null 2>&1
+rm -f /etc/nginx/sites-enabled/default && cp $P/nginx-sofiapay.app.conf /etc/nginx/sites-enabled/
+nginx -t >/dev/null 2>&1 && nginx && ok "nginx acepta sofiapay.app" || fail "nginx"
+code() { curl -sk -o /dev/null -w '%{http_code}' --resolve sofiapay.app:443:127.0.0.1 "$@"; }
+[ "$(code https://sofiapay.app/v1/payment-orders/po_x)" = 403 ] && ok "API /v1/ cerrada a una IP que no está en la lista (403)" || fail "API abierta"
+[ "$(code -X POST https://sofiapay.app/webhooks/mercadopago)" != 403 ] && ok "webhook de Mercado Pago abierto (lo protege la firma)" || fail "webhook bloqueado"
+[ "$(code https://sofiapay.app/docs)" = 200 ] && ok "documentación pública de solo lectura activa (/docs → 200)" || fail "/docs no responde"
+[ "$(code https://sofiapay.app/openapi.json)" = 200 ] && ok "contrato OpenAPI disponible (/openapi.json → 200)" || fail "/openapi.json no responde"
+[ "$(code https://sofiapay.app/)" = 404 ] && ok "nada más se publica (/ → 404)" || fail "raíz publicada"
 printf 'allow 127.0.0.1;  # prueba\n' >> $NGINX_ALLOW && nginx -s reload && sleep 1
-[ "$(code https://pay.sofiaerp.com/v1/payment-orders/po_x)" = 401 ] && ok "desde una IP autorizada llega a la app y exige la clave (401)" || fail "API autorizada"
+[ "$(code https://sofiapay.app/v1/payment-orders/po_x)" = 401 ] && ok "desde una IP autorizada llega a la app y exige la clave (401)" || fail "API autorizada"
 
 echo "== 8. Backup con copia remota cifrada (age) y prueba de restauración"
 age-keygen -o /tmp/age.key 2>/dev/null
@@ -115,7 +115,7 @@ NO_RESTART=1 bash $P/deploy.sh --rollback >/dev/null 2>&1
 
 echo "== 10. Monitoreo"
 cat > /tmp/check.env <<CONF
-CERTS=/etc/letsencrypt/live/pay.sofiaerp.com/fullchain.pem
+CERTS=/etc/letsencrypt/live/sofiapay.app/fullchain.pem
 DISK_MAX_PCT=100
 MEM_MIN_AVAIL_PCT=0
 CONF

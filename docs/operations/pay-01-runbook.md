@@ -41,12 +41,12 @@ backups y el monitoreo. **Comprobar:** `ss -tlnp` no muestra PostgreSQL ni el pu
 
 ## 3. 🔒 DNS y certificado
 
-`pay.sofiaerp.com` A/AAAA → pay-01 (nombre nuevo: sin impacto en lo actual). Luego:
+`sofiapay.app` A/AAAA → pay-01 (nombre nuevo: sin impacto en lo actual). Luego:
 
 ```bash
 # El bootstrap dejó 00-acme.conf: el puerto 80 solo responde el desafío de Let's Encrypt
-certbot certonly --webroot -w /var/www/certbot -d pay.sofiaerp.com -m <correo> --agree-tos -n
-install -m 0644 /opt/sofia/repo/infrastructure/pay-node/nginx-pay.sofiaerp.com.conf /etc/nginx/sites-enabled/
+certbot certonly --webroot -w /var/www/certbot -d sofiapay.app -m <correo> --agree-tos -n
+install -m 0644 /opt/sofia/repo/infrastructure/pay-node/nginx-sofiapay.app.conf /etc/nginx/sites-enabled/
 rm /etc/nginx/sites-enabled/00-acme.conf             # el sitio de pagos ya atiende el desafío para renovar
 nginx -t && systemctl reload nginx
 ```
@@ -67,7 +67,7 @@ bash pay-cli.sh bootstrap-provider --environment prod --credentials-ref MP_PROD 
 - `/etc/sofia/backup.env`: `RCLONE_REMOTE=gdrive:sofia-pagos` y `AGE_RECIPIENT=age1…`. Probar:
   `systemctl start sofia-pay-backup && bash restore-test-pay.sh` y ver el `.tar.age` en el remoto.
 - `/etc/sofia/check.env`: `ALERT_WEBHOOK_URL`.
-- En el panel de Mercado Pago (aplicación nueva): webhook `https://pay.sofiaerp.com/webhooks/mercadopago`.
+- En el panel de Mercado Pago (aplicación nueva): webhook `https://sofiapay.app/webhooks/mercadopago`.
 
 **Vuelta atrás de una versión:** `bash deploy.sh --rollback` (las migraciones no se revierten: solo hacia adelante).
 
@@ -105,7 +105,7 @@ punta a punta con Odoo 20 real (`tests/pay-consumer-e2e/run.sh`, también en el 
    como dependencia). Sin las variables del paso 2 no cambia nada: el checkout sigue con su flujo anterior.
 2. En `pay-01`: `add-consumer.sh --code erp --webhook-url https://sofiaerp.com/api/payments/events
    --return-host sofiaerp.com --ip <IP del VPS de Odoo>`.
-3. 🔒 En el `.env` del stack de Odoo (en el servidor): `SOFIA_PAY_URL=https://pay.sofiaerp.com`,
+3. 🔒 En el `.env` del stack de Odoo (en el servidor): `SOFIA_PAY_URL=https://sofiapay.app`,
    `SOFIA_PAY_API_KEY` (de `/root/consumers/erp.api-key`) y `SOFIA_PAY_EVENTS_SECRET`
    (de `/root/consumers/erp.events-secret`); recrear `odoo-runtime` y borrar los archivos de `pay-01` con `shred -u`.
 4. Comprar el plan más barato con tu tarjeta, ver el ERP creado una vez y reembolsar desde SOFIA PAY.
@@ -131,4 +131,4 @@ cobradas por SOFIA PAY siguen registradas en Odoo (`sofia.payment.order`).
 4. `tar -C /etc/sofia -xzf etc-sofia.tar.gz` (recupera `pay.env` con credenciales y secretos).
 5. `bash setup-pay.sh` (vuelve a poner la contraseña del rol) y
    `runuser -u postgres -- pg_restore --clean --if-exists --no-owner -d sofia_pay < sofia_pay.dump`.
-6. `bash deploy.sh` y apuntar el DNS de `pay.sofiaerp.com` a la IP nueva.
+6. `bash deploy.sh` y apuntar el DNS de `sofiapay.app` a la IP nueva.

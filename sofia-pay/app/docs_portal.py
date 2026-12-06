@@ -274,7 +274,7 @@ DOCS_HTML = """<!doctype html>
         <div class="kpi-grid">
           <div class="kpi kpi-purple">
             <div class="kpi-label">URL Base</div>
-            <div class="kpi-val">https://pay.sofiaerp.com</div>
+            <div class="kpi-val">https://sofiapay.app</div>
           </div>
           <div class="kpi kpi-teal">
             <div class="kpi-label">Moneda soportada</div>
@@ -312,13 +312,13 @@ DOCS_HTML = """<!doctype html>
 
       <section class="card" id="crear-orden">
         <h2>3. Crear Orden de Pago</h2>
-        <p><span class="badge b-post">POST</span> <code>https://pay.sofiaerp.com/v1/payment-orders</code></p>
+        <p><span class="badge b-post">POST</span> <code>https://sofiapay.app/v1/payment-orders</code></p>
         <p>No se admiten campos adicionales (<code>additionalProperties: false</code>). El importe debe enviarse como texto con exactamente 2 decimales (<code>^[0-9]{1,10}\.[0-9]{2}$</code>).</p>
 
         <h3>Ejemplo Request (<code>curl</code>)</h3>
         <div class="code-wrap">
           <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
-          <pre>curl -X POST https://pay.sofiaerp.com/v1/payment-orders \\
+          <pre>curl -X POST https://sofiapay.app/v1/payment-orders \\
   -H "Authorization: Bearer spk_xxxxxxxxxxxx_tu_secreto" \\
   -H "Idempotency-Key: order-APP-ORD-000123" \\
   -H "Content-Type: application/json" \\

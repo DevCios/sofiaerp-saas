@@ -62,7 +62,7 @@ systemctl enable --now sofia-pay-backup.timer sofia-pay-restore-test.timer sofia
 sed -i -E 's/^[[:space:]]*#?[[:space:]]*server_tokens .*/\tserver_tokens off;/' /etc/nginx/nginx.conf
 rm -f /etc/nginx/sites-enabled/default                          # solo se publica pay.sofiaerp.com
 install -d -m 0755 /var/www/certbot
-[ -e /etc/nginx/sites-enabled/nginx-pay.sofiaerp.com.conf ] || install -m 0644 "$HERE/templates/nginx-acme.conf" /etc/nginx/sites-enabled/00-acme.conf
+[ -e /etc/nginx/sites-enabled/nginx-sofiapay.app.conf ] || [ -e /etc/nginx/sites-enabled/nginx-pay.sofiaerp.com.conf ] || install -m 0644 "$HERE/templates/nginx-acme.conf" /etc/nginx/sites-enabled/00-acme.conf
 nginx -t && systemctl reload nginx
 
 echo ">> 6/7 Firewall: SSH solo desde ADMIN_IP; 80/443 abiertos; PostgreSQL nunca expuesto"

@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://pay_app@127.0.0.1:5432/sofia_pay"
 
     # URL pública del servicio: notification_url y páginas de retorno de Mercado Pago
-    PUBLIC_BASE_URL: str = "https://pay.sofiaerp.com"
+    PUBLIC_BASE_URL: str = "https://sofiapay.app"
 
     # Mercado Pago. Las credenciales se leen por referencia: payment_accounts.credentials_ref = "MP_PROD"
     # → variables MP_PROD_ACCESS_TOKEN y MP_PROD_WEBHOOK_SECRET.

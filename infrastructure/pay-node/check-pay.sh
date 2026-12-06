@@ -65,7 +65,7 @@ check_url "SOFIA PAY" "${PAYMENTS_HEALTH:-http://127.0.0.1:8101/health}"
 pay_backups="${SOFIA_PAY_BACKUPS:-/var/lib/sofia/backups/sofia-pay}"
 check_fresh "$pay_backups/last-backup" "$BACKUP_MAX_HOURS" "backup de pay-01"
 check_fresh "$pay_backups/last-restore-test" $((35 * 24)) "prueba de restauración de pay-01"
-for cert in ${CERTS:-/etc/letsencrypt/live/pay.sofiaerp.com/fullchain.pem}; do check_cert "$cert"; done
+for cert in ${CERTS:-/etc/letsencrypt/live/sofiapay.app/fullchain.pem}; do check_cert "$cert"; done
 
 # --- alertas sin repetir -----------------------------------------------------------------------------------------
 send() {

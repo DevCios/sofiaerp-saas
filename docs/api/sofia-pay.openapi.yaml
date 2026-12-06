@@ -10,7 +10,7 @@ info:
     Autenticación de productos: cabecera `Authorization: Bearer <api_key>` de la `consumer_app`.
     Toda creación exige `Idempotency-Key` (misma clave + mismo cuerpo → misma respuesta; misma clave + otro cuerpo → 409).
 servers:
-  - url: https://pay.sofiaerp.com
+  - url: https://sofiapay.app
     description: Producción
   - url: https://pagos-staging.sofiaerp.com
     description: Staging (credenciales de prueba de Mercado Pago)
