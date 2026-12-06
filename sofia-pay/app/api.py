@@ -240,7 +240,9 @@ async def hosted_checkout_page(order_id: str, session: AsyncSession = Depends(ge
             _page("Checkout no disponible", "La pasarela de pago no está configurada para este comercio.", order.return_url),
             status_code=503,
         )
-    return HTMLResponse(render_checkout_page(order, public_key, account.environment))
+    attempt = await services.latest_attempt(session, order.id)
+    pref_id = attempt.provider_preference_id if attempt else None
+    return HTMLResponse(render_checkout_page(order, public_key, account.environment, preference_id=pref_id))
 
 
 @router.post("/pagar/{order_id}/process", include_in_schema=False)

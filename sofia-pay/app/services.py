@@ -153,6 +153,18 @@ async def ensure_checkout(session: AsyncSession, provider: PaymentProviderInterf
     # Si la cuenta de Mercado Pago tiene PUBLIC_KEY configurada, usar Checkout Bricks hospedado en sofiapay.app
     account = await session.get(PaymentAccount, order.payment_account_id)
     if account and secret(account.credentials_ref, "PUBLIC_KEY"):
+        # También creamos la preferencia para habilitar Dinero en cuenta (mercadoPago) dentro del Payment Brick
+        if not attempt.provider_preference_id:
+            try:
+                session_ = await provider.create_checkout(CheckoutRequest(
+                    external_reference=attempt.external_reference, concept=order.concept, currency=order.currency,
+                    amount=order.amount, notification_url=f"{settings.PUBLIC_BASE_URL.rstrip('/')}/webhooks/mercadopago",
+                    return_url=f"{settings.PUBLIC_BASE_URL.rstrip('/')}/retorno/{order.id}",
+                    expires_at=aware(attempt.expires_at), payer_email=order.payer_email,
+                    metadata={"payment_order_id": order.id}))
+                attempt.provider_preference_id = session_.provider_reference
+            except Exception as exc:  # noqa: BLE001
+                _logger.warning("No se pudo pre-crear preferenceId para Bricks en orden %s: %s", order.id, exc)
         attempt.checkout_url = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/pagar/{order.id}"
         await session.commit()
         return attempt
