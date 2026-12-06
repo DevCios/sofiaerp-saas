@@ -211,7 +211,7 @@
                 <meta charset="utf-8"/>
                 <title>Hoja de Reclamación - <t t-out="claim.name"/></title>
                 <style>
-                    body { font-family: 'Montserrat', Arial, sans-serif; padding: 20px; color: #222; font-size: 12px; }
+                    body { font-family: 'Inter', Arial, sans-serif; padding: 20px; color: #222; font-size: 12px; }
                     .sheet { max-width: 750px; margin: auto; border: 2px solid #222; padding: 20px; border-radius: 6px; }
                     .header { text-align: center; border-bottom: 2px solid #222; padding-bottom: 10px; margin-bottom: 12px; }
                     .code-box { background: #eee; border: 1px solid #aaa; padding: 6px; text-align: center; font-weight: bold; margin-bottom: 15px; }

@@ -135,6 +135,51 @@
                     color: #1D4ED8 !important;
                     text-decoration: underline !important;
                 }
+
+                /* Escala modular uniforme en TODO el sitio (Home, /shop, PDP, Carrito, Portal, Legales) */
+                body { font-size: 0.875rem !important; line-height: 1.45 !important; color: #374151 !important; }
+                main h1, #wrap h1 { font-size: 1.5rem !important; font-weight: 700 !important; letter-spacing: -0.02em !important; color: #111827 !important; }
+                main h2, #wrap h2, .wango-box-title { font-size: 1.15rem !important; font-weight: 700 !important; color: #111827 !important; }
+                main h3, #wrap h3 { font-size: 1rem !important; font-weight: 700 !important; color: #1F2937 !important; }
+                main h4, #wrap h4 { font-size: 0.92rem !important; font-weight: 600 !important; color: #1F2937 !important; }
+                main h5, #wrap h5 { font-size: 0.86rem !important; font-weight: 600 !important; color: #374151 !important; }
+                .wango-default-hero-banner h1 { font-size: clamp(1.65rem, 2.8vw, 2.2rem) !important; color: #FFFFFF !important; }
+
+                /* Ocultar breadcrumb duplicado "< Todos los productos" en PDP */
+                .o_wsale_product_page .o_wsale_breadcrumb_back,
+                .o_wsale_product_page .breadcrumb li:has(a[href="/shop"]):not(:first-child) { display: none !important; }
+                .o_wsale_product_page .breadcrumb,
+                .o_wsale_product_page .breadcrumb a { font-size: 0.8125rem !important; font-weight: 500 !important; }
+
+                /* Tarjetas de producto, precios, badges y paginación uniformes */
+                .wango-meli-title,
+                .wango-highlight-title,
+                .o_wsale_product_information .o_wsale_products_item_title,
+                .o_wsale_product_information .o_wsale_products_item_title a {
+                    font-size: 0.875rem !important; font-weight: 500 !important; line-height: 1.38 !important; color: #1F2937 !important;
+                }
+                .wango-meli-price-amount,
+                .wango-highlight-price-amount,
+                .o_wsale_product_information .product_price {
+                    font-size: 1.25rem !important; font-weight: 700 !important; color: #111827 !important;
+                }
+                #product_details .oe_price,
+                #product_details .product_price .oe_currency_value {
+                    font-size: 1.5rem !important; font-weight: 800 !important; color: #111827 !important;
+                }
+                .wango-deal-badge-timer { white-space: nowrap !important; font-size: 0.72rem !important; }
+                .wango-quick-card-title { font-size: 0.875rem !important; font-weight: 700 !important; text-transform: none !important; color: #111827 !important; }
+                .wango-quick-card-sub { font-size: 0.8125rem !important; color: #4B5563 !important; }
+                .wango-quick-card .btn, .wango-quick-card a.wango-quick-card-btn {
+                    background-color: #EFF6FF !important; color: #1D4ED8 !important; border: 1px solid #BFDBFE !important;
+                    font-size: 0.8125rem !important; font-weight: 600 !important;
+                }
+                .wango-quick-card .btn:hover, .wango-quick-card a.wango-quick-card-btn:hover {
+                    background-color: #2563EB !important; border-color: #2563EB !important; color: #FFFFFF !important;
+                }
+                .page-item.active .page-link { background-color: #2563EB !important; border-color: #2563EB !important; color: #FFFFFF !important; }
+                .page-link { color: #2563EB !important; font-size: 0.85rem !important; }
+                .o_portal_wrap .card, .o_wsale_cart_page .card { border-radius: 12px !important; border-color: #E5E7EB !important; }
                 ]]>
             </style>
         </xpath>
