@@ -636,8 +636,8 @@
                         <!-- Left: Menu + Logo (Falabella Mobile Reorder) -->
                         <div class="d-flex align-items-center" style="gap: 0.75rem;">
                             <!-- Menu Button (Bars only on mobile, with text on desktop) -->
-                            <button class="btn btn-link text-dark text-decoration-none fw-bold d-flex align-items-center p-0 custom-menu-btn wbl-menu-btn order-1 order-md-2 me-md-2" type="button" style="font-size: 1.1rem; gap: 0.5rem; border: none !important; box-shadow: none !important;">
-                                <i class="fa fa-bars fs-4"/>
+                            <button class="btn btn-link text-dark text-decoration-none fw-semibold d-flex align-items-center p-0 custom-menu-btn wbl-menu-btn order-1 order-md-2 me-md-2" type="button" style="font-size: 0.875rem; gap: 0.4rem; border: none !important; box-shadow: none !important;">
+                                <i class="fa fa-bars" style="font-size: 1.05rem;"/>
                                 <span class="d-none d-md-inline ms-1">Categorías</span>
                             </button>
 
@@ -646,37 +646,37 @@
                                 <img src="/wango_theme/static/src/img/mercadowanka_logo.png" 
                                      alt="Mercado Wanka" 
                                      class="img-fluid" 
-                                     style="max-height: 40px; width: auto; object-fit: contain;"
+                                     style="max-height: 34px; width: auto; object-fit: contain;"
                                      onerror="this.style.display='none'; var b = document.getElementById('wango_header_brand_fallback'); if(b) b.style.setProperty('display', 'flex', 'important');"/>
                                 <div id="wango_header_brand_fallback" class="d-none flex-column lh-1" style="display: none;">
-                                    <span style="font-weight: 800; font-size: 1.35rem; color: #1E293B; letter-spacing: -0.03em;">
-                                        mercado<span style="color: #2D3277; background: #FFE600; padding: 2px 7px; border-radius: 6px; margin-left: 4px; font-size: 1.15rem; font-weight: 800;">wanka</span>
+                                    <span style="font-weight: 800; font-size: 1.15rem; color: #111827; letter-spacing: -0.03em;">
+                                        mercado<span style="color: #111827; background: #FACC15; padding: 2px 6px; border-radius: 5px; margin-left: 3px; font-size: 1rem; font-weight: 800;">wanka</span>
                                     </span>
-                                    <span style="font-size: 0.68rem; color: #64748B; font-weight: 700; letter-spacing: 0.06em; margin-top: 2px;">TIENDA OFICIAL</span>
+                                    <span style="font-size: 0.62rem; color: #6B7280; font-weight: 700; letter-spacing: 0.06em; margin-top: 2px;">MARKETPLACE</span>
                                 </div>
                             </a>
                         </div>
 
                         <!-- Center: Search Bar -->
-                        <div class="flex-grow-1 mx-4 d-none d-md-block" style="max-width: 800px;">
-                            <form method="get" action="/shop" class="falabella-search-form o_wsale_products_searchbar_form o_wait_lazy_js d-flex align-items-center border rounded-pill overflow-hidden" style="border-color: #ddd !important; height: 46px;" data-limit="5" data-display-image="true" data-display-description="true" data-display-price="true" data-display-extra-link="true" data-display-categories="true">
-                                <input type="search" name="search" class="search-query form-control border-0 shadow-none px-4 h-100" placeholder="Buscar en Mercado Wanka..." style="font-size: 1.1rem;" t-att-value="search"/>
-                                <button type="submit" class="btn border-0 shadow-none h-100 d-flex align-items-center justify-content-center px-4" style="background-color: #3483FA; color: white; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#1A6BE6'" onmouseout="this.style.backgroundColor='#3483FA'">
-                                    <i class="fa fa-search fs-5"/>
+                        <div class="flex-grow-1 mx-4 d-none d-md-block" style="max-width: 720px;">
+                            <form method="get" action="/shop" class="falabella-search-form o_wsale_products_searchbar_form o_wait_lazy_js d-flex align-items-center border rounded-pill overflow-hidden" style="border-color: #D1D5DB !important; height: 40px;" data-limit="5" data-display-image="true" data-display-description="true" data-display-price="true" data-display-extra-link="true" data-display-categories="true">
+                                <input type="search" name="search" class="search-query form-control border-0 shadow-none px-3 h-100" placeholder="Buscar productos, marcas y tiendas..." style="font-size: 0.85rem;" t-att-value="search"/>
+                                <button type="submit" class="btn border-0 shadow-none h-100 d-flex align-items-center justify-content-center px-3" style="background-color: #2563EB; color: white; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#1D4ED8'" onmouseout="this.style.backgroundColor='#2563EB'">
+                                    <i class="fa fa-search" style="font-size: 0.95rem;"/>
                                 </button>
                             </form>
                         </div>
 
                         <!-- Right: Actions -->
-                        <div class="d-flex align-items-center flex-shrink-0" style="gap: 1rem;">
+                        <div class="d-flex align-items-center flex-shrink-0" style="gap: 0.85rem;">
                             
                             <!-- 1. Si el usuario NO está logueado -->
                             <t t-if="user_id._is_public()">
                                 <!-- Desktop: Acceso directo a Login (sin depender de JS dropdown) -->
                                 <div class="d-none d-md-flex align-items-center">
                                     <a href="/web/login" class="text-dark text-decoration-none d-flex flex-column lh-1" style="gap: 0.15rem; cursor: pointer;">
-                                        <span class="text-dark d-none d-lg-inline" style="font-size: 1.05rem;">Hola,</span>
-                                        <div class="d-flex align-items-center fw-bold" style="font-size: 1.1rem; gap: 0.25rem;">
+                                        <span class="d-none d-lg-inline" style="font-size: 0.72rem; color: #6B7280; font-weight: 500;">Hola,</span>
+                                        <div class="d-flex align-items-center fw-semibold" style="font-size: 0.84rem; color: #111827; gap: 0.25rem;">
                                             <span>Inicia sesión</span>
                                         </div>
                                     </a>
@@ -684,7 +684,7 @@
 
                                 <!-- Mobile: Acceso directo a Login -->
                                 <div class="d-flex d-md-none align-items-center">
-                                    <a href="/web/login" class="text-dark text-decoration-none fw-bold" style="font-size: 0.95rem; text-decoration: underline;">
+                                    <a href="/web/login" class="text-dark text-decoration-none fw-semibold" style="font-size: 0.82rem; text-decoration: underline;">
                                         Inicia sesión
                                     </a>
                                 </div>
@@ -694,10 +694,10 @@
                             <t t-if="not user_id._is_public()">
                                 <div class="dropdown d-flex align-items-center">
                                     <a href="#" class="dropdown-toggle text-dark text-decoration-none d-flex flex-column lh-1" data-bs-toggle="dropdown" data-toggle="dropdown" style="gap: 0.15rem; cursor: pointer;">
-                                        <span class="text-dark d-none d-lg-inline" style="font-size: 1.05rem;">Hola,</span>
-                                        <div class="d-flex align-items-center fw-bold" style="font-size: 1.1rem; gap: 0.25rem;">
+                                        <span class="d-none d-lg-inline" style="font-size: 0.72rem; color: #6B7280; font-weight: 500;">Hola,</span>
+                                        <div class="d-flex align-items-center fw-semibold" style="font-size: 0.84rem; color: #111827; gap: 0.25rem;">
                                             <span class="d-none d-lg-inline"><t t-out="user_id.name[:12] + '..' if len(user_id.name) > 12 else user_id.name"/></span>
-                                            <span class="d-inline d-lg-none text-dark fw-bold text-truncate" style="font-size: 0.95rem; max-width: 85px;"><t t-out="user_id.name.split(' ')[0]"/></span>
+                                            <span class="d-inline d-lg-none text-dark fw-semibold text-truncate" style="font-size: 0.82rem; max-width: 85px;"><t t-out="user_id.name.split(' ')[0]"/></span>
                                         </div>
                                     </a>
                                     <div class="dropdown-menu dropdown-menu-right dropdown-menu-end shadow border-0 mt-3" style="border-radius: 12px; min-width: 220px; overflow: hidden;">
@@ -725,17 +725,17 @@
                             <div class="d-none d-lg-block border-start h-100 mx-1 hide-mobile" style="border-color: #ddd !important; min-height: 25px;"></div>
                             
                             <!-- Wishlist (Oculto en movil para diseno limpio tipo Falabella) -->
-                            <a href="/shop/wishlist" class="text-dark text-decoration-none d-none d-md-inline-block">
-                                <i class="fa fa-heart-o fs-4"/>
+                            <a href="/shop/wishlist" class="text-dark text-decoration-none d-none d-md-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px;" title="Favoritos">
+                                <i class="fa fa-heart-o" style="font-size: 1.15rem; color: #374151;"/>
                             </a>
                             
                             <!-- Cart con Badge visible y responsive (tag <li class="o_wsale_my_cart"> requerido literalmente por Odoo 20 updateCartNavBar) -->
                             <ul class="list-unstyled m-0 p-0 d-inline-flex align-items-center">
                                 <li class="o_wsale_my_cart d-inline-flex align-items-center">
-                                    <a href="/shop/cart" id="wango_header_cart" data-wango-header="v3" class="text-dark text-decoration-none position-relative d-inline-flex align-items-center justify-content-center p-2" style="min-width: 44px; min-height: 44px;" title="Mi Carrito">
-                                        <i class="fa fa-shopping-cart" style="font-size: 1.55rem; color: #333F48;"/>
+                                    <a href="/shop/cart" id="wango_header_cart" data-wango-header="v3" class="text-dark text-decoration-none position-relative d-inline-flex align-items-center justify-content-center p-2" style="min-width: 40px; min-height: 40px;" title="Mi Carrito">
+                                        <i class="fa fa-shopping-cart" style="font-size: 1.25rem; color: #1F2937;"/>
                                         <t t-set="website_sale_order" t-value="website.sale_get_order()"/>
-                                        <span class="position-absolute badge rounded-pill bg-success text-white my_cart_quantity my-cart-qty font-weight-bold" style="top: 2px; right: 0; font-size: 11px; padding: 2px 6px; border: 2px solid #ffffff; background-color: #00a650 !important; line-height: 1;">
+                                        <span class="position-absolute badge rounded-pill bg-success text-white my_cart_quantity my-cart-qty font-weight-bold" style="top: 1px; right: 0; font-size: 10px; padding: 2px 5px; border: 2px solid #ffffff; background-color: #059669 !important; line-height: 1;">
                                             <t t-out="website_sale_order and website_sale_order.cart_quantity or '0'"/>
                                         </span>
                                     </a>
@@ -746,37 +746,37 @@
                     </div>
                     
                     <!-- Mobile Search Bar (Visible only on small screens) -->
-                    <div class="d-block d-md-none mt-3">
-                        <form method="get" action="/shop" class="falabella-search-form o_wsale_products_searchbar_form o_wait_lazy_js d-flex align-items-center border rounded-pill overflow-hidden" style="border-color: #ddd !important; height: 40px;" data-limit="5" data-display-image="true" data-display-description="true" data-display-price="true" data-display-extra-link="true" data-display-categories="true">
-                            <input type="search" name="search" class="search-query form-control border-0 shadow-none px-3 h-100" placeholder="Buscar en Mercado Wanka..." style="font-size: 1.05rem;" t-att-value="search"/>
-                            <button type="submit" class="btn border-0 shadow-none h-100 px-3" style="background-color: #3483FA; color: white;">
-                                <i class="fa fa-search"/>
+                    <div class="d-block d-md-none mt-2">
+                        <form method="get" action="/shop" class="falabella-search-form o_wsale_products_searchbar_form o_wait_lazy_js d-flex align-items-center border rounded-pill overflow-hidden" style="border-color: #D1D5DB !important; height: 38px;" data-limit="5" data-display-image="true" data-display-description="true" data-display-price="true" data-display-extra-link="true" data-display-categories="true">
+                            <input type="search" name="search" class="search-query form-control border-0 shadow-none px-3 h-100" placeholder="Buscar productos..." style="font-size: 0.85rem;" t-att-value="search"/>
+                            <button type="submit" class="btn border-0 shadow-none h-100 px-3" style="background-color: #2563EB; color: white;">
+                                <i class="fa fa-search" style="font-size: 0.9rem;"/>
                             </button>
                         </form>
                         <!-- Mobile Location Row (Mercado Libre Style) -->
-                        <div class="d-flex align-items-center mt-2 px-1 text-muted falabella-mobile-loc-row" id="falabella_header_location_mobile" role="button" style="font-size: 0.85rem; gap: 0.4rem; cursor: pointer;">
-                            <i class="fa fa-map-marker text-success" style="font-size: 1rem;"/>
-                            <span id="falabella_header_location_mobile_text" class="text-truncate font-weight-bold" style="color: #333;">Ingresa tu ubicación</span>
-                            <i class="fa fa-chevron-right text-muted ms-auto" style="font-size: 0.75rem;"/>
+                        <div class="d-flex align-items-center mt-2 px-1 text-muted falabella-mobile-loc-row" id="falabella_header_location_mobile" role="button" style="font-size: 0.78rem; gap: 0.35rem; cursor: pointer;">
+                            <i class="fa fa-map-marker text-success" style="font-size: 0.9rem;"/>
+                            <span id="falabella_header_location_mobile_text" class="text-truncate fw-medium" style="color: #374151;">Ingresa tu ubicación</span>
+                            <i class="fa fa-chevron-right text-muted ms-auto" style="font-size: 0.7rem;"/>
                         </div>
                     </div>
                 </div>
 
                 <!-- Bottom Sub-Header Row -->
-                <div class="container-fluid border-top py-2 px-3 px-md-4 bg-light d-none d-md-block" style="font-size: 1rem; color: #555;">
+                <div class="container-fluid border-top px-3 px-md-4 bg-light d-none d-md-block" style="font-size: 0.78rem; font-weight: 500; color: #4B5563; padding-top: 6px; padding-bottom: 6px;">
                     <div class="d-flex align-items-center justify-content-between">
                         <!-- Location -->
-                        <div class="d-flex align-items-center cursor-pointer hover-text-dark" style="gap: 0.5rem; cursor: pointer;" id="falabella_header_location_btn" role="button">
-                            <i class="fa fa-map-marker text-success" style="font-size: 1.1rem;"/>
+                        <div class="d-flex align-items-center cursor-pointer hover-text-dark" style="gap: 0.35rem; cursor: pointer;" id="falabella_header_location_btn" role="button">
+                            <i class="fa fa-map-marker text-success" style="font-size: 0.88rem;"/>
                             <span id="falabella_header_location_text">Ingresa tu ubicación</span>
                         </div>
                         
                         <!-- Extra Links -->
-                        <div class="d-flex align-items-center" style="gap: 1.5rem;">
-                            <a href="/terminos-y-condiciones" class="text-decoration-none text-muted hover-text-dark d-flex align-items-center" style="gap: 0.25rem;"><i class="fa fa-shield text-success"/> Compra Protegida</a>
-                            <a href="/vende-con-nosotros" class="text-decoration-none text-muted hover-text-dark d-flex align-items-center" style="gap: 0.25rem;">Vende en Mercado Wanka</a>
-                            <a href="/contactus" class="text-decoration-none text-muted hover-text-dark d-flex align-items-center" style="gap: 0.25rem;">Contacto</a>
-                            <a href="/politica-de-devoluciones" class="text-decoration-none text-muted hover-text-dark d-flex align-items-center" style="gap: 0.25rem;">Ayuda y Devoluciones</a>
+                        <div class="d-flex align-items-center" style="gap: 1.25rem;">
+                            <a href="/terminos-y-condiciones" class="text-decoration-none hover-text-dark d-flex align-items-center" style="gap: 0.3rem; color: #4B5563; white-space: nowrap;"><i class="fa fa-shield text-success"/> Compra Protegida</a>
+                            <a href="/vende-con-nosotros" class="text-decoration-none hover-text-dark d-flex align-items-center" style="gap: 0.3rem; color: #4B5563; white-space: nowrap;">Vende en Mercado Wanka</a>
+                            <a href="/contactus" class="text-decoration-none hover-text-dark d-flex align-items-center" style="gap: 0.3rem; color: #4B5563; white-space: nowrap;">Contacto</a>
+                            <a href="/politica-de-devoluciones" class="text-decoration-none hover-text-dark d-flex align-items-center" style="gap: 0.3rem; color: #4B5563; white-space: nowrap;">Ayuda y Devoluciones</a>
                         </div>
                     </div>
                 </div>

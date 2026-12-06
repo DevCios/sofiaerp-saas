@@ -143,44 +143,44 @@ html, body, #wrapwrap {
 
 /* Los íconos (.fa, .oi, .material-icons) usan las fuentes nativas de Odoo 20 sin sobrescrituras */
 
-/* Base de Cuerpo y Lienzo */
+/* Base de Cuerpo y Lienzo (Densidad E-commerce Estándar: 14px) */
 body {
     background-color: var(--mw-surface) !important;
     color: var(--mw-text-body) !important;
     letter-spacing: -0.01em;
-    font-size: 0.925rem;
-    line-height: 1.5;
+    font-size: 0.875rem;
+    line-height: 1.45;
 }
 
 /* ==========================================================================
-   4. JERARQUÍA Y ESCALA TIPOGRÁFICA SENIOR
+   4. JERARQUÍA Y ESCALA TIPOGRÁFICA COMPACTA (MERCADO LIBRE / AMAZON)
    ========================================================================== */
 h1, .h1 {
-    font-size: 1.85rem !important;
-    font-weight: 800 !important;
-    letter-spacing: -0.03em !important;
-    line-height: 1.2 !important;
+    font-size: 1.5rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.025em !important;
+    line-height: 1.25 !important;
     color: var(--mw-text-main) !important;
 }
 
 h2, .h2, .wango-box-title {
-    font-size: 1.35rem !important;
+    font-size: 1.15rem !important;
     font-weight: 700 !important;
-    letter-spacing: -0.02em !important;
+    letter-spacing: -0.015em !important;
     line-height: 1.25 !important;
     color: var(--mw-text-title) !important;
 }
 
 h3, .h3 {
-    font-size: 1.15rem !important;
+    font-size: 1rem !important;
     font-weight: 700 !important;
-    letter-spacing: -0.015em !important;
+    letter-spacing: -0.01em !important;
     line-height: 1.3 !important;
     color: var(--mw-text-title) !important;
 }
 
 h4, .h4 {
-    font-size: 1rem !important;
+    font-size: 0.92rem !important;
     font-weight: 600 !important;
     letter-spacing: -0.01em !important;
     line-height: 1.35 !important;
@@ -188,23 +188,28 @@ h4, .h4 {
 }
 
 h5, .h5 {
-    font-size: 0.9rem !important;
+    font-size: 0.86rem !important;
     font-weight: 600 !important;
     color: var(--mw-text-body) !important;
 }
 
 h6, .h6 {
-    font-size: 0.78rem !important;
+    font-size: 0.76rem !important;
     font-weight: 700 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.05em !important;
+    letter-spacing: 0.02em !important;
     color: var(--mw-text-muted) !important;
 }
 
 p {
-    font-size: 0.925rem;
+    font-size: 0.85rem;
     color: var(--mw-text-body);
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.65rem;
+}
+
+.wango-deal-badge-timer {
+    white-space: nowrap !important;
+    font-size: 0.72rem !important;
+    padding: 3px 8px !important;
 }
 
 .text-muted, small.text-muted {

@@ -238,12 +238,12 @@
                         <div class="carousel-item active">
                             <div class="wango-default-hero-banner d-flex align-items-center justify-content-center text-white text-center py-5">
                                 <div class="container py-4">
-                                    <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold text-uppercase mb-2" style="background-color: #FACC15 !important; letter-spacing: 0.04em;">
+                                    <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold text-uppercase mb-2" style="background-color: #FACC15 !important; font-size: 0.72rem; letter-spacing: 0.05em;">
                                         Mercado Wanka • Marketplace Oficial
                                     </span>
-                                    <h1 class="display-4 fw-bold mt-2 text-white" style="color: #FFFFFF !important;">Tus marcas favoritas en un solo lugar</h1>
-                                    <p class="lead mt-2 mb-3" style="color: #E2E8F0 !important; font-weight: 500;">Envíos rápidos FULL en todo el Valle del Mantaro · Hasta 30% OFF</p>
-                                    <a href="/shop" class="btn btn-warning btn-lg rounded-pill fw-bold px-4 mt-2" style="background-color: #FACC15 !important; border-color: #FACC15 !important; color: #111827 !important;">
+                                    <h1 class="fw-bold mt-2 text-white" style="font-size: clamp(1.65rem, 2.8vw, 2.2rem) !important; color: #FFFFFF !important; line-height: 1.2 !important;">Tus marcas favoritas en un solo lugar</h1>
+                                    <p class="mt-2 mb-3" style="font-size: 0.95rem; color: #E2E8F0 !important; font-weight: 500;">Envíos rápidos FULL en todo el Valle del Mantaro · Hasta 30% OFF</p>
+                                    <a href="/shop" class="btn btn-warning rounded-pill fw-bold px-4 py-2 mt-1" style="background-color: #FACC15 !important; border-color: #FACC15 !important; color: #111827 !important; font-size: 0.875rem;">
                                         Explorar Ofertas
                                     </a>
                                 </div>
