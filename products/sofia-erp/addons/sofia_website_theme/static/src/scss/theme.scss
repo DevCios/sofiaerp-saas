@@ -471,3 +471,77 @@ ul.odoo-menu-list {
         align-items: center;
     }
 }
+
+// ==============================================================================
+// ESCALA TIPOGRÁFICA MODULAR ESTRICTA DE 6 NIVELES (SOFIAERP.COM)
+// Unifica tipografía, tamaños y pesos en Home, Verticales, Precios, Checkout y Footer
+// ==============================================================================
+:root {
+    --sofia-fs-xs: 0.75rem;     /* 12px */
+    --sofia-fs-sm: 0.875rem;    /* 14px */
+    --sofia-fs-base: 1rem;      /* 16px */
+    --sofia-fs-md: 1.125rem;    /* 18px */
+    --sofia-fs-lg: 1.5rem;      /* 24px */
+    --sofia-fs-xl: 2rem;        /* 32px */
+    --sofia-fs-hero: clamp(2rem, 3.6vw, 2.85rem);
+}
+
+#wrapwrap {
+    font-size: var(--sofia-fs-base);
+    line-height: 1.55;
+    color: var(--sofia-dark);
+}
+
+#wrapwrap h1,
+#wrapwrap .sofia-hero-title {
+    font-size: var(--sofia-fs-hero) !important;
+    font-weight: 800 !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.025em !important;
+}
+
+#wrapwrap h2 {
+    font-size: var(--sofia-fs-xl) !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    letter-spacing: -0.02em !important;
+}
+
+#wrapwrap h3 {
+    font-size: var(--sofia-fs-lg) !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+}
+
+#wrapwrap h4,
+#wrapwrap h5 {
+    font-size: var(--sofia-fs-md) !important;
+    font-weight: 600 !important;
+    line-height: 1.35 !important;
+}
+
+#wrapwrap .sofia-btn-primary,
+#wrapwrap .sofia-btn-secondary,
+#wrapwrap .odoo-btn-primary {
+    font-size: var(--sofia-fs-sm) !important;
+    padding: 0.7rem 1.75rem !important;
+}
+
+#wrapwrap .lead {
+    font-size: var(--sofia-fs-md) !important;
+    line-height: 1.55 !important;
+    color: var(--sofia-slate) !important;
+}
+
+#wrapwrap header a,
+#wrapwrap header button {
+    font-size: var(--sofia-fs-sm) !important;
+    font-weight: 600 !important;
+}
+
+#wrapwrap footer a,
+#wrapwrap footer p,
+#wrapwrap footer li {
+    font-size: var(--sofia-fs-sm) !important;
+    line-height: 1.6 !important;
+}
