@@ -20,8 +20,8 @@
     </record>
 
     <record id="badge_security" model="wango.home.trust.badge">
-        <field name="title">Seguridad, de principio a fin</field>
-        <field name="description">¿No te gusta? ¡Devuélvelo! En Mercado Wanka tus compras, pagos y envíos están 100% protegidos.</field>
+        <field name="title">Compra protegida</field>
+        <field name="description">Tu pago se resguarda hasta que recibes el producto tal como fue publicado.</field>
         <field name="icon_class">fa fa-shield</field>
         <field name="link_text">Cómo te protegemos</field>
         <field name="link_url">/terminos-y-condiciones</field>

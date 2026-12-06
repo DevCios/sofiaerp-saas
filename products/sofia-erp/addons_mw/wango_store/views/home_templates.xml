@@ -105,11 +105,11 @@
             <div>
                 <!-- Badge Superior -->
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="badge bg-warning text-dark fw-bold px-2 py-1 text-uppercase small d-inline-flex align-items-center gap-1 shadow-xs">
+                    <span class="badge bg-warning text-dark fw-semibold px-2 py-1 small d-inline-flex align-items-center gap-1" style="background-color: #FACC15 !important; border-radius: 6px;">
                         <i class="fa fa-bolt"/> Oferta del día
                     </span>
-                    <span class="wango-deal-badge-timer small fw-bold">
-                        <i class="fa fa-clock-o me-1"/>¡Solo hoy!
+                    <span class="wango-deal-badge-timer small fw-medium">
+                        <i class="fa fa-clock-o me-1"/>Solo hoy
                     </span>
                 </div>
 
@@ -238,13 +238,13 @@
                         <div class="carousel-item active">
                             <div class="wango-default-hero-banner d-flex align-items-center justify-content-center text-white text-center py-5">
                                 <div class="container py-4">
-                                    <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold text-uppercase mb-2" style="background-color: #FACC15 !important; font-size: 0.72rem; letter-spacing: 0.05em;">
-                                        Mercado Wanka • Marketplace Oficial
+                                    <span class="d-inline-block px-3 py-1 fw-medium mb-2" style="background-color: rgba(250, 204, 21, 0.14); color: #FDE047; border: 1px solid rgba(250, 204, 21, 0.3); border-radius: 6px; font-size: 0.78rem;">
+                                        Valle del Mantaro · Comercios verificados
                                     </span>
-                                    <h1 class="fw-bold mt-2 text-white" style="font-size: clamp(1.65rem, 2.8vw, 2.2rem) !important; color: #FFFFFF !important; line-height: 1.2 !important;">Tus marcas favoritas en un solo lugar</h1>
-                                    <p class="mt-2 mb-3" style="font-size: 0.95rem; color: #E2E8F0 !important; font-weight: 500;">Envíos rápidos FULL en todo el Valle del Mantaro · Hasta 30% OFF</p>
-                                    <a href="/shop" class="btn btn-warning rounded-pill fw-bold px-4 py-2 mt-1" style="background-color: #FACC15 !important; border-color: #FACC15 !important; color: #111827 !important; font-size: 0.875rem;">
-                                        Explorar Ofertas
+                                    <h1 class="fw-semibold mt-2 text-white" style="font-size: clamp(1.75rem, 2.8vw, 2.25rem) !important; color: #FFFFFF !important; line-height: 1.2 !important;">Tiendas del Valle del Mantaro en un solo lugar</h1>
+                                    <p class="mt-2 mb-4" style="font-size: 0.9375rem; color: #CBD5E1 !important; font-weight: 400;">Compra con boleta SUNAT, entrega rápida y compra protegida</p>
+                                    <a href="/shop" class="btn btn-warning fw-semibold px-4 py-2" style="background-color: #FACC15 !important; border-color: #FACC15 !important; color: #111827 !important; border-radius: 8px !important; font-size: 0.875rem;">
+                                        Explorar catálogo
                                     </a>
                                 </div>
                             </div>
