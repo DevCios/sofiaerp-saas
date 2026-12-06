@@ -76,9 +76,10 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
         request.session['sale_last_order_id'] = order_id
         request.session.pop('sale_order_id', None)
         try:
-            website = self._get_current_website()
-            if website and hasattr(website, 'sale_reset'):
-                website.sale_reset()
+            with request.env.cr.savepoint():
+                website = self._get_current_website()
+                if website and hasattr(website, 'sale_reset'):
+                    website.sale_reset()
         except Exception as exc:
             _logger.warning("Mercado Wanka: sale_reset omitido: %s", exc)
 
@@ -401,26 +402,27 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
         if order.state in ('draft', 'sent'):
             order_vals = {'client_order_ref': ref_tag}
             try:
-                public_partner = request.env.ref('base.public_partner', raise_if_not_found=False)
-                is_public_partner = (
-                    (public_partner and order.partner_id.id == public_partner.id)
-                    or (order.partner_id.name or '').strip().lower() == 'public user'
-                )
-                if is_public_partner:
-                    p_email = (payer_email or '').strip().lower()
-                    full_name = (p_email.split('@')[0] if p_email else 'Cliente Mercado Wanka')
-                    Partner = request.env['res.partner'].sudo()
-                    partner = Partner.search([('email', '=', p_email)], limit=1) if p_email else Partner.browse()
-                    if not partner:
-                        p_vals = {'name': full_name, 'email': p_email or False}
-                        note_txt = html.unescape(str(order.note or '')).replace('</p>', ' ').replace('<p>', ' ')
-                        if 'Ref:' in note_txt:
-                            p_vals['street'] = note_txt.split('Ref:', 1)[1].strip()[:200]
-                        partner = Partner.create(p_vals)
-                    if partner:
-                        order_vals['partner_id'] = partner.id
-                        order_vals['partner_invoice_id'] = partner.id
-                        order_vals['partner_shipping_id'] = partner.id
+                with request.env.cr.savepoint():
+                    public_partner = request.env.ref('base.public_partner', raise_if_not_found=False)
+                    is_public_partner = (
+                        (public_partner and order.partner_id.id == public_partner.id)
+                        or (order.partner_id.name or '').strip().lower() == 'public user'
+                    )
+                    if is_public_partner:
+                        p_email = (payer_email or '').strip().lower()
+                        full_name = (p_email.split('@')[0] if p_email else 'Cliente Mercado Wanka')
+                        Partner = request.env['res.partner'].sudo()
+                        partner = Partner.search([('email', '=', p_email)], limit=1) if p_email else Partner.browse()
+                        if not partner:
+                            p_vals = {'name': full_name, 'email': p_email or False}
+                            note_txt = html.unescape(str(order.note or '')).replace('</p>', ' ').replace('<p>', ' ')
+                            if 'Ref:' in note_txt:
+                                p_vals['street'] = note_txt.split('Ref:', 1)[1].strip()[:200]
+                            partner = Partner.create(p_vals)
+                        if partner:
+                            order_vals['partner_id'] = partner.id
+                            order_vals['partner_invoice_id'] = partner.id
+                            order_vals['partner_shipping_id'] = partner.id
             except OperationalError:
                 raise
             except Exception as p_exc:
@@ -461,14 +463,15 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
                     if status_val == "approved":
                         approved_txs = [t for t in (remote.get("transactions") or []) if t.get("status") == "approved"]
                         pid = approved_txs[0].get("provider_payment_id") if approved_txs else None
-                        ok = self._confirm_order_from_sofia_pay(
-                            order,
-                            payment_order_id=po_id,
-                            provider_payment_id=pid,
-                            paid_amount=remote.get("amount"),
-                            paid_currency=remote.get("currency"),
-                            payer_email=remote.get("payer_email"),
-                        )
+                        with request.env.cr.savepoint():
+                            ok = self._confirm_order_from_sofia_pay(
+                                order,
+                                payment_order_id=po_id,
+                                provider_payment_id=pid,
+                                paid_amount=remote.get("amount"),
+                                paid_currency=remote.get("currency"),
+                                payer_email=remote.get("payer_email"),
+                            )
                         if ok:
                             self._reset_cart_session(order.id)
                             return request.redirect('/shop/confirmation')
