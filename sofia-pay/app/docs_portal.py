@@ -1,7 +1,7 @@
 """Portal de Documentación para Desarrolladores de SOFIA PAY (/docs).
 
-Diseño oficial Odoo 20 (docs/design-system-odoo20.md): Navbar #66598F, Primario #714B67,
-Teal #017E84, fondo #F6F7F9 y superficies #FFFFFF. Solo lectura pública; los endpoints /v1/*
+Diseño unificado con la identidad fintech de SOFIA PAY (#0B2545 Navy, #2563EB Primary,
+#059669 Emerald, fondo #F8FAFC y superficies #FFFFFF). Solo lectura pública; los endpoints /v1/*
 permanecen protegidos por lista blanca de IPs en Nginx y Bearer API Key.
 """
 
@@ -11,37 +11,43 @@ DOCS_HTML = """<!doctype html>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>SOFIA PAY — Documentación API para Desarrolladores</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <style>
     :root {
-      --nav: #66598F;
-      --primary: #714B67;
-      --primary-hover: #5D3C54;
-      --teal: #017E84;
-      --teal-soft: #E6F4F4;
-      --bg: #F6F7F9;
+      --navy: #0B2545;
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
+      --emerald: #059669;
+      --emerald-soft: #ECFDF5;
+      --bg: #F8FAFC;
       --surface: #FFFFFF;
-      --border: #E2E5EC;
-      --text: #1F2937;
-      --muted: #6B7280;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --text-2: #334155;
+      --muted: #64748B;
       --code-bg: #0F172A;
       --code-fg: #E2E8F0;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
     header {
-      background: var(--nav);
-      color: #fff;
-      padding: 14px 24px;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(8px);
+      color: var(--navy);
+      padding: 13px 24px;
       position: sticky;
       top: 0;
       z-index: 20;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+      border-bottom: 1px solid var(--border);
     }
     .nav-inner {
       max-width: 1120px;
@@ -53,23 +59,28 @@ DOCS_HTML = """<!doctype html>
       flex-wrap: wrap;
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
-      font-weight: 800;
-      font-size: 1.08rem;
-      letter-spacing: -0.02em;
+      text-decoration: none;
+      color: var(--navy);
     }
+    .wordmark { display: flex; flex-direction: column; line-height: 1.05; }
+    .wordmark-main { font-size: 18px; font-weight: 700; letter-spacing: -0.025em; color: var(--navy); }
+    .wordmark-main span { color: var(--primary); }
+    .wordmark-sub { font-size: 9px; font-weight: 600; letter-spacing: 0.16em; color: var(--navy); margin-top: 2px; }
     .brand-pill {
-      background: rgba(255,255,255,0.18);
-      border: 1px solid rgba(255,255,255,0.28);
-      padding: 2px 9px;
+      background: #EFF6FF;
+      color: var(--primary);
+      border: 1px solid #DBEAFE;
+      padding: 3px 10px;
       border-radius: 999px;
       font-size: 0.72rem;
-      font-weight: 700;
+      font-weight: 600;
     }
     .nav-actions {
       display: flex;
+      align-items: center;
       gap: 10px;
       flex-wrap: wrap;
     }
@@ -77,28 +88,29 @@ DOCS_HTML = """<!doctype html>
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 14px;
-      border-radius: 8px;
-      font-size: 0.84rem;
-      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 0.83rem;
+      font-weight: 600;
       text-decoration: none;
       cursor: pointer;
       border: 1px solid transparent;
+      transition: background-color 150ms ease, border-color 150ms ease;
     }
     .btn-light {
-      background: rgba(255,255,255,0.14);
-      color: #fff;
-      border-color: rgba(255,255,255,0.28);
+      background: #FFFFFF;
+      color: var(--text-2);
+      border-color: var(--border);
     }
-    .btn-light:hover { background: rgba(255,255,255,0.24); }
-    .btn-teal { background: var(--teal); color: #fff; }
-    .btn-teal:hover { filter: brightness(1.06); }
+    .btn-light:hover { background: #F8FAFC; border-color: #CBD5E1; color: var(--text); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
     main {
       max-width: 1120px;
       margin: 24px auto 64px;
       padding: 0 20px;
       display: grid;
-      grid-template-columns: 220px minmax(0, 1fr);
+      grid-template-columns: 230px minmax(0, 1fr);
       gap: 24px;
     }
     @media (max-width: 860px) {
@@ -111,12 +123,12 @@ DOCS_HTML = """<!doctype html>
       align-self: start;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 14px;
     }
     aside h3 {
       margin: 4px 8px 10px;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--muted);
@@ -125,50 +137,50 @@ DOCS_HTML = """<!doctype html>
       display: block;
       padding: 7px 10px;
       border-radius: 8px;
-      color: var(--text);
+      color: var(--text-2);
       text-decoration: none;
-      font-size: 0.88rem;
-      font-weight: 600;
+      font-size: 0.86rem;
+      font-weight: 500;
     }
-    aside a:hover { background: var(--bg); color: var(--primary); }
+    aside a:hover { background: #EFF6FF; color: var(--primary); }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 24px 26px;
+      border-radius: 14px;
+      padding: 26px 28px;
       margin-bottom: 20px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
-    h1 { margin: 0 0 8px; font-size: 1.55rem; color: var(--primary); letter-spacing: -0.02em; }
-    h2 { margin: 0 0 12px; font-size: 1.18rem; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-    h3 { margin: 18px 0 8px; font-size: 0.98rem; color: var(--text); }
-    p { margin: 0 0 12px; color: #374151; font-size: 0.93rem; }
+    h1 { margin: 0 0 8px; font-size: 1.55rem; color: var(--navy); letter-spacing: -0.025em; }
+    h2 { margin: 0 0 12px; font-size: 1.15rem; color: var(--navy); border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    h3 { margin: 18px 0 8px; font-size: 0.96rem; color: var(--text); }
+    p { margin: 0 0 12px; color: var(--text-2); font-size: 0.92rem; }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 12px;
-      margin-top: 14px;
+      margin-top: 16px;
     }
     .kpi {
       border-radius: 10px;
-      padding: 12px 14px;
+      padding: 13px 15px;
       border: 1px solid var(--border);
     }
-    .kpi-purple { background: #F5F0F4; border-color: #E5D4E1; }
-    .kpi-teal { background: var(--teal-soft); border-color: #BCE3E4; }
+    .kpi-navy { background: #F8FAFC; border-color: #CBD5E1; }
+    .kpi-emerald { background: var(--emerald-soft); border-color: #A7F3D0; }
     .kpi-blue { background: #EFF6FF; border-color: #BFDBFE; }
-    .kpi-label { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
-    .kpi-val { font-size: 0.95rem; font-weight: 800; color: var(--text); margin-top: 3px; word-break: break-all; }
+    .kpi-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .kpi-val { font-size: 0.93rem; font-weight: 700; color: var(--text); margin-top: 4px; word-break: break-word; }
     .badge {
       display: inline-block;
       padding: 2px 8px;
       border-radius: 6px;
       font-size: 0.74rem;
-      font-weight: 800;
+      font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       vertical-align: middle;
     }
-    .b-post { background: #E6F4F4; color: var(--teal); }
+    .b-post { background: #ECFDF5; color: var(--emerald); }
     .b-get { background: #EFF6FF; color: #1D4ED8; }
     .b-ok { background: #DCFCE7; color: #166534; }
     .b-warn { background: #FEF3C7; color: #92400E; }
@@ -240,13 +252,24 @@ DOCS_HTML = """<!doctype html>
 <body>
   <header>
     <div class="nav-inner">
-      <div class="brand">
-        <span>SOFIA PAY</span>
+      <a class="brand" href="/">
+        <svg width="28" height="32" viewBox="0 0 36 40" fill="none" aria-hidden="true">
+          <path d="M18 2L4 8V19C4 28.5 10.2 35.6 18 38C25.8 35.6 32 28.5 32 19V8L18 2Z" fill="#FFFFFF" stroke="#0B2545" stroke-width="2.6" stroke-linejoin="round"/>
+          <rect x="11.5" y="17.5" width="13" height="10.5" rx="2.5" fill="#2563EB"/>
+          <path d="M14 17.5V14.5C14 12.3 15.8 10.5 18 10.5C20.2 10.5 22 12.3 22 14.5V17.5" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M15.2 22.8L17.1 24.7L21 20.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="wordmark">
+          <span class="wordmark-main">SOFIA <span>PAY</span></span>
+          <span class="wordmark-sub">DEVELOPERS</span>
+        </div>
         <span class="brand-pill">API v1 · OpenAPI 3.1</span>
-      </div>
+      </a>
       <div class="nav-actions">
-        <a class="btn btn-light" href="/openapi.json" target="_blank">Descargar openapi.json</a>
-        <a class="btn btn-teal" href="/swagger" target="_blank">Swagger UI Interactivo</a>
+        <a class="btn btn-light" href="/">Portada</a>
+        <a class="btn btn-light" href="/admin">Consola</a>
+        <a class="btn btn-light" href="/openapi.json" target="_blank">openapi.json</a>
+        <a class="btn btn-primary" href="/swagger" target="_blank">Swagger UI</a>
       </div>
     </div>
   </header>
@@ -267,22 +290,23 @@ DOCS_HTML = """<!doctype html>
       <section class="card" id="resumen">
         <h1>Documentación API — SOFIA PAY</h1>
         <p>
-          Servicio central de pagos del ecosistema SOFIA (ADR-018). SOFIA PAY gestiona el checkout (Mercado Pago:
-          tarjetas, Yape, Plin, PagoEfectivo), verifica el cobro real contra la pasarela y entrega eventos firmados
-          con garantías <em>al menos una vez</em> (Outbox, ADR-019). Tu aplicación solo decide qué servicio o pedido activar.
+          <strong>SOFIA PAY</strong> es la plataforma de orquestación de pagos para comercios, tiendas online y aplicaciones SaaS en Perú.
+          Con una sola integración aceptas <strong>Tarjetas (Visa/Mastercard), Yape OTP, PagoEfectivo (bancos, agentes y Plin vía CIP) y Mercado Pago Wallet</strong>
+          en un checkout hospedado seguro (PCI-DSS SAQ-A), conectando la cuenta propia de cada negocio en 1 clic vía <strong>OAuth 2.0</strong>
+          para que el dinero llegue directo a su banco sin intermediación.
         </p>
         <div class="kpi-grid">
-          <div class="kpi kpi-purple">
+          <div class="kpi kpi-navy">
             <div class="kpi-label">URL Base</div>
             <div class="kpi-val">https://sofiapay.app</div>
           </div>
-          <div class="kpi kpi-teal">
-            <div class="kpi-label">Moneda soportada</div>
-            <div class="kpi-val">PEN (Soles · 2 decimales)</div>
+          <div class="kpi kpi-emerald">
+            <div class="kpi-label">Medios en Perú (PEN)</div>
+            <div class="kpi-val">Tarjetas · Yape · PagoEfectivo · MP</div>
           </div>
           <div class="kpi kpi-blue">
-            <div class="kpi-label">Seguridad API /v1/*</div>
-            <div class="kpi-val">IP Allowlist + Bearer spk_...</div>
+            <div class="kpi-label">Seguridad API &amp; Webhooks</div>
+            <div class="kpi-val">Bearer spk_... · HMAC-SHA256</div>
           </div>
         </div>
       </section>
@@ -367,7 +391,7 @@ DOCS_HTML = """<!doctype html>
   "currency": "PEN",
   "amount": "29.90",
   "amount_refunded": "0.00",
-  "checkout_url": "https://www.mercadopago.com.pe/checkout/v1/redirect?pref_id=...",
+  "checkout_url": "https://sofiapay.app/pagar/po_000VcZPS6g7r0R9KGn3sNyWn",
   "expires_at": "2026-12-02T19:00:00Z",
   "provider": "mercadopago",
   "transactions": [],
