@@ -463,6 +463,49 @@ def render_checkout_page(
     }}
     .sp-btn-yape:hover {{ background: var(--sp-yape-hover); }}
     .sp-btn-yape:disabled {{ opacity: 0.65; cursor: not-allowed; }}
+    .sp-cip-tip {{
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      color: #065F46;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }}
+    .sp-btn-cip {{
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 10px;
+      background: var(--sp-primary);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }}
+    .sp-btn-cip:hover {{ background: var(--sp-primary-hover); }}
+    .sp-btn-cip:disabled {{ opacity: 0.65; cursor: not-allowed; }}
+    .sp-divider {{
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0 14px;
+      font-size: 12px;
+      color: var(--sp-muted);
+    }}
+    .sp-divider::before,
+    .sp-divider::after {{
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--sp-border);
+    }}
+    #walletBrick_container {{
+      width: 100%;
+    }}
     .sp-hint {{
       margin: 12px 0 0;
       font-size: 12px;
@@ -682,10 +725,31 @@ def render_checkout_page(
           </form>
         </div>
 
-        <!-- 3. PagoEfectivo (CIP para bancos, agentes y Plin) + Mercado Pago Wallet -->
+        <!-- 3. PagoEfectivo (código CIP para bancos, agentes y Plin) + Mercado Pago Wallet -->
         <div id="panel-other" class="sp-panel" role="tabpanel" aria-labelledby="tile-other">
-          <div id="otherPaymentBrick_container"></div>
-          <p class="sp-hint">Elige Mercado Pago Wallet, PagoEfectivo o Banca Móvil (compatible con BCP, BBVA, Interbank, Scotiabank y Plin vía código CIP).</p>
+          <div class="sp-cip-tip">
+            Genera tu <strong>código CIP de PagoEfectivo</strong> y págalo desde <strong>BCP, BBVA, Interbank, Scotiabank, Plin</strong> o cualquier agente autorizado.
+          </div>
+          <form id="sp-cip-form" novalidate>
+            <div class="sp-row">
+              <div class="sp-field">
+                <label for="cip-dni">DNI (8 dígitos)</label>
+                <input id="cip-dni" name="dni" type="text" inputmode="numeric" maxlength="8" placeholder="12345678" required>
+              </div>
+              <div class="sp-field">
+                <label for="cip-email">Correo para tu código CIP</label>
+                <input id="cip-email" name="email" type="email" value="{payer_email_val}" placeholder="tucorreo@ejemplo.com" autocomplete="email" required>
+              </div>
+            </div>
+            <button id="sp-cip-submit" type="submit" class="sp-btn-cip">
+              Generar código CIP · {symbol} {amount_str}
+            </button>
+          </form>
+
+          <div id="sp-wallet-section" style="display:none;">
+            <div class="sp-divider">o paga con tu cuenta</div>
+            <div id="walletBrick_container"></div>
+          </div>
         </div>
 
         <div id="statusScreenBrick_container"></div>
@@ -813,54 +877,62 @@ def render_checkout_page(
 
     async function mountOtherPaymentBrick() {{
       otherBrickMounted = true;
-      const initConfig = {{
-        amount: SP_CFG.amount,
-        payer: {{ email: SP_CFG.payerEmail || undefined }},
-      }};
-      const paymentMethods = {{
-        ticket: "all",
-        atm: "all",
-        bankTransfer: "all",
-      }};
-      if (SP_CFG.preferenceId) {{
-        initConfig.preferenceId = SP_CFG.preferenceId;
-        paymentMethods.mercadoPago = "all";
-      }}
+      if (!SP_CFG.preferenceId) return;
+      const walletSection = document.getElementById("sp-wallet-section");
+      walletSection.style.display = "block";
       try {{
-        await bricksBuilder.create("payment", "otherPaymentBrick_container", {{
-          initialization: initConfig,
-          customization: {{
-            visual: {{
-              hideFormTitle: true,
-              texts: {{
-                formSubmit: "Continuar · " + SP_CFG.amountLabel,
-              }},
-              style: BRICK_STYLE,
-            }},
-            paymentMethods: paymentMethods,
+        await bricksBuilder.create("wallet", "walletBrick_container", {{
+          initialization: {{
+            preferenceId: SP_CFG.preferenceId,
+            redirectMode: "self",
           }},
-          callbacks: {{
-            onReady: () => {{}},
-            onSubmit: ({{ formData }}) => {{
-              return new Promise((resolve, reject) => {{
-                submitPaymentPayload(formData)
-                  .then((r) => (r.ok ? resolve() : reject()))
-                  .catch(() => {{
-                    showAlert("error", "Error de conexión con SOFIA PAY. Intenta nuevamente.");
-                    reject();
-                  }});
-              }});
-            }},
-            onError: (err) => {{
-              console.error("SOFIA PAY Other Brick error:", err);
-              showAlert("error", "No se pudieron cargar estos medios de pago. Intenta con Tarjeta o Yape.");
+          customization: {{
+            texts: {{
+              action: "pay",
+              valueProp: "security_details",
             }},
           }},
         }});
-      }} catch (_e) {{
-        showAlert("error", "No se pudo cargar PagoEfectivo en este momento.");
+      }} catch (err) {{
+        console.error("SOFIA PAY Wallet Brick error:", err);
+        walletSection.style.display = "none";
       }}
     }}
+
+    // Flujo PagoEfectivo Perú (código CIP directo vía pagoefectivo_atm)
+    document.getElementById("sp-cip-form").addEventListener("submit", async (e) => {{
+      e.preventDefault();
+      const btn = document.getElementById("sp-cip-submit");
+      const dni = document.getElementById("cip-dni").value.replace(/\\D/g, "");
+      const email = document.getElementById("cip-email").value.trim();
+
+      if (dni.length !== 8) {{
+        showAlert("error", "Ingresa un número de DNI válido de 8 dígitos.");
+        return;
+      }}
+      if (!email || !email.includes("@")) {{
+        showAlert("error", "Ingresa un correo electrónico válido para recibir tu código CIP.");
+        return;
+      }}
+
+      btn.disabled = true;
+      btn.textContent = "Generando código CIP...";
+      try {{
+        await submitPaymentPayload({{
+          payment_method_id: "pagoefectivo_atm",
+          payer: {{
+            email,
+            identification: {{ type: "DNI", number: dni }},
+          }},
+        }});
+      }} catch (err) {{
+        console.error("SOFIA PAY CIP error:", err);
+        showAlert("error", "No se pudo generar el código CIP. Intenta nuevamente.");
+      }} finally {{
+        btn.disabled = false;
+        btn.textContent = "Generar código CIP · " + SP_CFG.amountLabel;
+      }}
+    }});
 
     document.getElementById("sp-yape-form").addEventListener("submit", async (e) => {{
       e.preventDefault();
