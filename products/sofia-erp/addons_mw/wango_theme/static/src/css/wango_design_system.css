@@ -758,3 +758,122 @@ textarea:focus-visible {
     font-size: var(--mw-fs-sm) !important;
     line-height: 1.45 !important;
 }
+
+/* ==========================================================================
+   6. AUTENTICACIÓN UNIFICADA (/web/login, /web/signup, /web/reset_password)
+   Mantiene el diseño exacto de Mercado Wanka (#2563EB + Inter + tarjeta limpia)
+   ========================================================================== */
+main:has(.oe_login_form),
+main:has(.oe_signup_form),
+main:has(.oe_reset_password_form) {
+    background-color: var(--mw-bg-canvas) !important;
+    padding: 2.5rem 1rem !important;
+}
+
+form.oe_login_form,
+form.oe_signup_form,
+form.oe_reset_password_form {
+    max-width: 420px !important;
+    margin: 0 auto !important;
+    background: #FFFFFF !important;
+    border: 1px solid var(--mw-border) !important;
+    border-radius: 16px !important;
+    padding: 2rem 2rem 1.75rem !important;
+    box-shadow: 0 8px 24px rgba(17, 24, 39, 0.06) !important;
+}
+
+form.oe_login_form::before {
+    content: "Ingresa a tu cuenta";
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--mw-text-main);
+    letter-spacing: -0.02em;
+    margin-bottom: 1.25rem;
+    text-align: center;
+}
+
+form.oe_signup_form::before {
+    content: "Crea tu cuenta en Mercado Wanka";
+    display: block;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--mw-text-main);
+    letter-spacing: -0.02em;
+    margin-bottom: 1.25rem;
+    text-align: center;
+}
+
+form.oe_login_form label,
+form.oe_signup_form label,
+form.oe_reset_password_form label {
+    font-size: var(--mw-fs-sm) !important;
+    font-weight: 600 !important;
+    color: var(--mw-text-title) !important;
+    margin-bottom: 0.35rem !important;
+}
+
+form.oe_login_form .form-control,
+form.oe_signup_form .form-control,
+form.oe_reset_password_form .form-control {
+    height: 42px !important;
+    font-size: var(--mw-fs-base) !important;
+    border-radius: 10px !important;
+    border: 1px solid #D1D5DB !important;
+}
+
+body form.oe_login_form button.btn-primary,
+body form.oe_signup_form button.btn-primary,
+body form.oe_reset_password_form button.btn-primary,
+body .oe_login_buttons button.btn-primary {
+    background-color: var(--mw-blue) !important;
+    background-image: none !important;
+    border-color: var(--mw-blue) !important;
+    color: #FFFFFF !important;
+    height: 42px !important;
+    font-size: var(--mw-fs-base) !important;
+    font-weight: 600 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
+}
+
+body form.oe_login_form button.btn-primary:hover,
+body form.oe_signup_form button.btn-primary:hover,
+body form.oe_reset_password_form button.btn-primary:hover {
+    background-color: var(--mw-blue-hover) !important;
+    border-color: var(--mw-blue-hover) !important;
+}
+
+form.oe_login_form a,
+form.oe_signup_form a,
+form.oe_reset_password_form a {
+    color: var(--mw-blue) !important;
+    font-size: var(--mw-fs-sm) !important;
+    font-weight: 600 !important;
+    text-decoration: none !important;
+}
+
+form.oe_login_form a:hover,
+form.oe_signup_form a:hover {
+    color: var(--mw-blue-hover) !important;
+    text-decoration: underline !important;
+}
+
+form.oe_login_form .o_passkey_login_btn,
+form.oe_login_form button.btn-secondary,
+form.oe_login_form a.btn-secondary {
+    background-color: #FFFFFF !important;
+    border: 1px solid #D1D5DB !important;
+    color: var(--mw-text-title) !important;
+    border-radius: 10px !important;
+    height: 42px !important;
+    font-size: var(--mw-fs-base) !important;
+    font-weight: 600 !important;
+}
+
+form.oe_login_form .o_passkey_login_btn:hover,
+form.oe_login_form button.btn-secondary:hover {
+    background-color: #F9FAFB !important;
+    border-color: var(--mw-blue) !important;
+    color: var(--mw-blue) !important;
+}
