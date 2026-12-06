@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import services
 from app.config import Settings, secret
+from app.crypto import decrypt_secret
 from app.db import utcnow
 from app.models import ConsumerApp, OutboxItem, PaymentAccount, PaymentEvent, PaymentOrder
 from app.providers import PaymentProviderInterface, ProviderError
@@ -32,6 +33,30 @@ class ProviderRegistry:
         if ref not in self._cache:
             self._cache[ref] = self._factory(ref)
         return self._cache[ref]
+
+    def for_account(self, account: PaymentAccount, settings: Settings) -> PaymentProviderInterface:
+        """Devuelve el proveedor para una cuenta (soporta cuentas OAuth cifradas y cuentas por env var)."""
+        if account.oauth_access_token_enc:
+            from app.providers.mercadopago import MercadoPagoProvider
+            cache_key = f"oauth:{account.id}:{account.oauth_access_token_enc[:16]}"
+            if cache_key not in self._cache:
+                token = decrypt_secret(account.oauth_access_token_enc, settings.SOFIA_PAY_MASTER_KEY)
+                wh_secret = secret("MP_PROD" if account.environment == "prod" else "MP_TEST", "WEBHOOK_SECRET")
+                self._cache[cache_key] = MercadoPagoProvider(
+                    token,
+                    wh_secret,
+                    api_base=settings.MP_API_BASE,
+                    max_skew_seconds=settings.WEBHOOK_MAX_SKEW_SECONDS,
+                    timeout=settings.HTTP_TIMEOUT_SECONDS,
+                )
+            return self._cache[cache_key]
+        return self.for_ref(account.credentials_ref)
+
+    async def for_order(self, session: AsyncSession, order: PaymentOrder, settings: Settings) -> PaymentProviderInterface:
+        account = await session.get(PaymentAccount, order.payment_account_id)
+        if account is None:
+            return await self.default(session, settings)
+        return self.for_account(account, settings)
 
     async def default(self, session: AsyncSession, settings: Settings) -> PaymentProviderInterface:
         account = (await session.execute(select(PaymentAccount).where(
@@ -56,13 +81,17 @@ def mercadopago_factory(settings: Settings) -> Callable[[str], PaymentProviderIn
     return build
 
 
-async def deliver_event(session: AsyncSession, event_id: str, http: httpx.AsyncClient) -> str:
+async def deliver_event(session: AsyncSession, event_id: str, http: httpx.AsyncClient,
+                        settings: Settings | None = None) -> str:
     event = (await session.execute(select(PaymentEvent).where(PaymentEvent.id == event_id))).scalar_one()
     if event.delivered_at:
         return "already_delivered"
     order = (await session.execute(select(PaymentOrder).where(PaymentOrder.id == event.payment_order_id))).scalar_one()
     consumer = (await session.execute(select(ConsumerApp).where(ConsumerApp.id == order.consumer_app_id))).scalar_one()
-    shared_secret = (os.environ.get(consumer.webhook_secret_ref) or "").strip()
+    if consumer.webhook_secret_enc and settings and settings.SOFIA_PAY_MASTER_KEY:
+        shared_secret = decrypt_secret(consumer.webhook_secret_enc, settings.SOFIA_PAY_MASTER_KEY)
+    else:
+        shared_secret = (os.environ.get(consumer.webhook_secret_ref) or "").strip()
     if not shared_secret:
         raise ProviderError(f"Falta el secreto {consumer.webhook_secret_ref} del consumidor {consumer.code}")
     body = json.dumps({
@@ -84,7 +113,11 @@ async def deliver_event(session: AsyncSession, event_id: str, http: httpx.AsyncC
 async def _handle(session: AsyncSession, item: OutboxItem, registry: ProviderRegistry, settings: Settings,
                   http: httpx.AsyncClient) -> str:
     if item.kind == "notify_consumer":
-        return await deliver_event(session, item.payload["event_id"], http)
+        return await deliver_event(session, item.payload["event_id"], http, settings)
+    if item.kind == "check_order" and item.payment_order_id:
+        order = await session.get(PaymentOrder, item.payment_order_id)
+        provider = await registry.for_order(session, order, settings) if order else await registry.default(session, settings)
+        return await services.check_order(session, provider, item.payment_order_id, settings)
     provider = await registry.default(session, settings)
     if item.kind == "verify_payment":
         return await services.verify_payment(session, provider, str(item.payload["provider_payment_id"]), settings)

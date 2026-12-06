@@ -41,6 +41,13 @@ class PaymentAccount(Base):
     label: Mapped[str] = mapped_column(String(80))
     credentials_ref: Mapped[str] = mapped_column(String(60))   # nombre del secreto, nunca el valor
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Credenciales OAuth de Mercado Pago por negocio (cifradas en reposo con Fernet)
+    oauth_access_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    oauth_refresh_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    oauth_public_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    oauth_user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    oauth_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    oauth_live_mode: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class ConsumerApp(Base):
@@ -53,6 +60,10 @@ class ConsumerApp(Base):
     api_key_hash: Mapped[str] = mapped_column(String(64))
     webhook_url: Mapped[str] = mapped_column(Text)
     webhook_secret_ref: Mapped[str] = mapped_column(String(60))  # variable de entorno con el secreto
+    webhook_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payment_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("payment_accounts.id", name="fk_consumer_payment_account"), nullable=True
+    )
     allowed_return_hosts: Mapped[list] = mapped_column(JSONType, default=list)
     scopes: Mapped[list] = mapped_column(JSONType, default=lambda: ["orders:write"])
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)

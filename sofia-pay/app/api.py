@@ -17,6 +17,7 @@ from app.auth import authenticate, require_scope
 from app.checkout_bricks import render_checkout_page
 from app.config import secret
 from app.docs_portal import DOCS_HTML
+from app.landing import LANDING_HTML
 from app.models import ConsumerApp, PaymentAccount, PaymentOrder, PaymentProvider, Transaction, WebhookEvent
 from app.providers import ProviderError
 from app.schemas import PaymentOrderCreate, PaymentOrderOut, RefundCreate, RefundOut, TransactionOut
@@ -76,6 +77,12 @@ async def _own_order(session: AsyncSession, consumer: ConsumerApp, order_id: str
     return order
 
 
+async def _provider_for_order(st, session: AsyncSession, order: PaymentOrder):
+    if hasattr(st.registry, "for_order"):
+        return await st.registry.for_order(session, order, st.settings)
+    return await st.registry.default(session, st.settings)
+
+
 @router.post("/v1/payment-orders", status_code=201, response_model=PaymentOrderOut)
 async def create_payment_order(body: PaymentOrderCreate, request: Request,
                                idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
@@ -100,7 +107,7 @@ async def create_payment_order(body: PaymentOrderCreate, request: Request,
         await session.rollback()
         return problem(409, "Conflicto", "Solicitud concurrente con la misma referencia; reintentar")
     try:
-        provider = await st.registry.default(session, st.settings)
+        provider = await _provider_for_order(st, session, order)
         await services.ensure_checkout(session, provider, order, st.settings)
     except ProviderError as exc:
         _logger.warning("No se pudo crear el checkout de %s: %s", order.id, exc)
@@ -234,7 +241,7 @@ async def hosted_checkout_page(order_id: str, session: AsyncSession = Depends(ge
     if order.status in ("approved", "cancelled", "refunded"):
         return RedirectResponse(order.return_url, status_code=303)
     account = await session.get(PaymentAccount, order.payment_account_id)
-    public_key = secret(account.credentials_ref, "PUBLIC_KEY") if account else ""
+    public_key = (account.oauth_public_key or secret(account.credentials_ref, "PUBLIC_KEY")) if account else ""
     if not public_key:
         return HTMLResponse(
             _page("Checkout no disponible", "La pasarela de pago no está configurada para este comercio.", order.return_url),
@@ -302,7 +309,7 @@ async def hosted_checkout_process(order_id: str, request: Request, session: Asyn
         except (TypeError, ValueError):
             mp_payload["installments"] = 1
 
-    provider = await st.registry.default(session, st.settings)
+    provider = await _provider_for_order(st, session, order)
     if not hasattr(provider, "create_payment"):
         return JSONResponse({"detail": "La pasarela activa no soporta pagos directos con Bricks."}, status_code=501)
 
@@ -374,6 +381,12 @@ def _page(title: str, message: str, back_url: str | None, refresh: bool = False)
             f"margin:16px}}a{{color:#017E84;font-weight:600}}</style></head><body><main>"
             f"<h1 style=\"font-size:20px\">{html.escape(title)}</h1><p>{html.escape(message)}</p>{link}"
             f"</main></body></html>")
+
+
+@router.get("/", response_class=HTMLResponse, include_in_schema=False)
+async def landing_page():
+    """Portada comercial pública de SOFIA PAY."""
+    return HTMLResponse(LANDING_HTML)
 
 
 @router.get("/docs", response_class=HTMLResponse, include_in_schema=False)

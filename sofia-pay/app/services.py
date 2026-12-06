@@ -117,7 +117,12 @@ async def create_order(session: AsyncSession, consumer: ConsumerApp, idempotency
         raise ValidationProblem("El importe debe ser mayor que cero")
     _check_return_url(consumer, data.return_url)
 
-    account = await _default_account(session, settings)
+    if consumer.payment_account_id:
+        account = await session.get(PaymentAccount, consumer.payment_account_id)
+        if account is None:
+            account = await _default_account(session, settings)
+    else:
+        account = await _default_account(session, settings)
     expires_at = utcnow() + timedelta(minutes=data.expires_in_minutes)
     order = PaymentOrder(
         id=new_id("po"), consumer_app_id=consumer.id, consumer_order_ref=data.consumer_order_ref,
@@ -150,9 +155,10 @@ async def ensure_checkout(session: AsyncSession, provider: PaymentProviderInterf
     if attempt.checkout_url or order.status not in ("pending", "rejected"):
         return attempt
 
-    # Si la cuenta de Mercado Pago tiene PUBLIC_KEY configurada, usar Checkout Bricks hospedado en sofiapay.app
+    # Si la cuenta de Mercado Pago tiene PUBLIC_KEY (OAuth o env var), usar Checkout Bricks hospedado en sofiapay.app
     account = await session.get(PaymentAccount, order.payment_account_id)
-    if account and secret(account.credentials_ref, "PUBLIC_KEY"):
+    public_key = (account.oauth_public_key or secret(account.credentials_ref, "PUBLIC_KEY")) if account else ""
+    if account and public_key:
         # También creamos la preferencia para habilitar Dinero en cuenta (mercadoPago) dentro del Payment Brick
         if not attempt.provider_preference_id:
             try:
@@ -225,7 +231,9 @@ async def apply_transaction(session: AsyncSession, ptx: ProviderTransaction, set
         problems.append(f"importe {ptx.amount} ≠ {order.amount}")
     if ptx.currency != order.currency:
         problems.append(f"moneda {ptx.currency} ≠ {order.currency}")
-    if settings.MP_COLLECTOR_ID and ptx.collector_id != settings.MP_COLLECTOR_ID:
+    account = await session.get(PaymentAccount, order.payment_account_id)
+    expected_collector = (account.oauth_user_id if account and account.oauth_user_id else settings.MP_COLLECTOR_ID)
+    if expected_collector and ptx.collector_id != expected_collector:
         problems.append("cuenta receptora distinta")
 
     tx = (await session.execute(select(Transaction).where(

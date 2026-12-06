@@ -11,6 +11,7 @@ from app.api import router
 from app.config import Settings, get_settings, startup_problems
 from app.db import Database
 from app.models import ConsumerApp, PaymentAccount
+from app.oauth_mp import router as oauth_router
 from app.outbox import ProviderRegistry, mercadopago_factory, run_worker
 
 
@@ -26,9 +27,11 @@ def create_app(settings: Settings | None = None, db: Database | None = None, reg
     async def lifespan(app: FastAPI):
         async with db.sessionmaker() as session:
             refs = (await session.execute(select(PaymentAccount.credentials_ref).where(
-                PaymentAccount.environment == settings.MP_ENVIRONMENT))).scalars().all()
+                PaymentAccount.environment == settings.MP_ENVIRONMENT,
+                PaymentAccount.oauth_access_token_enc.is_(None)))).scalars().all()
             consumer_refs = (await session.execute(select(ConsumerApp.webhook_secret_ref).where(
-                ConsumerApp.is_active.is_(True)))).scalars().all()
+                ConsumerApp.is_active.is_(True),
+                ConsumerApp.webhook_secret_enc.is_(None)))).scalars().all()
         problems = startup_problems(settings, list(refs), list(consumer_refs))
         if problems:
             message = "Configuración insegura o incompleta: " + "; ".join(problems)
@@ -57,4 +60,5 @@ def create_app(settings: Settings | None = None, db: Database | None = None, reg
     app.state.registry = registry
     app.state.http = http
     app.include_router(router)
+    app.include_router(oauth_router)
     return app

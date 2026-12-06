@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     PENDING_POLL_AFTER_SECONDS: int = 600     # consultar a Mercado Pago órdenes pendientes sin webhook
     HTTP_TIMEOUT_SECONDS: float = 15.0
 
+    # OAuth multi-negocio de Mercado Pago y Consola Admin (opcionales: si están vacíos, se mantienen cerrados)
+    SOFIA_PAY_MASTER_KEY: str = ""
+    MP_OAUTH_CLIENT_ID: str = ""
+    MP_OAUTH_CLIENT_SECRET: str = ""
+    ADMIN_PASSWORD: str = ""
+
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
 
     @property
