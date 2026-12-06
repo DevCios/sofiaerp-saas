@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.api import router
 from app.config import Settings, get_settings, startup_problems
 from app.db import Database
+from app.merchant_portal import router as portal_router
 from app.models import ConsumerApp, PaymentAccount
 from app.oauth_mp import router as oauth_router
 from app.outbox import ProviderRegistry, mercadopago_factory, run_worker
@@ -61,4 +62,5 @@ def create_app(settings: Settings | None = None, db: Database | None = None, reg
     app.state.http = http
     app.include_router(router)
     app.include_router(oauth_router)
+    app.include_router(portal_router)
     return app

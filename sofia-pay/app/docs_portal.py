@@ -267,7 +267,7 @@ DOCS_HTML = """<!doctype html>
       </a>
       <div class="nav-actions">
         <a class="btn btn-light" href="/">Portada</a>
-        <a class="btn btn-light" href="/admin">Consola</a>
+        <a class="btn btn-light" href="/portal">Portal Clientes</a>
         <a class="btn btn-light" href="/openapi.json" target="_blank">openapi.json</a>
         <a class="btn btn-primary" href="/swagger" target="_blank">Swagger UI</a>
       </div>

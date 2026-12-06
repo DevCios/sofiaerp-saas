@@ -220,8 +220,8 @@ LANDING_HTML = """<!doctype html>
       </a>
       <div class="nav-links">
         <a class="nav-hide" href="/docs">Documentación API</a>
-        <a class="btn btn-outline" href="/admin">Consola</a>
-        <a class="btn btn-primary" href="/docs">Integrar ahora</a>
+        <a class="btn btn-outline" href="/portal/login">Iniciar sesión</a>
+        <a class="btn btn-primary" href="/portal/register">Crear cuenta gratis</a>
       </div>
     </nav>
   </header>
@@ -236,8 +236,8 @@ LANDING_HTML = """<!doctype html>
         y el dinero va <strong>directo a tu banco sin intermediarios</strong>.
       </p>
       <div class="hero-ctas">
-        <a class="btn btn-primary" href="/docs">Ver documentación API →</a>
-        <a class="btn btn-outline" href="/admin">Acceso Consola</a>
+        <a class="btn btn-primary" href="/portal/register">Crear cuenta de comercio →</a>
+        <a class="btn btn-outline" href="/docs">Ver documentación API</a>
       </div>
       <div class="hero-chips">
         <span class="chip">Visa / Mastercard</span>

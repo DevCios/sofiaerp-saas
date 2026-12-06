@@ -27,6 +27,7 @@ from app import services
 from app.config import Settings
 from app.crypto import CryptoError, encrypt_secret
 from app.db import utcnow
+from app.merchant_portal import current_merchant_id
 from app.models import ConsumerApp, PaymentAccount, PaymentOrder, PaymentProvider
 
 _logger = logging.getLogger("sofia.pay.oauth")
@@ -81,29 +82,32 @@ def _is_admin_authenticated(request: Request, settings: Settings) -> bool:
     return hmac.compare_digest(expected, sig)
 
 
-def _make_oauth_state(consumer_id: str, settings: Settings) -> str:
+def _make_oauth_state(consumer_id: str, dest: str, settings: Settings) -> str:
+    safe_dest = "portal" if dest == "portal" else "admin"
     ts = str(int(time.time()))
     nonce = secrets.token_hex(8)
-    body = f"{consumer_id}.{ts}.{nonce}"
+    body = f"{consumer_id}.{safe_dest}.{ts}.{nonce}"
     sig = _sign_token(body, _signing_key(settings))
     return f"{body}.{sig}"
 
 
-def _verify_oauth_state(state: str, settings: Settings) -> str | None:
+def _verify_oauth_state(state: str, settings: Settings) -> tuple[str, str] | None:
     parts = (state or "").split(".")
-    if len(parts) != 4:
+    if len(parts) != 5:
         return None
-    consumer_id, ts_str, nonce, sig = parts
+    consumer_id, dest, ts_str, nonce, sig = parts
+    if dest not in ("admin", "portal"):
+        return None
     try:
         ts = int(ts_str)
     except ValueError:
         return None
     if abs(int(time.time()) - ts) > STATE_TTL_SECONDS:
         return None
-    expected = _sign_token(f"{consumer_id}.{ts_str}.{nonce}", _signing_key(settings))
+    expected = _sign_token(f"{consumer_id}.{dest}.{ts_str}.{nonce}", _signing_key(settings))
     if not hmac.compare_digest(expected, sig):
         return None
-    return consumer_id
+    return consumer_id, dest
 
 
 def _admin_disabled_page() -> HTMLResponse:
@@ -467,20 +471,27 @@ async def admin_create_consumer(
 
 
 @router.get("/oauth/mercadopago/connect", include_in_schema=False)
-async def mp_oauth_connect(consumer_id: str, request: Request, session: AsyncSession = Depends(_get_session)):
+async def mp_oauth_connect(consumer_id: str, request: Request, next: str = "admin", session: AsyncSession = Depends(_get_session)):
     settings: Settings = _state(request).settings
-    if not _is_admin_authenticated(request, settings):
-        return RedirectResponse("/admin/login", status_code=303)
+    is_admin = _is_admin_authenticated(request, settings)
+    merchant_id = current_merchant_id(request, settings)
+    dest = "portal" if (next == "portal" or (merchant_id and not is_admin)) else "admin"
+    base_dest = "/portal" if dest == "portal" else "/admin"
+
+    if not is_admin and not merchant_id:
+        return RedirectResponse("/portal/login" if dest == "portal" else "/admin/login", status_code=303)
     if not settings.MP_OAUTH_CLIENT_ID.strip() or not settings.MP_OAUTH_CLIENT_SECRET.strip():
-        return RedirectResponse("/admin?msg=oauth_err&detail=Falta+MP_OAUTH_CLIENT_ID+o+MP_OAUTH_CLIENT_SECRET", status_code=303)
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail=Falta+MP_OAUTH_CLIENT_ID+o+MP_OAUTH_CLIENT_SECRET", status_code=303)
     if len(settings.SOFIA_PAY_MASTER_KEY.strip()) < 16:
-        return RedirectResponse("/admin?msg=oauth_err&detail=Falta+SOFIA_PAY_MASTER_KEY", status_code=303)
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail=Falta+SOFIA_PAY_MASTER_KEY", status_code=303)
 
     consumer = await session.get(ConsumerApp, consumer_id)
     if consumer is None:
-        return RedirectResponse("/admin?msg=oauth_err&detail=Negocio+no+encontrado", status_code=303)
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail=Negocio+no+encontrado", status_code=303)
+    if not is_admin and consumer.merchant_id != merchant_id:
+        return RedirectResponse("/portal?msg=oauth_err&detail=Sin+permiso+sobre+esta+pagina", status_code=303)
 
-    state = _make_oauth_state(consumer.id, settings)
+    state = _make_oauth_state(consumer.id, dest, settings)
     redirect_uri = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/oauth/mercadopago/callback"
     params = urlencode({
         "client_id": settings.MP_OAUTH_CLIENT_ID.strip(),
@@ -501,18 +512,20 @@ async def mp_oauth_callback(
     session: AsyncSession = Depends(_get_session),
 ):
     settings: Settings = _state(request).settings
-    if error:
-        return RedirectResponse(f"/admin?msg=oauth_err&detail={html.escape(error)}", status_code=303)
-    if not code or not state:
-        return RedirectResponse("/admin?msg=oauth_err&detail=Parametros+OAuth+incompletos", status_code=303)
+    verified = _verify_oauth_state(state or "", settings) if state else None
+    base_dest = "/portal" if (verified and verified[1] == "portal") else "/admin"
 
-    consumer_id = _verify_oauth_state(state, settings)
-    if not consumer_id:
-        return RedirectResponse("/admin?msg=oauth_err&detail=Estado+OAuth+invalido+o+expirado", status_code=303)
+    if error:
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail={html.escape(error)}", status_code=303)
+    if not code or not verified:
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail=Estado+OAuth+invalido+o+expirado", status_code=303)
+
+    consumer_id, dest = verified
+    base_dest = "/portal" if dest == "portal" else "/admin"
 
     consumer = await session.get(ConsumerApp, consumer_id)
     if consumer is None:
-        return RedirectResponse("/admin?msg=oauth_err&detail=Negocio+no+encontrado", status_code=303)
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail=Negocio+no+encontrado", status_code=303)
 
     redirect_uri = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/oauth/mercadopago/callback"
     http: httpx.AsyncClient = _state(request).http
@@ -530,11 +543,11 @@ async def mp_oauth_callback(
         )
     except httpx.HTTPError as exc:
         _logger.warning("Mercado Pago OAuth token exchange failed: %s", exc)
-        return RedirectResponse("/admin?msg=oauth_err&detail=Error+de+red+con+Mercado+Pago", status_code=303)
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail=Error+de+red+con+Mercado+Pago", status_code=303)
 
     if resp.status_code >= 400:
         _logger.warning("Mercado Pago OAuth HTTP %s: %s", resp.status_code, resp.text[:300])
-        return RedirectResponse(f"/admin?msg=oauth_err&detail=Mercado+Pago+rechazo+HTTP+{resp.status_code}", status_code=303)
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail=Mercado+Pago+rechazo+HTTP+{resp.status_code}", status_code=303)
 
     token_data = resp.json()
     access_token = str(token_data.get("access_token") or "").strip()
@@ -545,13 +558,13 @@ async def mp_oauth_callback(
     expires_in = int(token_data.get("expires_in") or 15552000)
 
     if not access_token:
-        return RedirectResponse("/admin?msg=oauth_err&detail=Respuesta+OAuth+sin+access_token", status_code=303)
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail=Respuesta+OAuth+sin+access_token", status_code=303)
 
     try:
         access_enc = encrypt_secret(access_token, settings.SOFIA_PAY_MASTER_KEY)
         refresh_enc = encrypt_secret(refresh_token, settings.SOFIA_PAY_MASTER_KEY) if refresh_token else None
     except CryptoError as exc:
-        return RedirectResponse(f"/admin?msg=oauth_err&detail={html.escape(str(exc))}", status_code=303)
+        return RedirectResponse(f"{base_dest}?msg=oauth_err&detail={html.escape(str(exc))}", status_code=303)
 
     mp_provider = (await session.execute(select(PaymentProvider).where(PaymentProvider.code == "mercadopago"))).scalar_one()
     env_val = "prod" if live_mode else "test"
@@ -579,11 +592,11 @@ async def mp_oauth_callback(
 
     await services.audit(
         session,
-        "admin",
+        f"merchant:{consumer.merchant_id}" if dest == "portal" and consumer.merchant_id else "admin",
         "oauth.mercadopago.connected",
         "consumer_app",
         consumer.id,
         after={"payment_account_id": account.id, "oauth_user_id": user_id, "live_mode": live_mode},
     )
     await session.commit()
-    return RedirectResponse(f"/admin?msg=oauth_ok&code={html.escape(consumer.code)}", status_code=303)
+    return RedirectResponse(f"{base_dest}?msg=oauth_ok&code={html.escape(consumer.code)}", status_code=303)

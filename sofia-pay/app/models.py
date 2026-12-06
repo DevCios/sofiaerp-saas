@@ -50,6 +50,16 @@ class PaymentAccount(Base):
     oauth_live_mode: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
+class Merchant(Base):
+    __tablename__ = "merchants"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    business_name: Mapped[str] = mapped_column(String(120))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class ConsumerApp(Base):
     __tablename__ = "consumer_apps"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
@@ -63,6 +73,9 @@ class ConsumerApp(Base):
     webhook_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     payment_account_id: Mapped[str | None] = mapped_column(
         ForeignKey("payment_accounts.id", name="fk_consumer_payment_account"), nullable=True
+    )
+    merchant_id: Mapped[str | None] = mapped_column(
+        ForeignKey("merchants.id", name="fk_consumer_merchant"), nullable=True, index=True
     )
     allowed_return_hosts: Mapped[list] = mapped_column(JSONType, default=list)
     scopes: Mapped[list] = mapped_column(JSONType, default=lambda: ["orders:write"])
