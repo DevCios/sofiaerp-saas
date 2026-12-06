@@ -880,7 +880,7 @@
                                 <img src="/wango_theme/static/src/img/mercadowanka_logo.png" 
                                      alt="Mercado Wanka" 
                                      class="img-fluid" 
-                                     style="max-height: 44px; width: auto; object-fit: contain;"
+                                     style="height: 54px; max-height: 54px; width: auto; object-fit: contain;"
                                      onerror="this.style.display='none'; var b = document.getElementById('wango_header_brand_fallback'); if(b) b.style.setProperty('display', 'flex', 'important');"/>
                                 <div id="wango_header_brand_fallback" class="d-none flex-column lh-1" style="display: none;">
                                     <span style="font-weight: 800; font-size: 1.15rem; color: #111827; letter-spacing: -0.03em;">
