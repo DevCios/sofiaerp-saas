@@ -67,6 +67,12 @@
                     color: #FFFFFF !important;
                     transform: none !important;
                 }
+                a.btn-primary,
+                .btn-primary *,
+                .btn-primary span,
+                .btn-primary i {
+                    color: #FFFFFF !important;
+                }
                 .btn-outline-primary {
                     color: #2563EB !important;
                     border-color: rgba(37, 99, 235, 0.35) !important;

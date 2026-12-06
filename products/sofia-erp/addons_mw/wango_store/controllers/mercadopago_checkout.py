@@ -384,6 +384,12 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
     # -------------------------------------------------------------------------
     def _confirm_order_from_sofia_pay(self, order, payment_order_id, provider_payment_id, paid_amount, paid_currency, payer_email=None):
         """Confirma de forma idempotente una orden tras verificación de SOFIA PAY."""
+        # Bloqueo por fila para serializar el webhook concurrente (POST /events) y el retorno del navegador (GET /return)
+        request.env.cr.execute("SELECT id FROM sale_order WHERE id = %s FOR UPDATE", (order.id,))
+        order.invalidate_recordset(['state', 'client_order_ref'])
+        if order.state not in ('draft', 'sent'):
+            return True
+
         ref_tag = f"MP-{provider_payment_id}" if provider_payment_id else f"SP-{payment_order_id}"
         already = request.env['sale.order'].sudo().search([('client_order_ref', '=', ref_tag)], limit=1)
         if already:
@@ -498,6 +504,10 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
                 raise
             except Exception as exc:
                 _logger.warning("Mercado Wanka SOFIA PAY return error (%s): %s", po_id, exc)
+                order.invalidate_recordset(['state'])
+                if order.state not in ('draft', 'sent'):
+                    self._reset_cart_session(order.id)
+                    return request.redirect('/shop/confirmation')
         return request.redirect('/shop/cart')
 
     @http.route('/shop/sofia-pay/events', type='http', auth='public', methods=['POST'], csrf=False, save_session=False)
