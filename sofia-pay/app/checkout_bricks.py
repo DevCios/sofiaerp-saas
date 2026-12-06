@@ -90,6 +90,8 @@ def render_checkout_page(
       margin: 0;
       padding: 0;
       min-height: 100%;
+      width: 100%;
+      overflow-x: hidden;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background: var(--sp-bg);
       color: var(--sp-ink);
@@ -120,12 +122,13 @@ def render_checkout_page(
       border-radius: 18px;
       overflow: hidden;
       display: grid;
-      grid-template-columns: 370px 1fr;
+      grid-template-columns: minmax(310px, 370px) minmax(0, 1fr);
       box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
     }}
 
     /* --- Columna izquierda: Resumen y Confianza --- */
     .sp-aside {{
+      min-width: 0;
       background: var(--sp-left);
       border-right: 1px solid var(--sp-border);
       padding: 34px 30px;
@@ -285,9 +288,21 @@ def render_checkout_page(
 
     /* --- Columna derecha: Formulario de pago --- */
     .sp-main {{
+      min-width: 0;
       padding: 34px 36px;
       display: flex;
       flex-direction: column;
+    }}
+    #cardPaymentBrick_container,
+    #otherPaymentBrick_container,
+    #statusScreenBrick_container {{
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+    }}
+    #cardPaymentBrick_container button[type="submit"],
+    #otherPaymentBrick_container button[type="submit"] {{
+      width: 100% !important;
     }}
     .sp-main-head {{
       display: flex;
@@ -464,23 +479,61 @@ def render_checkout_page(
       text-align: center;
     }}
 
-    /* Responsive móvil */
-    @media (max-width: 820px) {{
-      .sp-page {{ padding: 14px 12px 32px; align-items: flex-start; }}
-      .sp-shell {{ grid-template-columns: 1fr; border-radius: 14px; }}
+    /* Responsive tablet y móvil (100% fluido desde 320px) */
+    @media (max-width: 860px) {{
+      .sp-page {{ padding: 16px 14px 32px; align-items: flex-start; }}
+      .sp-shell {{ grid-template-columns: 1fr; border-radius: 14px; max-width: 560px; }}
       .sp-aside {{
         border-right: none;
         border-bottom: 1px solid var(--sp-border);
-        padding: 20px 18px;
-        gap: 16px;
+        padding: 18px 20px;
+        gap: 12px;
       }}
-      .sp-back {{ margin-bottom: 12px; }}
-      .sp-brand {{ margin-bottom: 14px; }}
-      .sp-total-amount {{ font-size: 28px; margin-bottom: 14px; }}
-      .sp-trust-list, .sp-brands-strip {{ display: none; }}
-      .sp-main {{ padding: 20px 18px 24px; }}
-      .sp-tiles {{ gap: 8px; }}
+      .sp-aside-top {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }}
+      .sp-back {{ margin-bottom: 0; order: 2; font-size: 12.5px; }}
+      .sp-brand {{ margin-bottom: 0; order: 1; }}
+      .sp-total-wrap {{
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--sp-border);
+      }}
+      .sp-total-label {{ margin: 0; font-size: 13px; }}
+      .sp-total-amount {{ font-size: 24px; margin: 0; }}
+      .sp-summary-box, .sp-trust-list, .sp-brands-strip {{ display: none; }}
+      .sp-main {{ padding: 20px 20px 24px; }}
+      .sp-main-head {{ margin-bottom: 14px; }}
+      .sp-tiles {{ gap: 8px; margin-bottom: 16px; }}
+    }}
+    @media (max-width: 520px) {{
+      .sp-page {{ padding: 0; background: var(--sp-surface); }}
+      .sp-shell {{
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        max-width: 100%;
+      }}
+      .sp-aside {{ padding: 14px 16px; }}
+      .sp-main {{ padding: 18px 16px 28px; }}
+      .sp-tile {{ padding: 10px 6px; min-height: 72px; }}
+      .sp-tile-title {{ font-size: 12px; }}
+      .sp-tile-sub {{ font-size: 10px; }}
       .sp-row {{ grid-template-columns: 1fr; gap: 0; }}
+      .sp-field input {{ font-size: 16px; padding: 12px; }}
+      .sp-btn-yape {{ font-size: 15px; padding: 14px 16px; }}
+    }}
+    @media (max-width: 380px) {{
+      .sp-tile-sub {{ display: none; }}
+      .sp-tile {{ min-height: 62px; }}
+      .sp-ssl-badge {{ display: none; }}
     }}
   </style>
 </head>
@@ -492,21 +545,23 @@ def render_checkout_page(
       <!-- Columna izquierda: Resumen de compra y respaldo SOFIA PAY -->
       <aside class="sp-aside">
         <div>
-          <a class="sp-back" href="{back_url}">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-            Volver a {merchant_name}
-          </a>
+          <div class="sp-aside-top">
+            <a class="sp-back" href="{back_url}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              Volver
+            </a>
 
-          <div class="sp-brand">
-            <svg width="32" height="36" viewBox="0 0 36 40" fill="none" aria-hidden="true">
-              <path d="M18 2L4 8V19C4 28.5 10.2 35.6 18 38C25.8 35.6 32 28.5 32 19V8L18 2Z" fill="#FFFFFF" stroke="#0B2545" stroke-width="2.6" stroke-linejoin="round"/>
-              <rect x="11.5" y="17.5" width="13" height="10.5" rx="2.5" fill="#2563EB"/>
-              <path d="M14 17.5V14.5C14 12.3 15.8 10.5 18 10.5C20.2 10.5 22 12.3 22 14.5V17.5" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
-              <path d="M15.2 22.8L17.1 24.7L21 20.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <div class="sp-wordmark">
-              <span class="sp-wordmark-main">SOFIA <span>PAY</span></span>
-              <span class="sp-wordmark-sub">PAGO SEGURO</span>
+            <div class="sp-brand">
+              <svg width="32" height="36" viewBox="0 0 36 40" fill="none" aria-hidden="true">
+                <path d="M18 2L4 8V19C4 28.5 10.2 35.6 18 38C25.8 35.6 32 28.5 32 19V8L18 2Z" fill="#FFFFFF" stroke="#0B2545" stroke-width="2.6" stroke-linejoin="round"/>
+                <rect x="11.5" y="17.5" width="13" height="10.5" rx="2.5" fill="#2563EB"/>
+                <path d="M14 17.5V14.5C14 12.3 15.8 10.5 18 10.5C20.2 10.5 22 12.3 22 14.5V17.5" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M15.2 22.8L17.1 24.7L21 20.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div class="sp-wordmark">
+                <span class="sp-wordmark-main">SOFIA <span>PAY</span></span>
+                <span class="sp-wordmark-sub">PAGO SEGURO</span>
+              </div>
             </div>
           </div>
 
@@ -516,8 +571,10 @@ def render_checkout_page(
             </span>
             Comercio verificado · {merchant_name}
           </div>
-          <p class="sp-total-label">Total a pagar</p>
-          <p class="sp-total-amount">{symbol} {amount_str}</p>
+          <div class="sp-total-wrap">
+            <p class="sp-total-label">{item_label}</p>
+            <p class="sp-total-amount">{symbol} {amount_str}</p>
+          </div>
 
           <div class="sp-summary-box">
             <div class="sp-summary-row">
