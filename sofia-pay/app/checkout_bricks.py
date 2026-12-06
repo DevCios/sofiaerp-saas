@@ -9,10 +9,21 @@ Layout fintech de 2 columnas estilo Stripe Checkout:
 """
 from __future__ import annotations
 
+import base64
 import html
 import json
+from functools import lru_cache
+from pathlib import Path
 
 from app.models import PaymentOrder
+
+
+@lru_cache(maxsize=1)
+def _yape_logo_data_uri() -> str:
+    path = Path(__file__).resolve().parent / "assets" / "yape_logo.png"
+    if not path.is_file():
+        return ""
+    return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
 
 
 def render_checkout_page(
@@ -36,6 +47,17 @@ def render_checkout_page(
     back_url = html.escape(order.return_url or "https://sofiaerp.com", quote=True)
     is_test = environment != "prod"
     payer_email_val = html.escape(order.payer_email or "", quote=True)
+    yape_uri = _yape_logo_data_uri()
+    yape_tile_icon = (
+        f'<img src="{yape_uri}" alt="Yape" width="32" height="32" style="width:32px;height:32px;border-radius:8px;display:block;object-fit:cover;">'
+        if yape_uri
+        else '<span class="sp-tile-icon sp-icon-yape" aria-hidden="true">Y</span>'
+    )
+    yape_mini_icon = (
+        f'<img src="{yape_uri}" alt="" width="24" height="24" style="width:24px;height:24px;border-radius:6px;flex-shrink:0;object-fit:cover;">'
+        if yape_uri
+        else ""
+    )
 
     config_json = json.dumps({
         "publicKey": public_key,
@@ -418,6 +440,9 @@ def render_checkout_page(
       color: #581C87;
       margin-bottom: 16px;
       line-height: 1.45;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }}
     .sp-row {{
       display: grid;
@@ -677,7 +702,7 @@ def render_checkout_page(
             </button>
 
             <button type="button" id="tile-yape" class="sp-tile sp-tile-yape" role="tab" aria-selected="false" aria-controls="panel-yape">
-              <span class="sp-tile-icon sp-icon-yape" aria-hidden="true">Y</span>
+              {yape_tile_icon}
               <span class="sp-tile-title">Yape</span>
               <span class="sp-tile-sub">Al instante</span>
             </button>
@@ -702,7 +727,8 @@ def render_checkout_page(
         <!-- 2. Yape directo en 2 campos -->
         <div id="panel-yape" class="sp-panel" role="tabpanel" aria-labelledby="tile-yape">
           <div class="sp-yape-tip">
-            Abre tu app <strong>Yape</strong> → Menú (☰) → <strong>Aprobar compras</strong> y copia el código de 6 dígitos.
+            {yape_mini_icon}
+            <span>Abre tu app <strong>Yape</strong> → Menú (☰) → <strong>Aprobar compras</strong> y copia el código de 6 dígitos.</span>
           </div>
           <form id="sp-yape-form" novalidate>
             <div class="sp-row">
