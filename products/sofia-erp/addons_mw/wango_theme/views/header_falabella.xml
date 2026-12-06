@@ -163,71 +163,197 @@
                 .o_wsale_product_page .breadcrumb,
                 .o_wsale_product_page .breadcrumb a { font-size: 0.8125rem !important; font-weight: 500 !important; }
 
-                /* Tarjeta unificada de Login / Registro / Recuperación (nested 16px/8px radii) */
+                /* ==========================================================
+                   AUTH FLOW (Mercado Libre / Amazon / eBay style)
+                   Zero-distraction header, pure white canvas, 2-column split
+                   ========================================================== */
+                body:has(.oe_login_form),
+                body:has(.oe_signup_form),
+                body:has(.oe_reset_password_form) {
+                    background-color: #FFFFFF !important;
+                }
+                /* Ocultar buscador, categorías, carrito, barra de ubicación y footer masivo en login/registro */
+                body:has(.oe_login_form) .falabella-header-wrapper .custom-menu-btn,
+                body:has(.oe_signup_form) .falabella-header-wrapper .custom-menu-btn,
+                body:has(.oe_reset_password_form) .falabella-header-wrapper .custom-menu-btn,
+                body:has(.oe_login_form) .falabella-header-wrapper form[action="/shop"],
+                body:has(.oe_signup_form) .falabella-header-wrapper form[action="/shop"],
+                body:has(.oe_reset_password_form) .falabella-header-wrapper form[action="/shop"],
+                body:has(.oe_login_form) .falabella-header-wrapper .falabella-mobile-loc-row,
+                body:has(.oe_signup_form) .falabella-header-wrapper .falabella-mobile-loc-row,
+                body:has(.oe_reset_password_form) .falabella-header-wrapper .falabella-mobile-loc-row,
+                body:has(.oe_login_form) .falabella-sub-header,
+                body:has(.oe_signup_form) .falabella-sub-header,
+                body:has(.oe_reset_password_form) .falabella-sub-header,
+                body:has(.oe_login_form) .falabella-header-wrapper .d-flex.align-items-center.gap-3,
+                body:has(.oe_signup_form) .falabella-header-wrapper .d-flex.align-items-center.gap-3,
+                body:has(.oe_reset_password_form) .falabella-header-wrapper .d-flex.align-items-center.gap-3,
+                body:has(.oe_login_form) footer,
+                body:has(.oe_signup_form) footer,
+                body:has(.oe_reset_password_form) footer {
+                    display: none !important;
+                }
+                body:has(.oe_login_form) .falabella-header-wrapper,
+                body:has(.oe_signup_form) .falabella-header-wrapper,
+                body:has(.oe_reset_password_form) .falabella-header-wrapper {
+                    border-bottom: 1px solid #E5E7EB !important;
+                    box-shadow: none !important;
+                }
                 main:has(.oe_login_form),
                 main:has(.oe_signup_form),
                 main:has(.oe_reset_password_form) {
-                    background-color: var(--mw-canvas) !important;
-                    padding: 40px 16px !important;
+                    background-color: #FFFFFF !important;
+                    min-height: calc(100vh - 76px) !important;
+                    display: flex !important;
+                    flex-direction: column !important;
+                    justify-content: space-between !important;
+                    padding: 48px 20px 24px !important;
                 }
+                .mw-auth-split {
+                    width: 100%;
+                    max-width: 920px;
+                    margin: 0 auto;
+                    display: grid;
+                    grid-template-columns: 1fr 430px;
+                    gap: 56px;
+                    align-items: start;
+                }
+                .mw-auth-left {
+                    padding-top: 12px;
+                }
+                .mw-auth-left h1 {
+                    font-size: 1.75rem !important;
+                    font-weight: 600 !important;
+                    line-height: 1.2 !important;
+                    letter-spacing: -0.025em !important;
+                    color: #0F172A !important;
+                    margin: 0 0 12px !important;
+                }
+                .mw-auth-left p {
+                    font-size: 0.9375rem !important;
+                    line-height: 1.55 !important;
+                    color: #475569 !important;
+                    margin: 0 0 28px !important;
+                    max-width: 380px;
+                }
+                .mw-auth-help-card {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                    padding: 13px 16px;
+                    border: 1px solid #E2E8F0;
+                    border-radius: 10px;
+                    background: #FFFFFF;
+                    color: #0F172A !important;
+                    text-decoration: none !important;
+                    font-size: 0.875rem;
+                    font-weight: 500;
+                    max-width: 340px;
+                    margin-bottom: 12px;
+                    transition: border-color 150ms ease, background-color 150ms ease;
+                }
+                .mw-auth-help-card:hover {
+                    border-color: #CBD5E1;
+                    background: #F8FAFC;
+                }
+                .mw-auth-biz-link {
+                    display: inline-block;
+                    font-size: 0.875rem;
+                    font-weight: 500;
+                    color: #2563EB !important;
+                    text-decoration: none !important;
+                    margin-top: 8px;
+                }
+                .mw-auth-biz-link:hover { text-decoration: underline !important; }
+                .mw-auth-legal-footer {
+                    width: 100%;
+                    max-width: 920px;
+                    margin: 48px auto 0;
+                    padding-top: 18px;
+                    border-top: 1px solid #F1F5F9;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    flex-wrap: wrap;
+                    gap: 12px;
+                    font-size: 0.78rem;
+                    color: #64748B;
+                }
+                .mw-auth-legal-footer a {
+                    color: #475569 !important;
+                    text-decoration: none !important;
+                    margin-right: 14px;
+                }
+                .mw-auth-legal-footer a:hover { color: #2563EB !important; text-decoration: underline !important; }
                 form.oe_login_form,
                 form.oe_signup_form,
                 form.oe_reset_password_form {
-                    max-width: 400px !important;
+                    width: 100% !important;
+                    max-width: 430px !important;
                     margin: 0 auto !important;
                     background: #FFFFFF !important;
-                    border: 1px solid var(--mw-hairline) !important;
-                    border-radius: 16px !important;
+                    border: 1px solid #E2E8F0 !important;
+                    border-radius: 14px !important;
                     padding: 32px !important;
-                    box-shadow: 0 2px 8px rgba(17, 24, 39, 0.04) !important;
+                    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04) !important;
                 }
-                form.oe_login_form::before {
-                    content: "Inicia sesión en Mercado Wanka";
-                    display: block;
-                    font-size: 1.125rem;
-                    font-weight: 600;
-                    color: #111827;
-                    letter-spacing: -0.015em;
-                    margin-bottom: 20px;
-                    text-align: left;
-                }
+                form.oe_login_form::before,
                 form.oe_signup_form::before {
-                    content: "Crea tu cuenta en Mercado Wanka";
-                    display: block;
-                    font-size: 1.125rem;
-                    font-weight: 600;
-                    color: #111827;
-                    letter-spacing: -0.015em;
-                    margin-bottom: 20px;
-                    text-align: left;
+                    display: none !important;
+                    content: none !important;
                 }
                 form.oe_login_form label,
                 form.oe_signup_form label,
                 form.oe_reset_password_form label {
-                    font-size: 0.8125rem !important;
+                    font-size: 0.84rem !important;
                     font-weight: 500 !important;
-                    color: #374151 !important;
+                    color: #334155 !important;
                     margin-bottom: 6px !important;
                 }
                 form.oe_login_form .form-control,
                 form.oe_signup_form .form-control,
                 form.oe_reset_password_form .form-control {
-                    height: 40px !important;
-                    font-size: 0.875rem !important;
-                    border-radius: 8px !important;
-                    border: 1px solid rgba(17, 24, 39, 0.16) !important;
+                    height: 44px !important;
+                    font-size: 0.92rem !important;
+                    border-radius: 9px !important;
+                    border: 1px solid #CBD5E1 !important;
+                    padding: 0 13px !important;
+                }
+                form.oe_login_form .form-control:focus,
+                form.oe_signup_form .form-control:focus,
+                form.oe_reset_password_form .form-control:focus {
+                    border-color: #2563EB !important;
+                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
                 }
                 form.oe_login_form button.btn-primary,
                 form.oe_signup_form button.btn-primary,
                 form.oe_reset_password_form button.btn-primary {
-                    height: 40px !important;
-                    font-size: 0.875rem !important;
+                    height: 44px !important;
+                    font-size: 0.93rem !important;
+                    font-weight: 600 !important;
+                    border-radius: 9px !important;
+                }
+                form.oe_login_form .o_passkey_login_btn,
+                form.oe_login_form button.btn-secondary,
+                form.oe_login_form a.btn-secondary {
+                    height: 44px !important;
+                    border-radius: 9px !important;
+                    border: 1px solid #CBD5E1 !important;
+                    background: #FFFFFF !important;
+                    color: #0F172A !important;
+                    font-weight: 500 !important;
+                }
+                form.oe_login_form .o_passkey_login_btn:hover,
+                form.oe_login_form button.btn-secondary:hover {
+                    background: #F8FAFC !important;
+                    border-color: #94A3B8 !important;
                 }
                 form.oe_login_form a,
                 form.oe_signup_form a,
                 form.oe_reset_password_form a {
                     color: #2563EB !important;
-                    font-size: 0.8125rem !important;
+                    font-size: 0.84rem !important;
                     font-weight: 500 !important;
                     text-decoration: none !important;
                 }
@@ -236,10 +362,84 @@
                     color: #1D4ED8 !important;
                     text-decoration: underline !important;
                 }
+                @media (max-width: 860px) {
+                    main:has(.oe_login_form),
+                    main:has(.oe_signup_form),
+                    main:has(.oe_reset_password_form) {
+                        padding: 24px 16px 20px !important;
+                    }
+                    .mw-auth-split {
+                        grid-template-columns: 1fr;
+                        gap: 20px;
+                    }
+                    .mw-auth-left { padding-top: 0; text-align: center; }
+                    .mw-auth-left p { margin: 0 auto 16px !important; }
+                    .mw-auth-help-card { display: none; }
+                    form.oe_login_form,
+                    form.oe_signup_form,
+                    form.oe_reset_password_form {
+                        padding: 24px 20px !important;
+                    }
+                }
                 .page-item.active .page-link { background-color: #2563EB !important; border-color: #2563EB !important; color: #FFFFFF !important; }
                 .page-link { color: #2563EB !important; font-size: 0.8125rem !important; }
                 ]]>
             </style>
+            <script type="text/javascript">
+                <![CDATA[
+                document.addEventListener('DOMContentLoaded', function() {
+                    var form = document.querySelector('form.oe_login_form, form.oe_signup_form, form.oe_reset_password_form');
+                    if (!form || document.querySelector('.mw-auth-split')) return;
+                    var isSignup = form.classList.contains('oe_signup_form');
+                    var isReset = form.classList.contains('oe_reset_password_form');
+                    var title = isSignup
+                        ? 'Crea tu cuenta en Mercado Wanka'
+                        : (isReset ? 'Recupera el acceso a tu cuenta' : 'Ingresa tu correo para iniciar sesión');
+                    var sub = isSignup
+                        ? 'Compra en tiendas verificadas del Valle del Mantaro con pago protegido y boleta SUNAT.'
+                        : (isReset
+                            ? 'Te enviaremos un enlace seguro a tu correo electrónico para restablecer tu contraseña.'
+                            : 'Compra protegido con SOFIA PAY, rastrea tus envíos y guarda tus direcciones favoritas.');
+
+                    var split = document.createElement('div');
+                    split.className = 'mw-auth-split';
+
+                    var left = document.createElement('div');
+                    left.className = 'mw-auth-left';
+                    left.innerHTML =
+                        '<h1>' + title + '</h1>' +
+                        '<p>' + sub + '</p>' +
+                        '<a class="mw-auth-help-card" href="/contactus">' +
+                            '<span><i class="fa fa-shield me-2" style="color:#059669;"></i>Tengo un problema de seguridad</span>' +
+                            '<i class="fa fa-angle-right" style="color:#64748B;"></i>' +
+                        '</a>' +
+                        '<a class="mw-auth-biz-link" href="/vende-en-mercado-wanka">¿Vendes en Mercado Wanka? Crea tu tienda gratis →</a>';
+
+                    var right = document.createElement('div');
+                    right.className = 'mw-auth-right';
+
+                    var parent = form.parentNode;
+                    parent.insertBefore(split, form);
+                    right.appendChild(form);
+                    split.appendChild(left);
+                    split.appendChild(right);
+
+                    var mainEl = document.querySelector('main');
+                    if (mainEl && !document.querySelector('.mw-auth-legal-footer')) {
+                        var foot = document.createElement('div');
+                        foot.className = 'mw-auth-legal-footer';
+                        foot.innerHTML =
+                            '<div>' +
+                                '<a href="/privacy">Cómo cuidamos tu privacidad</a>' +
+                                '<a href="/terms">Términos y condiciones</a>' +
+                                '<a href="/libro-de-reclamaciones">Libro de Reclamaciones</a>' +
+                            '</div>' +
+                            '<div>© Mercado Wanka · Pagos protegidos por SOFIA PAY</div>';
+                        mainEl.appendChild(foot);
+                    }
+                });
+                ]]>
+            </script>
         </xpath>
         <xpath expr="//header" position="replace">
             <header id="top" data-anchor="true" data-name="Header" class="falabella-header-wrapper bg-white border-bottom o_header_standard">
