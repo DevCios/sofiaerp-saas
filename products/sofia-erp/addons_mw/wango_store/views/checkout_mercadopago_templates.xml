@@ -6,38 +6,68 @@
             <t t-if="request and request.httprequest and request.httprequest.path.rstrip('/') == '/shop/cart'">
             <t t-set="mw_order" t-value="website.sale_get_order()"/>
             <style>
-                /* === MERCADO WANKA: REDISENO PROFESIONAL DEL CARRITO (/shop/cart) === */
+                /* === MERCADO WANKA: CARRITO COMPACTO SIN ESPACIOS MUERTOS (/shop/cart) === */
                 main,
                 main #wrap,
                 main #wrap.oe_website_sale,
                 main .oe_website_sale {
-                    background-color: #f8fafc !important;
+                    background-color: #F7F7F5 !important;
                 }
                 main #wrap,
                 main #wrap.oe_website_sale,
                 main .oe_website_sale {
-                    min-height: auto !important;
+                    min-height: 0 !important;
                     flex-grow: 0 !important;
-                    padding-bottom: 24px !important;
+                    padding-top: 12px !important;
+                    padding-bottom: 8px !important;
+                    margin-bottom: 0 !important;
                 }
-                /* Alinear tarjetas superiores sin estirar vacio el Resumen de la orden */
+                #wrap .oe_website_sale > .container,
+                #wrap > .container {
+                    padding-top: 4px !important;
+                    padding-bottom: 4px !important;
+                    margin-bottom: 0 !important;
+                }
+                /* Ocultar barra redundante "Orden > Dirección > Pago" (aquí se paga en 1 solo paso) */
+                #wrap .o_wizard,
+                #wrap .o_wsale_checkout_steps {
+                    display: none !important;
+                }
+                /* Alinear tarjetas superiores sin huecos vacíos */
                 #wrap .oe_website_sale .row,
                 #wrap .row:has(.oe_cart) {
                     align-items: flex-start !important;
+                    margin-bottom: 0 !important;
+                    --bs-gutter-y: 12px !important;
                 }
-                /* Estilizar las tarjetas nativas de Odoo 20 en el carrito */
                 #wrap .oe_cart,
                 #wrap #o_cart_summary,
                 #wrap .o_total_card {
-                    background: #ffffff !important;
-                    border: 1px solid #e2e8f0 !important;
-                    border-radius: 16px !important;
-                    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04) !important;
-                    min-height: auto !important;
+                    background: #FFFFFF !important;
+                    border: 1px solid rgba(17, 24, 39, 0.08) !important;
+                    border-radius: 12px !important;
+                    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04) !important;
+                    min-height: 0 !important;
                     height: auto !important;
+                    margin-bottom: 0 !important;
                 }
                 #wrap .oe_cart {
-                    padding: 24px !important;
+                    padding: 16px 20px !important;
+                }
+                #wrap .oe_cart .o_cart_product {
+                    padding-top: 8px !important;
+                    padding-bottom: 8px !important;
+                }
+                #wrap #o_cart_summary,
+                #wrap .o_total_card,
+                #wrap .o_total_card .card-body {
+                    padding: 14px 18px !important;
+                }
+                #wrap .o_cart_summary_sticky,
+                #wrap .mb-5,
+                #wrap .pb-5 {
+                    margin-bottom: 8px !important;
+                    padding-bottom: 8px !important;
                 }
                 /* Ocultar el CTA nativo competidor de Odoo en el resumen para dejar un único botón de pago Mercado Pago */
                 #o_cart_summary a[name="website_sale_main_button"],
@@ -78,16 +108,16 @@
 
                 /* Tarjeta principal Checkout Express */
                 .mw-express-card {
-                    background: #ffffff;
-                    border: 1px solid #e2e8f0;
-                    border-radius: 18px;
-                    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+                    background: #FFFFFF;
+                    border: 1px solid rgba(17, 24, 39, 0.08);
+                    border-radius: 12px;
+                    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
                     overflow: hidden;
                 }
                 .mw-express-header {
-                    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
-                    border-bottom: 1px solid #e2e8f0;
-                    padding: 18px 24px;
+                    background: #FFFFFF;
+                    border-bottom: 1px solid rgba(17, 24, 39, 0.08);
+                    padding: 14px 20px;
                 }
                 .mw-delivery-option {
                     position: relative;
@@ -163,28 +193,26 @@
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    gap: 10px;
+                    gap: 8px;
                     width: 100%;
-                    min-height: 54px;
-                    padding: 13px 22px;
+                    min-height: 46px;
+                    padding: 10px 20px;
                     border: none;
-                    border-radius: 12px;
-                    background: linear-gradient(135deg, #009ee3 0%, #0077b6 100%);
-                    color: #ffffff !important;
-                    font-weight: 700;
-                    font-size: 1.02rem;
-                    letter-spacing: -0.01em;
-                    box-shadow: 0 6px 18px rgba(0, 158, 227, 0.28);
-                    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+                    border-radius: 8px;
+                    background: #2563EB;
+                    color: #FFFFFF !important;
+                    font-weight: 600;
+                    font-size: 0.9375rem;
+                    font-variant-numeric: tabular-nums;
+                    box-shadow: none;
+                    transition: background-color 150ms ease;
                     cursor: pointer;
                 }
                 .mw-btn-pay-mp:hover {
-                    transform: translateY(-1px);
-                    box-shadow: 0 8px 22px rgba(0, 158, 227, 0.36);
-                    filter: brightness(1.03);
+                    background: #1D4ED8;
                 }
                 .mw-btn-pay-mp:active {
-                    transform: translateY(0);
+                    background: #1E40AF;
                 }
 
                 .mw-pay-pill {
@@ -227,7 +255,7 @@
                 }
             </style>
 
-            <div class="container pb-5 pt-2" id="mw_cart_express_wrapper" t-if="mw_order and mw_order.order_line">
+            <div class="container pb-4 pt-1" id="mw_cart_express_wrapper" style="margin-top: 4px;" t-if="mw_order and mw_order.order_line">
                 <t t-if="request.params.get('error') == 'mp_not_configured'">
                     <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" style="border-radius: 12px; font-size: 0.9rem;">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -257,14 +285,14 @@
                     </div>
 
                     <!-- Body -->
-                    <div class="p-4">
-                        <div class="row g-4 align-items-stretch">
+                    <div class="p-3 p-md-4">
+                        <div class="row g-3 align-items-stretch">
                             <!-- Columna Izquierda: Entrega + CTA Pago -->
                             <div class="col-lg-7 d-flex flex-column justify-content-between">
                                 <form action="/shop/mercadopago/set_delivery" method="post" id="mw_express_checkout_form">
                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                    <div class="fw-bold mb-2" style="font-size: 0.85rem; color: #475569; text-transform: uppercase; letter-spacing: 0.04em;">
-                                        1. ¿Cómo deseas recibir tu pedido?
+                                    <div class="fw-semibold mb-2" style="font-size: 0.875rem; color: #1F2937;">
+                                        1. Cómo deseas recibir tu pedido
                                     </div>
                                     <div class="row g-2 mb-3">
                                         <div class="col-md-4">
@@ -356,7 +384,7 @@
                             <!-- Columna Derecha: Garantías y Confianza -->
                             <div class="col-lg-5">
                                 <div class="mw-trust-panel d-flex flex-column justify-content-between gap-3">
-                                    <div class="fw-bold" style="font-size: 0.85rem; color: #0f172a; text-transform: uppercase; letter-spacing: 0.04em;">
+                                    <div class="fw-semibold" style="font-size: 0.875rem; color: #111827;">
                                         Tu compra está respaldada
                                     </div>
                                     <div class="d-flex flex-column gap-3">
