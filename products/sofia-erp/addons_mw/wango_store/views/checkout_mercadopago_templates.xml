@@ -17,16 +17,36 @@
                 main #wrap.oe_website_sale,
                 main .oe_website_sale {
                     min-height: 0 !important;
-                    flex-grow: 0 !important;
+                    height: auto !important;
+                    flex: 0 0 auto !important;
                     padding-top: 12px !important;
-                    padding-bottom: 8px !important;
+                    padding-bottom: 0 !important;
                     margin-bottom: 0 !important;
                 }
-                #wrap .oe_website_sale > .container,
-                #wrap > .container {
-                    padding-top: 4px !important;
-                    padding-bottom: 4px !important;
+                #wrap .oe_website_sale,
+                #wrap .container,
+                #wrap .row,
+                #wrap .col-12,
+                #wrap .col-lg-7,
+                #wrap .col-lg-5,
+                #wrap .col-lg-8,
+                #wrap .col-lg-4,
+                #wrap .oe_structure {
+                    padding-bottom: 0 !important;
                     margin-bottom: 0 !important;
+                    min-height: 0 !important;
+                }
+                #wrap .oe_structure:empty {
+                    display: none !important;
+                }
+                #mw_cart_express_wrapper {
+                    margin-top: 16px !important;
+                    padding-top: 0 !important;
+                    padding-bottom: 24px !important;
+                }
+                #wrap .oe_cart a,
+                #wrap #o_cart_summary a {
+                    color: #2563EB !important;
                 }
                 /* Ocultar barra redundante "Orden > Dirección > Pago" (aquí se paga en 1 solo paso) */
                 #wrap .o_wizard,
