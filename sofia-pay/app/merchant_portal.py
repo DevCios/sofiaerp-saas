@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import services
+from app.brand import sofia_pay_logo_html
 from app.config import Settings
 from app.crypto import encrypt_secret
 from app.models import ConsumerApp, Merchant, PaymentAccount, PaymentOrder
@@ -137,7 +138,7 @@ def _auth_card(title: str, subtitle: str, form_html: str, footer_html: str, erro
       button:hover{{background:#1D4ED8}} .err{{background:#FEF2F2;border:1px solid #FECACA;color:#DC2626;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:14px}}
       .foot{{margin-top:18px;text-align:center;font-size:13px;color:#64748B}} .foot a{{color:#2563EB;font-weight:600;text-decoration:none}}
     </style></head><body><div class="card">
-      <a class="brand" href="/">SOFIA <span>PAY</span></a>
+      <a class="brand" href="/">{sofia_pay_logo_html(40)}</a>
       <h1>{html.escape(title)}</h1>
       <p>{html.escape(subtitle)}</p>
       {err_html}
@@ -471,7 +472,7 @@ async def portal_dashboard(request: Request, session: AsyncSession = Depends(_ge
 </head>
 <body>
   <header>
-    <a class="brand" href="/portal">SOFIA <span>PAY</span> · {html.escape(merchant.business_name)}</a>
+    <a class="brand" href="/portal" style="display:inline-flex;align-items:center;gap:12px;">{sofia_pay_logo_html(34)} <span style="font-size:14px;font-weight:600;color:#475569;border-left:1px solid #E2E8F0;padding-left:12px;">{html.escape(merchant.business_name)}</span></a>
     <div class="nav-r">
       <a class="nav-link" href="/docs">Documentación API</a>
       <span class="sub">{html.escape(merchant.email)}</span>

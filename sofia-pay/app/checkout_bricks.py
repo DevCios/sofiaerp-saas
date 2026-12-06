@@ -15,6 +15,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from app.brand import sofia_pay_logo_html
 from app.models import PaymentOrder
 
 
@@ -632,16 +633,7 @@ def render_checkout_page(
             </a>
 
             <div class="sp-brand">
-              <svg width="32" height="36" viewBox="0 0 36 40" fill="none" aria-hidden="true">
-                <path d="M18 2L4 8V19C4 28.5 10.2 35.6 18 38C25.8 35.6 32 28.5 32 19V8L18 2Z" fill="#FFFFFF" stroke="#0B2545" stroke-width="2.6" stroke-linejoin="round"/>
-                <rect x="11.5" y="17.5" width="13" height="10.5" rx="2.5" fill="#2563EB"/>
-                <path d="M14 17.5V14.5C14 12.3 15.8 10.5 18 10.5C20.2 10.5 22 12.3 22 14.5V17.5" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
-                <path d="M15.2 22.8L17.1 24.7L21 20.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <div class="sp-wordmark">
-                <span class="sp-wordmark-main">SOFIA <span>PAY</span></span>
-                <span class="sp-wordmark-sub">PAGO SEGURO</span>
-              </div>
+              {sofia_pay_logo_html(38)}
             </div>
           </div>
 

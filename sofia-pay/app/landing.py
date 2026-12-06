@@ -1,7 +1,9 @@
 """Portada comercial pública de SOFIA PAY (https://sofiapay.app/)."""
 from __future__ import annotations
 
-LANDING_HTML = """<!doctype html>
+from app.brand import sofia_pay_logo_html
+
+_LANDING_TEMPLATE = """<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -207,16 +209,7 @@ LANDING_HTML = """<!doctype html>
   <header>
     <nav class="nav">
       <a class="brand" href="/">
-        <svg width="30" height="34" viewBox="0 0 36 40" fill="none" aria-hidden="true">
-          <path d="M18 2L4 8V19C4 28.5 10.2 35.6 18 38C25.8 35.6 32 28.5 32 19V8L18 2Z" fill="#FFFFFF" stroke="#0B2545" stroke-width="2.6" stroke-linejoin="round"/>
-          <rect x="11.5" y="17.5" width="13" height="10.5" rx="2.5" fill="#2563EB"/>
-          <path d="M14 17.5V14.5C14 12.3 15.8 10.5 18 10.5C20.2 10.5 22 12.3 22 14.5V17.5" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
-          <path d="M15.2 22.8L17.1 24.7L21 20.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div class="wordmark">
-          <span class="wordmark-main">SOFIA <span>PAY</span></span>
-          <span class="wordmark-sub">PAGO SEGURO</span>
-        </div>
+        __SOFIA_PAY_LOGO__
       </a>
       <div class="nav-links">
         <a class="nav-hide" href="/docs">Documentación API</a>
@@ -295,3 +288,5 @@ LANDING_HTML = """<!doctype html>
   </footer>
 </body>
 </html>"""
+
+LANDING_HTML = _LANDING_TEMPLATE.replace("__SOFIA_PAY_LOGO__", sofia_pay_logo_html(38))

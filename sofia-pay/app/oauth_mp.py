@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import services
+from app.brand import sofia_pay_logo_html
 from app.config import Settings
 from app.crypto import CryptoError, encrypt_secret
 from app.db import utcnow
@@ -135,7 +136,8 @@ def _login_page(error: str = "") -> HTMLResponse:
       button{{width:100%;padding:12px;border:none;border-radius:10px;background:#2563EB;color:#fff;font-size:14.5px;font-weight:600;cursor:pointer}}
       button:hover{{background:#1D4ED8}} .err{{background:#FEF2F2;border:1px solid #FECACA;color:#DC2626;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:14px}}
     </style></head><body><div class="card">
-      <h1>SOFIA <span style="color:#2563EB">PAY</span> · Consola</h1>
+      <a href="/" style="display:inline-block;margin-bottom:16px">{sofia_pay_logo_html(40)}</a>
+      <h1>Consola Administrativa</h1>
       <p>Ingresa tu contraseña de administrador para gestionar negocios y cuentas OAuth.</p>
       {err_html}
       <form method="post" action="/admin/login">
@@ -321,7 +323,7 @@ async def admin_dashboard(request: Request, session: AsyncSession = Depends(_get
 </head>
 <body>
   <header>
-    <a class="brand" href="/admin">SOFIA <span>PAY</span> · Consola</a>
+    <a class="brand" href="/admin" style="display:inline-flex;align-items:center;gap:12px;">{sofia_pay_logo_html(34)} <span style="font-size:14px;font-weight:600;color:#475569;border-left:1px solid #E2E8F0;padding-left:12px;">Consola Admin</span></a>
     <div class="nav-actions">
       <a class="nav-link" href="/">Portada</a>
       <a class="nav-link" href="/docs">Docs API</a>
