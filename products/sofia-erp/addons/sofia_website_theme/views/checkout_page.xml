@@ -647,6 +647,16 @@
                                             Continuar a la finalización de la compra &gt;
                                         </button>
 
+                                        <!-- Sello oficial SOFIA PAY · Pago Seguro -->
+                                        <div class="d-flex flex-column align-items-center justify-content-center mt-3 pt-2 border-top">
+                                            <img src="/sofia_website_theme/static/src/img/sofia_pay_logo.jpg"
+                                                 alt="SOFIA PAY — Pago Seguro"
+                                                 style="height: 32px; width: auto; object-fit: contain; border-radius: 6px;"/>
+                                            <span class="text-muted mt-1" style="font-size: 0.72rem;">
+                                                Pago procesado con cifrado SSL vía SOFIA PAY · Yape, Plin y Tarjetas
+                                            </span>
+                                        </div>
+
                                         <div class="text-center mt-3">
                                             <a href="javascript:void(0)" class="text-muted small text-decoration-none" id="btnBackToStep1">
                                                 &lt; Volver a configurar el plan
