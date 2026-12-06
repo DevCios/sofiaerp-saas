@@ -26,6 +26,9 @@
                     --mw-canvas: #F7F7F5;
                     --mw-hairline: rgba(17, 24, 39, 0.08);
                 }
+                html {
+                    font-size: 105% !important;
+                }
                 html, body, #wrapwrap {
                     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
                     font-weight: 400 !important;
