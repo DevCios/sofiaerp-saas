@@ -129,9 +129,8 @@ def _auth_card(title: str, subtitle: str, form_html: str, footer_html: str, erro
     <style>
       body{{font-family:'Inter',system-ui,sans-serif;background:#F1F5F9;color:#0F172A;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}}
       .card{{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:32px;width:100%;max-width:420px;box-shadow:0 10px 28px -12px rgba(15,23,42,.12)}}
-      .brand{{display:inline-flex;align-items:center;gap:8px;text-decoration:none;margin-bottom:18px;font-size:19px;font-weight:700;color:#0B2545}}
-      .brand span{{color:#2563EB}}
-      h1{{font-size:20px;margin:0 0 6px;color:#0B2545}} p{{font-size:13.5px;color:#64748B;margin:0 0 20px;line-height:1.5}}
+      .brand{{display:flex;justify-content:center;align-items:center;text-decoration:none;margin:0 auto 20px;}}
+      h1{{font-size:20px;margin:0 0 6px;color:#0B2545;text-align:center}} p{{font-size:13.5px;color:#64748B;margin:0 0 22px;line-height:1.5;text-align:center}}
       label{{display:block;font-size:13px;font-weight:500;margin-bottom:5px;color:#334155}}
       input{{width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;margin-bottom:14px;font-family:inherit}}
       button{{width:100%;padding:12px;border:none;border-radius:10px;background:#2563EB;color:#fff;font-size:14.5px;font-weight:600;cursor:pointer}}

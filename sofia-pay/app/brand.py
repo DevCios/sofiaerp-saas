@@ -14,11 +14,12 @@ def sofia_pay_logo_data_uri() -> str:
     return "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
 
 
-def sofia_pay_logo_html(height: int = 38) -> str:
+def sofia_pay_logo_html(height: int = 42) -> str:
+    scaled = max(24, round(height * 1.1))
     uri = sofia_pay_logo_data_uri()
     if uri:
         return (
             f'<img src="{uri}" alt="SOFIA PAY · Pago Seguro" '
-            f'style="height:{height}px;width:auto;display:block;object-fit:contain;mix-blend-mode:multiply;">'
+            f'style="height:{scaled}px;width:auto;display:block;object-fit:contain;mix-blend-mode:multiply;">'
         )
-    return '<span style="font-size:19px;font-weight:700;color:#0B2545;">SOFIA <span style="color:#2563EB;">PAY</span></span>'
+    return '<span style="font-size:21px;font-weight:700;color:#0B2545;">SOFIA <span style="color:#2563EB;">PAY</span></span>'

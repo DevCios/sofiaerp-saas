@@ -130,13 +130,13 @@ def _login_page(error: str = "") -> HTMLResponse:
     <style>
       body{{font-family:'Inter',system-ui,sans-serif;background:#F1F5F9;color:#0F172A;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}}
       .card{{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:32px;width:100%;max-width:400px;box-shadow:0 8px 24px -10px rgba(15,23,42,.1)}}
-      h1{{font-size:20px;margin:0 0 6px;color:#0B2545}} p{{font-size:13.5px;color:#64748B;margin:0 0 22px}}
+      h1{{font-size:20px;margin:0 0 6px;color:#0B2545;text-align:center}} p{{font-size:13.5px;color:#64748B;margin:0 0 22px;text-align:center}}
       label{{display:block;font-size:13px;font-weight:500;margin-bottom:6px;color:#334155}}
       input{{width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;margin-bottom:16px}}
       button{{width:100%;padding:12px;border:none;border-radius:10px;background:#2563EB;color:#fff;font-size:14.5px;font-weight:600;cursor:pointer}}
       button:hover{{background:#1D4ED8}} .err{{background:#FEF2F2;border:1px solid #FECACA;color:#DC2626;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:14px}}
     </style></head><body><div class="card">
-      <a href="/" style="display:inline-block;margin-bottom:16px">{sofia_pay_logo_html(40)}</a>
+      <a href="/" style="display:flex;justify-content:center;margin:0 auto 18px">{sofia_pay_logo_html(44)}</a>
       <h1>Consola Administrativa</h1>
       <p>Ingresa tu contraseña de administrador para gestionar negocios y cuentas OAuth.</p>
       {err_html}
