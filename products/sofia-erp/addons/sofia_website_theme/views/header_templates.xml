@@ -123,23 +123,33 @@
                     }
                     .odoo-login-btn {
                         text-decoration: none !important;
-                        font-size: 0.925rem;
-                        font-weight: 500;
+                        font-size: 0.925rem !important;
+                        font-weight: 500 !important;
+                        line-height: 1.4 !important;
                         color: #374151 !important;
-                        transition: color 0.15s ease;
+                        padding: 0.45rem 0.75rem;
+                        border-radius: 6px;
+                        display: inline-flex;
+                        align-items: center;
+                        white-space: nowrap;
+                        transition: color 0.15s ease, background-color 0.15s ease;
                     }
                     .odoo-login-btn:hover {
-                        color: #000000 !important;
+                        color: #111827 !important;
+                        background-color: #F3F4F6 !important;
                     }
                     .odoo-trial-btn {
                         background-color: #7D1A6A !important;
                         color: #FFFFFF !important;
                         text-decoration: none !important;
-                        font-size: 0.925rem;
-                        font-weight: 600;
-                        padding: 0.55rem 1.45rem;
+                        font-size: 0.925rem !important;
+                        font-weight: 600 !important;
+                        line-height: 1.4 !important;
+                        padding: 0.5rem 1.35rem;
                         border-radius: 9999px !important;
-                        display: inline-block;
+                        display: inline-flex;
+                        align-items: center;
+                        white-space: nowrap;
                         box-shadow: 0 1px 3px rgba(125, 26, 106, 0.25);
                         transition: background-color 0.15s ease, transform 0.1s ease;
                     }
