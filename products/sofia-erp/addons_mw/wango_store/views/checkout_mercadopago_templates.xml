@@ -435,17 +435,21 @@
                 }
             </style>
 
-            <!-- Ocultar carrito nativo de Odoo SOLO cuando hay productos (sin parpadeo) -->
+            <!-- Ocultar carrito nativo de Odoo desde el primer byte SOLO cuando hay productos (CLS = 0, cero parpadeo) -->
             <t t-if="mw_has_items">
                 <style>
-                    #wrap .oe_website_sale .row:has(.oe_cart),
-                    #wrap .row:has(.oe_cart) {
+                    #wrap {
                         display: none !important;
+                    }
+                    #mw_cart_express_wrapper {
+                        margin-top: 0 !important;
+                        padding-top: 18px !important;
+                        padding-bottom: 28px !important;
                     }
                 </style>
             </t>
 
-            <div class="container pb-4 pt-1" id="mw_cart_express_wrapper" t-if="mw_has_items">
+            <div class="container" id="mw_cart_express_wrapper" t-if="mw_has_items">
                 <t t-if="request.params.get('error') == 'mp_not_configured'">
                     <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" style="border-radius: 12px; font-size: 0.88rem;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -589,7 +593,7 @@
                                 <div class="mw-summary-panel d-flex flex-column gap-3">
                                     <div class="d-flex align-items-center justify-content-between">
                                         <span class="fw-semibold" style="font-size: 0.92rem; color: #0F172A;">Resumen de tu pedido</span>
-                                        <span style="font-size: 0.76rem; color: #475569; font-weight: 600; background: #E2E8F0; padding: 2px 8px; border-radius: 999px;">
+                                        <span id="mw_summary_art_count" style="font-size: 0.76rem; color: #475569; font-weight: 600; background: #E2E8F0; padding: 2px 8px; border-radius: 999px;">
                                             <t t-out="int(sum(mw_order.website_order_line.filtered(lambda l: (l.price_total or 0.0) &gt;= 0).mapped('product_uom_qty')))"/> art.
                                         </span>
                                     </div>
@@ -598,7 +602,13 @@
                                     <div class="mw-summary-list">
                                         <t t-foreach="mw_order.website_order_line" t-as="mw_line">
                                             <t t-set="mw_qty_int" t-value="int(mw_line.product_uom_qty or 1)"/>
-                                            <div class="mw-summary-item" t-att-data-line-id="mw_line.id">
+                                            <t t-set="mw_unit_price" t-value="(mw_line.price_total or 0.0) / max(1, mw_qty_int)"/>
+                                            <div class="mw-summary-item"
+                                                 t-att-data-line-id="mw_line.id"
+                                                 t-att-data-product-id="mw_line.product_id.id"
+                                                 t-att-data-qty="mw_qty_int"
+                                                 t-att-data-unit-price="'%.4f' % mw_unit_price"
+                                                 t-att-data-is-discount="'1' if (mw_line.price_total or 0.0) &lt; 0 else '0'">
                                                 <img t-att-src="'/web/image/product.product/%s/image_128' % mw_line.product_id.id"
                                                      t-att-alt="mw_line.product_id.display_name"
                                                      class="mw-summary-thumb"/>
@@ -608,22 +618,15 @@
                                                     </div>
                                                     <div class="d-flex align-items-center gap-2 mt-1" t-if="(mw_line.price_total or 0.0) &gt;= 0">
                                                         <div class="mw-qty-stepper">
-                                                            <button type="button" class="mw-qty-btn mw-js-qty-btn"
-                                                                    t-att-data-line-id="mw_line.id"
-                                                                    t-att-data-product-id="mw_line.product_id.id"
-                                                                    t-att-data-target-qty="max(0, mw_qty_int - 1)"
+                                                            <button type="button" class="mw-qty-btn mw-js-qty-delta"
+                                                                    data-delta="-1"
                                                                     aria-label="Disminuir cantidad">−</button>
                                                             <span class="mw-qty-val"><t t-out="mw_qty_int"/></span>
-                                                            <button type="button" class="mw-qty-btn mw-js-qty-btn"
-                                                                    t-att-data-line-id="mw_line.id"
-                                                                    t-att-data-product-id="mw_line.product_id.id"
-                                                                    t-att-data-target-qty="mw_qty_int + 1"
+                                                            <button type="button" class="mw-qty-btn mw-js-qty-delta"
+                                                                    data-delta="1"
                                                                     aria-label="Aumentar cantidad">+</button>
                                                         </div>
-                                                        <button type="button" class="mw-remove-btn mw-js-qty-btn"
-                                                                t-att-data-line-id="mw_line.id"
-                                                                t-att-data-product-id="mw_line.product_id.id"
-                                                                data-target-qty="0"
+                                                        <button type="button" class="mw-remove-btn mw-js-qty-remove"
                                                                 title="Eliminar producto"
                                                                 aria-label="Eliminar producto">
                                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -633,7 +636,7 @@
                                                         <span style="font-size: 0.72rem; color: #059669; font-weight: 600;">Cupón / Descuento aplicado</span>
                                                     </div>
                                                 </div>
-                                                <div class="fw-semibold text-nowrap" t-att-style="'font-size: 0.86rem; font-variant-numeric: tabular-nums; color: %s;' % ('#059669' if (mw_line.price_total or 0.0) &lt; 0 else '#0F172A')">
+                                                <div class="fw-semibold text-nowrap mw-line-price" t-att-style="'font-size: 0.86rem; font-variant-numeric: tabular-nums; color: %s;' % ('#059669' if (mw_line.price_total or 0.0) &lt; 0 else '#0F172A')">
                                                     S/ <t t-out="'%.2f' % (mw_line.price_total or 0.0)"/>
                                                 </div>
                                             </div>
@@ -658,7 +661,7 @@
                                         </div>
                                         <div class="d-flex align-items-baseline justify-content-between pt-2 border-top" style="border-color: #E2E8F0 !important;">
                                             <span class="fw-semibold" style="color: #0F172A; font-size: 0.92rem;">Total a pagar</span>
-                                            <span class="fw-bold" style="font-size: 1.42rem; color: #0F172A; letter-spacing: -0.025em; font-variant-numeric: tabular-nums;">
+                                            <span id="mw_summary_total_val" class="fw-bold" style="font-size: 1.42rem; color: #0F172A; letter-spacing: -0.025em; font-variant-numeric: tabular-nums;">
                                                 S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/>
                                             </span>
                                         </div>
@@ -739,20 +742,152 @@
                         });
                     });
 
-                    // 3. Stepper interactivo de cantidad (− / + / eliminar)
+                    // 3. Stepper instantáneo (Optimistic UI 0ms + fetch AJAX sin recarga ni parpadeo)
                     var qtyForm = document.getElementById('mw_qty_update_form');
-                    var qtyLineInput = document.getElementById('mw_qty_line_id');
-                    var qtyProdInput = document.getElementById('mw_qty_product_id');
-                    var qtyValInput = document.getElementById('mw_qty_set_qty');
-                    document.querySelectorAll('.mw-js-qty-btn').forEach(function (btn) {
+                    var csrfToken = qtyForm ? (qtyForm.querySelector('input[name="csrf_token"]') || {}).value : '';
+                    var artBadge = document.getElementById('mw_summary_art_count');
+                    var totalValEl = document.getElementById('mw_summary_total_val');
+                    var syncTimers = {};
+
+                    function formatPen(val) {
+                        var n = Number(val || 0);
+                        return 'S/ ' + n.toFixed(2);
+                    }
+
+                    function updateHeaderCartBadges(qty) {
+                        document.querySelectorAll('.my_cart_quantity').forEach(function (el) {
+                            el.textContent = String(qty);
+                            el.classList.toggle('d-none', qty <= 0);
+                        });
+                    }
+
+                    function recomputeOptimisticTotals() {
+                        var totalQty = 0;
+                        var totalAmt = 0;
+                        document.querySelectorAll('#mw_cart_express_wrapper .mw-summary-item').forEach(function (row) {
+                            var isDisc = row.getAttribute('data-is-discount') === '1';
+                            var q = parseInt(row.getAttribute('data-qty') || '0', 10) || 0;
+                            var unit = parseFloat(row.getAttribute('data-unit-price') || '0') || 0;
+                            if (!isDisc) {
+                                totalQty += q;
+                                totalAmt += (q * unit);
+                            } else {
+                                totalAmt += unit;
+                            }
+                        });
+                        if (artBadge) artBadge.textContent = totalQty + ' art.';
+                        if (totalValEl) totalValEl.textContent = formatPen(Math.max(0, totalAmt));
+                        updateHeaderCartBadges(totalQty);
+                    }
+
+                    function syncLineWithServer(lineId, productId, targetQty) {
+                        var fd = new FormData();
+                        fd.append('csrf_token', csrfToken || '');
+                        fd.append('line_id', String(lineId));
+                        fd.append('product_id', String(productId));
+                        fd.append('set_qty', String(targetQty));
+
+                        fetch('/shop/mw/cart/qty', {
+                            method: 'POST',
+                            headers: { 'X-MW-Ajax': '1' },
+                            body: fd,
+                            credentials: 'same-origin'
+                        }).then(function (r) {
+                            return r.ok ? r.json() : null;
+                        }).then(function (data) {
+                            if (!data || !data.ok) return;
+                            if (data.empty) {
+                                window.location.reload();
+                                return;
+                            }
+                            // Reconciliar totales exactos desde Odoo (incluye impuestos/cupones)
+                            if (artBadge) artBadge.textContent = data.cart_qty + ' art.';
+                            if (totalValEl) totalValEl.textContent = formatPen(data.amount_total);
+                            updateHeaderCartBadges(data.cart_qty);
+                            var lineMap = {};
+                            (data.lines || []).forEach(function (l) { lineMap[String(l.id)] = l; });
+                            document.querySelectorAll('#mw_cart_express_wrapper .mw-summary-item').forEach(function (row) {
+                                var lid = row.getAttribute('data-line-id');
+                                if (!lineMap[lid]) {
+                                    row.remove();
+                                } else {
+                                    var srv = lineMap[lid];
+                                    // Solo sobrescribir si no hay un timer activo más reciente para esa línea
+                                    if (!syncTimers[lid]) {
+                                        row.setAttribute('data-qty', String(srv.qty));
+                                        var qEl = row.querySelector('.mw-qty-val');
+                                        if (qEl) qEl.textContent = String(srv.qty);
+                                        var pEl = row.querySelector('.mw-line-price');
+                                        if (pEl) pEl.textContent = formatPen(srv.price_total);
+                                    }
+                                }
+                            });
+                        }).catch(function () {
+                            // Silencioso: si falla red, el usuario puede reintentar
+                        });
+                    }
+
+                    function applyLineQtyChange(row, nextQty, immediate) {
+                        if (!row) return;
+                        var lineId = row.getAttribute('data-line-id');
+                        var productId = row.getAttribute('data-product-id');
+                        nextQty = Math.max(0, Math.min(999, nextQty));
+
+                        if (nextQty <= 0) {
+                            row.style.transition = 'opacity 140ms ease, max-height 160ms ease, padding 160ms ease';
+                            row.style.overflow = 'hidden';
+                            row.style.opacity = '0';
+                            row.style.maxHeight = '0';
+                            row.style.paddingTop = '0';
+                            row.style.paddingBottom = '0';
+                            row.setAttribute('data-qty', '0');
+                            recomputeOptimisticTotals();
+                            if (syncTimers[lineId]) {
+                                clearTimeout(syncTimers[lineId]);
+                                delete syncTimers[lineId];
+                            }
+                            setTimeout(function () {
+                                if (row.parentElement) row.remove();
+                            }, 160);
+                            syncLineWithServer(lineId, productId, 0);
+                            return;
+                        }
+
+                        // Actualización instantánea (0ms)
+                        row.setAttribute('data-qty', String(nextQty));
+                        var qtyEl = row.querySelector('.mw-qty-val');
+                        if (qtyEl) qtyEl.textContent = String(nextQty);
+                        var unit = parseFloat(row.getAttribute('data-unit-price') || '0') || 0;
+                        var priceEl = row.querySelector('.mw-line-price');
+                        if (priceEl) priceEl.textContent = formatPen(unit * nextQty);
+                        recomputeOptimisticTotals();
+
+                        if (syncTimers[lineId]) clearTimeout(syncTimers[lineId]);
+                        if (immediate) {
+                            delete syncTimers[lineId];
+                            syncLineWithServer(lineId, productId, nextQty);
+                        } else {
+                            syncTimers[lineId] = setTimeout(function () {
+                                delete syncTimers[lineId];
+                                syncLineWithServer(lineId, productId, nextQty);
+                            }, 180);
+                        }
+                    }
+
+                    document.querySelectorAll('#mw_cart_express_wrapper .mw-js-qty-delta').forEach(function (btn) {
                         btn.addEventListener('click', function () {
-                            if (!qtyForm || !qtyLineInput || !qtyProdInput || !qtyValInput) return;
-                            var itemRow = btn.closest('.mw-summary-item');
-                            if (itemRow) itemRow.classList.add('is-updating');
-                            qtyLineInput.value = btn.getAttribute('data-line-id') || '';
-                            qtyProdInput.value = btn.getAttribute('data-product-id') || '';
-                            qtyValInput.value = btn.getAttribute('data-target-qty') || '0';
-                            qtyForm.submit();
+                            var row = btn.closest('.mw-summary-item');
+                            if (!row) return;
+                            var cur = parseInt(row.getAttribute('data-qty') || '1', 10) || 1;
+                            var delta = parseInt(btn.getAttribute('data-delta') || '0', 10) || 0;
+                            applyLineQtyChange(row, cur + delta, false);
+                        });
+                    });
+
+                    document.querySelectorAll('#mw_cart_express_wrapper .mw-js-qty-remove').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            var row = btn.closest('.mw-summary-item');
+                            applyLineQtyChange(row, 0, true);
                         });
                     });
 
@@ -778,17 +913,6 @@
                                 (isErr ? 'background:#FEF2F2; color:#B91C1C; border:1px solid #FECACA;' : 'background:#ECFDF5; color:#047857; border:1px solid #A7F3D0;') +
                                 '">' + txt.replace(/</g, '&lt;') + '</div>';
                         }
-                    }
-
-                    // 5. Mover nuestro checkout 1-paso al contenedor principal de #wrap para alineación exacta
-                    var wrapper = document.getElementById('mw_cart_express_wrapper');
-                    var cartEl = document.querySelector('#wrap .oe_cart');
-                    var cartRow = cartEl ? cartEl.closest('.row') : null;
-                    if (wrapper && cartRow && cartRow.parentElement) {
-                        cartRow.style.display = 'none';
-                        wrapper.classList.remove('container', 'pt-1');
-                        wrapper.classList.add('mt-2', 'px-0');
-                        cartRow.parentElement.insertBefore(wrapper, cartRow.nextSibling);
                     }
                 }
                 if (document.readyState === 'loading') {

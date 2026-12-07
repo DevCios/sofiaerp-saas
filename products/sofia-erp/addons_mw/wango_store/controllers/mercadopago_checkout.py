@@ -564,8 +564,10 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
 
     @http.route('/shop/mw/cart/qty', type='http', auth='public', website=True, methods=['POST'], csrf=True)
     def mw_cart_update_qty(self, line_id=None, product_id=None, set_qty=0, **kw):
-        """Actualización rápida de cantidad / eliminación de línea desde el checkout 1-paso."""
+        """Actualización ágil de cantidad / eliminación (JSON AJAX sin recarga o fallback redirect)."""
+        is_ajax = request.httprequest.headers.get('X-MW-Ajax') == '1'
         order = self._get_current_order()
+        payload = {"ok": False, "empty": True, "cart_qty": 0, "amount_total": 0.0, "lines": []}
         if order and order.exists() and order.state in ('draft', 'sent'):
             try:
                 lid = int(line_id or 0)
@@ -591,10 +593,28 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
                                 line.unlink()
                             else:
                                 line.write({'product_uom_qty': qty})
-                    # Sincronizar contador del carrito en sesión (badge del header)
-                    cart_lines = order_sudo.website_order_line if hasattr(order_sudo, 'website_order_line') else order_sudo.order_line
-                    request.session['website_sale_cart_quantity'] = int(sum(cart_lines.mapped('product_uom_qty')))
+                order_sudo.invalidate_recordset(['order_line', 'amount_total'])
+                cart_lines = order_sudo.website_order_line if hasattr(order_sudo, 'website_order_line') else order_sudo.order_line
+                pos_lines = cart_lines.filtered(lambda l: (l.price_total or 0.0) >= 0)
+                cart_qty = int(sum(pos_lines.mapped('product_uom_qty')))
+                request.session['website_sale_cart_quantity'] = cart_qty
+                payload = {
+                    "ok": True,
+                    "empty": not bool(cart_lines),
+                    "cart_qty": cart_qty,
+                    "amount_total": round(float(order_sudo.amount_total or 0.0), 2),
+                    "lines": [
+                        {
+                            "id": l.id,
+                            "qty": int(l.product_uom_qty or 0),
+                            "price_total": round(float(l.price_total or 0.0), 2),
+                        }
+                        for l in cart_lines
+                    ],
+                }
             except Exception as exc:
                 _logger.warning("Mercado Wanka cart qty update error: %s", exc)
+        if is_ajax:
+            return http.Response(json.dumps(payload), content_type='application/json')
         return request.redirect('/shop/cart')
 
