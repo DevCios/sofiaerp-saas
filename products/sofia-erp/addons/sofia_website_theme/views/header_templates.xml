@@ -74,16 +74,23 @@
                     }
                     .odoo-nav-link {
                         text-decoration: none !important;
-                        font-size: 0.95rem;
-                        font-weight: 500;
-                        color: #4B5563 !important;
-                        padding: 0.6rem 0.95rem;
+                        font-size: 0.925rem !important;
+                        font-weight: 500 !important;
+                        line-height: 1.4 !important;
+                        color: #374151 !important;
+                        padding: 0.45rem 0.75rem;
                         border-radius: 6px;
                         display: inline-flex;
                         align-items: center;
                         gap: 4px;
                         cursor: pointer;
+                        white-space: nowrap;
                         transition: color 0.15s ease, background-color 0.15s ease;
+                    }
+                    .odoo-nav-link span {
+                        font-size: inherit !important;
+                        font-weight: inherit !important;
+                        line-height: inherit !important;
                     }
                     .odoo-nav-link:hover,
                     .odoo-nav-item.is-active .odoo-nav-link {
