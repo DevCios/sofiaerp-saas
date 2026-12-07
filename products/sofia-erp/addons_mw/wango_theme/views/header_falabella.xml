@@ -1974,15 +1974,16 @@
         </xpath>
     </template>
 
-    <!-- Inherit eCommerce Product Item Grid Card to insert the premium "Agregar" button -->
+    <!-- Inherit eCommerce Product Item Grid Card to insert the premium "Agregar al carrito" button -->
     <template id="products_item_add_to_cart_premium" inherit_id="website_sale.products_item" name="Premium Add to Cart Button" priority="20">
         <xpath expr="//div[hasclass('o_wsale_product_information')]" position="inside">
-            <form action="/shop/cart/update" method="post" class="custom-comprar-form">
+            <form action="/shop/mw/cart/add" method="post" class="custom-comprar-form mt-auto pt-2" style="order: 99; width: 100%;">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <t t-set="product_variant_id" t-value="product._get_first_possible_variant_id()"/>
                 <input name="product_id" t-att-value="product_variant_id" type="hidden"/>
-                <button type="submit" class="btn custom-comprar-btn">
-                    <i class="fa fa-shopping-cart me-2"/> Comprar
+                <input name="add_qty" value="1" type="hidden"/>
+                <button type="submit" class="btn btn-primary w-100 custom-comprar-btn" style="background-color: #2563EB !important; border-color: #2563EB !important; color: #FFFFFF !important; border-radius: 9px !important; font-size: 0.84rem !important; font-weight: 600 !important;">
+                    <i class="fa fa-shopping-cart me-2"/> Agregar al carrito
                 </button>
             </form>
         </xpath>

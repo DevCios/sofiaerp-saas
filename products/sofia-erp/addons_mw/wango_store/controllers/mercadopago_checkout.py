@@ -618,3 +618,50 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
             return http.Response(json.dumps(payload), content_type='application/json')
         return request.redirect('/shop/cart')
 
+    @http.route('/shop/mw/cart/add', type='http', auth='public', website=True, methods=['POST'], csrf=True)
+    def mw_cart_add_product(self, product_id=None, add_qty=1, **kw):
+        """Agrega un producto al carrito (Odoo 20 compatible, evita 415 en /shop/cart/update) y redirige a /shop/cart."""
+        try:
+            pid = int(product_id or 0)
+            qty = max(1, min(999, int(float(add_qty or 1))))
+            if pid:
+                website = self._get_current_website()
+                order = self._get_current_order()
+                if not order or not order.exists():
+                    if website and hasattr(website, '_create_cart'):
+                        order = website._create_cart()
+                    elif website and hasattr(website, 'sale_get_order'):
+                        order = website.sale_get_order(force_create=True)
+                if order and order.exists():
+                    order_sudo = order.sudo()
+                    added = False
+                    try:
+                        with request.env.cr.savepoint():
+                            if hasattr(order_sudo, '_cart_add'):
+                                order_sudo._cart_add(product_id=pid, quantity=qty)
+                                added = True
+                            elif hasattr(order_sudo, '_cart_update'):
+                                order_sudo._cart_update(product_id=pid, add_qty=qty)
+                                added = True
+                    except Exception as inner_exc:
+                        _logger.warning("Mercado Wanka cart add helper fallback: %s", inner_exc)
+                    if not added:
+                        with request.env.cr.savepoint():
+                            existing = order_sudo.order_line.filtered(lambda l: l.product_id.id == pid)[:1]
+                            if existing:
+                                existing.write({'product_uom_qty': existing.product_uom_qty + qty})
+                            else:
+                                request.env['sale.order.line'].sudo().create({
+                                    'order_id': order_sudo.id,
+                                    'product_id': pid,
+                                    'product_uom_qty': qty,
+                                })
+                    order_sudo.invalidate_recordset(['order_line', 'amount_total'])
+                    cart_lines = order_sudo.website_order_line if hasattr(order_sudo, 'website_order_line') else order_sudo.order_line
+                    pos_lines = cart_lines.filtered(lambda l: (l.price_total or 0.0) >= 0)
+                    request.session['website_sale_cart_quantity'] = int(sum(pos_lines.mapped('product_uom_qty')))
+        except Exception as exc:
+            _logger.warning("Mercado Wanka cart add error: %s", exc)
+        return request.redirect('/shop/cart')
+
+
