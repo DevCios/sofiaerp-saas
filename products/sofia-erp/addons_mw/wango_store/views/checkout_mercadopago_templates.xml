@@ -363,54 +363,47 @@
                     <!-- Barra rápida para volver al paso 1 (Carrito) -->
                     <div class="px-3 px-md-4 pt-3 pb-0 d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <button type="button" id="mw_btn_back_to_step1" class="mw-back-to-cart-btn mb-0">
-                            ← Volver a mi carrito
+                            ← Volver al carrito
                         </button>
-                        <span class="text-muted" style="font-size: 0.82rem; font-weight: 600;">
-                            Paso 2 de 2 · Total: <strong style="color:#0F172A;">S/ <t t-esc="'%.2f' % mw_order.amount_total"/></strong>
+                        <span class="text-muted" style="font-size: 0.82rem; font-weight: 500;">
+                            Paso 2 de 2 · Total <strong style="color:#0F172A; font-variant-numeric: tabular-nums;">S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/></strong>
                         </span>
                     </div>
-                    <!-- Header -->
+                    <!-- Header limpio (Unslop Copy & Quiet Chrome) -->
                     <div class="mw-express-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="mw-icon-box mw-icon-green" style="width: 42px; height: 42px; border-radius: 12px;">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                            </div>
-                            <div>
-                                <h4 class="fw-bold mb-0" style="color: #0f172a; font-size: 1.15rem;">
-                                    Finalizar Compra Segura en Mercado Wanka
-                                </h4>
-                                <div class="text-muted" style="font-size: 0.85rem;">
-                                    Elige tu forma de entrega y paga al instante con <strong>Yape, Plin o Tarjetas</strong>.
-                                </div>
+                        <div>
+                            <h4 class="fw-semibold mb-0" style="color: #0f172a; font-size: 1.15rem; letter-spacing: -0.015em;">
+                                Finalizar su compra
+                            </h4>
+                            <div class="text-muted" style="font-size: 0.85rem;">
+                                Elige tu forma de entrega y pago
                             </div>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <img src="/wango_store/static/src/img/sofia_pay_logo.jpg"
-                                 alt="SOFIA PAY — Pago Seguro"
-                                 style="height: 36px; width: auto; object-fit: contain; border-radius: 6px;"/>
-                        </div>
+                        <img src="/wango_store/static/src/img/sofia_pay_logo.jpg"
+                             alt="SOFIA PAY — Pago Seguro"
+                             style="height: 36px; width: auto; object-fit: contain; mix-blend-mode: multiply;"/>
                     </div>
 
                     <!-- Body -->
                     <div class="p-3 p-md-4">
-                        <div class="row g-3 align-items-stretch">
-                            <!-- Columna Izquierda: Entrega + CTA Pago -->
-                            <div class="col-lg-7 d-flex flex-column justify-content-between">
+                        <div class="row g-4 align-items-start">
+                            <!-- Columna Izquierda: Entrega + Comprobante + CTA Pago -->
+                            <div class="col-lg-7">
                                 <form action="/shop/mercadopago/set_delivery" method="post" id="mw_express_checkout_form">
                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                    <div class="fw-semibold mb-2" style="font-size: 0.875rem; color: #1F2937;">
-                                        1. Cómo deseas recibir tu pedido
+                                    <div class="fw-semibold mb-2" style="font-size: 0.85rem; color: #1F2937;">
+                                        1. Entrega
                                     </div>
                                     <div class="row g-2 mb-3">
                                         <div class="col-md-4">
                                             <label class="mw-delivery-option mw-active" data-mode="home_delivery">
                                                 <input type="radio" name="delivery_mode" value="home_delivery" checked="checked"/>
                                                 <div class="mw-icon-box mw-icon-blue">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
                                                 </div>
                                                 <div class="lh-sm">
-                                                    <div class="fw-bold" style="font-size: 0.88rem; color: #0f172a;">Delivery</div>
-                                                    <div style="font-size: 0.74rem; color: #64748b;">A tu domicilio</div>
+                                                    <div class="fw-semibold" style="font-size: 0.86rem; color: #0f172a;">Delivery</div>
+                                                    <div style="font-size: 0.74rem; color: #64748b;">A domicilio</div>
                                                 </div>
                                             </label>
                                         </div>
@@ -418,14 +411,14 @@
                                             <label class="mw-delivery-option" data-mode="store_pickup">
                                                 <input type="radio" name="delivery_mode" value="store_pickup"/>
                                                 <div class="mw-icon-box mw-icon-green">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
                                                 </div>
                                                 <div class="lh-sm">
-                                                    <div class="fw-bold d-flex align-items-center gap-1" style="font-size: 0.88rem; color: #0f172a;">
+                                                    <div class="fw-semibold d-flex align-items-center gap-1" style="font-size: 0.86rem; color: #0f172a;">
                                                         Retiro
-                                                        <span style="font-size: 0.68rem; color: #059669; background: #ecfdf5; padding: 1px 6px; border-radius: 99px; font-weight: 700;">Gratis</span>
+                                                        <span style="font-size: 0.68rem; color: #059669; background: #ecfdf5; padding: 1px 6px; border-radius: 99px; font-weight: 600;">Gratis</span>
                                                     </div>
-                                                    <div style="font-size: 0.74rem; color: #64748b;">Tienda o Agente</div>
+                                                    <div style="font-size: 0.74rem; color: #64748b;">En tienda</div>
                                                 </div>
                                             </label>
                                         </div>
@@ -433,10 +426,10 @@
                                             <label class="mw-delivery-option" data-mode="agency_shipping">
                                                 <input type="radio" name="delivery_mode" value="agency_shipping"/>
                                                 <div class="mw-icon-box mw-icon-amber">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
                                                 </div>
                                                 <div class="lh-sm">
-                                                    <div class="fw-bold" style="font-size: 0.88rem; color: #0f172a;">Agencia</div>
+                                                    <div class="fw-semibold" style="font-size: 0.86rem; color: #0f172a;">Agencia</div>
                                                     <div style="font-size: 0.74rem; color: #64748b;">Shalom / Olva</div>
                                                 </div>
                                             </label>
@@ -444,88 +437,71 @@
                                     </div>
 
                                     <div class="mb-3">
-                                        <label for="mw_delivery_notes_input" id="mw_delivery_notes_label" class="fw-bold mb-1 d-block" style="font-size: 0.83rem; color: #334155;">
-                                            2. Dirección de entrega y referencia
+                                        <label for="mw_delivery_notes_input" id="mw_delivery_notes_label" class="fw-semibold mb-1 d-block" style="font-size: 0.84rem; color: #334155;">
+                                            2. Dirección y referencia
                                         </label>
                                         <div class="mw-notes-input-wrap">
-                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                                             <input type="text" id="mw_delivery_notes_input" name="delivery_notes" class="form-control mw-notes-input"
-                                                   placeholder="Ej. Av. Ferrocarril 1240, Huancayo — frente al parque..."/>
+                                                   placeholder="Av. Ferrocarril 1240, Huancayo"/>
                                         </div>
                                     </div>
 
                                     <div class="mb-3">
-                                        <div class="fw-bold mb-1" style="font-size: 0.83rem; color: #334155;">
-                                            3. Comprobante electrónico SUNAT
+                                        <div class="fw-semibold mb-1" style="font-size: 0.84rem; color: #334155;">
+                                            3. Comprobante
                                         </div>
                                         <div class="d-flex flex-wrap align-items-center gap-2">
                                             <label class="mw-receipt-pill mw-active" data-receipt="boleta">
                                                 <input type="radio" name="receipt_type" value="boleta" checked="checked"/>
-                                                <span>Boleta (DNI)</span>
+                                                <span>Boleta</span>
                                             </label>
                                             <label class="mw-receipt-pill" data-receipt="factura">
                                                 <input type="radio" name="receipt_type" value="factura"/>
-                                                <span>Factura (RUC)</span>
+                                                <span>Factura</span>
                                             </label>
                                             <input type="text" id="mw_receipt_doc_input" name="receipt_doc_number" class="form-control flex-grow-1"
-                                                   style="height: 38px; min-width: 180px; border-radius: 10px; border: 1.5px solid #cbd5e1; font-size: 0.86rem;"
-                                                   maxlength="11" inputmode="numeric" placeholder="DNI (8 dígitos, opcional)"/>
+                                                   style="height: 38px; min-width: 170px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.86rem;"
+                                                   maxlength="11" inputmode="numeric" placeholder="DNI (opcional)"/>
                                         </div>
                                     </div>
 
                                     <button type="submit" class="mw-btn-pay-mp">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                                         <span>Pagar S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/> con SOFIA PAY</span>
                                     </button>
 
-                                    <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mt-3">
-                                        <span class="mw-pay-pill mw-pay-pill-yape">Yape</span>
-                                        <span class="mw-pay-pill mw-pay-pill-plin">Plin</span>
-                                        <span class="mw-pay-pill mw-pay-pill-mp">Mercado Pago</span>
-                                        <span class="mw-pay-pill">Visa / Mastercard</span>
-                                        <span class="mw-pay-pill">PagoEfectivo</span>
+                                    <div class="text-center mt-2" style="font-size: 0.78rem; color: #64748b;">
+                                        Yape · Plin · Visa · Mastercard · PagoEfectivo
                                     </div>
                                 </form>
                             </div>
 
-                            <!-- Columna Derecha: Garantías y Confianza -->
+                            <!-- Columna Derecha: Resumen limpio y 3 garantías breves -->
                             <div class="col-lg-5">
-                                <div class="mw-trust-panel d-flex flex-column justify-content-between gap-3">
-                                    <div class="fw-semibold" style="font-size: 0.875rem; color: #111827;">
-                                        Tu compra está respaldada
+                                <div class="mw-trust-panel d-flex flex-column gap-3">
+                                    <div class="d-flex align-items-baseline justify-content-between pb-2 border-bottom">
+                                        <span class="fw-semibold" style="font-size: 0.88rem; color: #334155;">Total a pagar</span>
+                                        <span class="fw-bold" style="font-size: 1.35rem; color: #0F172A; font-variant-numeric: tabular-nums;">
+                                            S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/>
+                                        </span>
                                     </div>
-                                    <div class="d-flex flex-column gap-3">
-                                        <div class="mw-trust-item">
-                                            <div class="mw-trust-dot mw-icon-green">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                                            </div>
-                                            <div style="font-size: 0.84rem; color: #475569; line-height: 1.4;">
-                                                <strong style="color: #0f172a;">Compra Protegida (Escrow):</strong>
-                                                custodiamos tu pago hasta que recibas tu producto conforme.
-                                            </div>
-                                        </div>
-                                        <div class="mw-trust-item">
-                                            <div class="mw-trust-dot mw-icon-blue">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                                            </div>
-                                            <div style="font-size: 0.84rem; color: #475569; line-height: 1.4;">
-                                                <strong style="color: #0f172a;">Pago 100% Encriptado SSL:</strong>
-                                                procesado directamente en los servidores seguros de Mercado Pago.
-                                            </div>
-                                        </div>
-                                        <div class="mw-trust-item">
-                                            <div class="mw-trust-dot mw-icon-purple">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                                            </div>
-                                            <div style="font-size: 0.84rem; color: #475569; line-height: 1.4;">
-                                                <strong style="color: #0f172a;">Comprobante Electrónico SUNAT:</strong>
-                                                cada tienda verificada emite tu Boleta o Factura electrónica.
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="pt-2 border-top d-flex align-items-center justify-content-between" style="font-size: 0.78rem; color: #64748b;">
-                                        <span>¿Necesitas factura con RUC paso a paso?</span>
-                                        <a href="/shop/checkout" class="fw-bold text-decoration-none" style="color: #2563eb;">Usar checkout clásico</a>
+                                    <ul class="list-unstyled mb-0 d-flex flex-column gap-2" style="font-size: 0.84rem; color: #475569;">
+                                        <li class="d-flex align-items-center gap-2">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>
+                                            <span><strong style="color:#0f172a;font-weight:500;">Compra protegida</strong> hasta tu entrega</span>
+                                        </li>
+                                        <li class="d-flex align-items-center gap-2">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>
+                                            <span><strong style="color:#0f172a;font-weight:500;">Pago cifrado SSL</strong> con SOFIA PAY</span>
+                                        </li>
+                                        <li class="d-flex align-items-center gap-2">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>
+                                            <span><strong style="color:#0f172a;font-weight:500;">Boleta o factura</strong> electrónica SUNAT</span>
+                                        </li>
+                                    </ul>
+                                    <div class="pt-2 border-top d-flex align-items-center justify-content-end" style="font-size: 0.78rem;">
+                                        <a href="/shop/checkout" class="fw-medium text-decoration-none" style="color: #64748b;">Usar checkout clásico →</a>
                                     </div>
                                 </div>
                             </div>
