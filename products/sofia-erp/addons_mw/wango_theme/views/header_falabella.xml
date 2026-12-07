@@ -19,6 +19,8 @@
                     --bs-success: #059669;
                     --bs-link-color: #2563EB;
                     --bs-link-hover-color: #1D4ED8;
+                    --bs-body-font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                    --bs-headings-font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
                     --o-color-1: #2563EB;
                     --o-color-2: #059669;
                     --mw-blue: #2563EB;
@@ -29,10 +31,16 @@
                 html {
                     font-size: 110% !important;
                 }
-                html, body, #wrapwrap {
+                html, body, #wrapwrap,
+                h1, h2, h3, h4, h5, h6,
+                .h1, .h2, .h3, .h4, .h5, .h6,
+                .breadcrumb, .breadcrumb *,
+                #product_details, #product_details *:not(.fa):not(.fas):not(.far):not(.fab):not(.oi) {
                     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+                    letter-spacing: 0;
+                }
+                html, body, #wrapwrap {
                     font-weight: 400 !important;
-                    letter-spacing: 0 !important;
                 }
                 body {
                     font-size: 0.875rem !important;
@@ -101,15 +109,50 @@
                 .oe_currency_value, .product_price, .o_wsale_product_price, .mw-line-price, #mw_summary_total_val {
                     font-variant-numeric: tabular-nums !important;
                 }
-                /* Precio destacado uniforme en Ficha de Producto (PDP) */
+                /* Breadcrumb limpio y proporcional en Inter */
+                .o_wsale_product_page .breadcrumb,
+                .o_wsale_product_page .breadcrumb li,
+                .o_wsale_product_page .breadcrumb a,
+                .o_wsale_product_page .breadcrumb span {
+                    font-size: 0.82rem !important;
+                    font-weight: 500 !important;
+                    color: #64748B !important;
+                    line-height: 1.4 !important;
+                }
+                .o_wsale_product_page .breadcrumb li.active,
+                .o_wsale_product_page .breadcrumb li.active span {
+                    color: #0F172A !important;
+                    font-weight: 600 !important;
+                }
+                /* Título y Precio uniformes en Ficha de Producto (PDP) — símbolo S/ y monto idénticos */
+                #product_details h1 {
+                    font-size: clamp(1.3rem, 1.8vw, 1.5rem) !important;
+                    font-weight: 600 !important;
+                    color: #0F172A !important;
+                    letter-spacing: -0.02em !important;
+                    line-height: 1.3 !important;
+                    margin-bottom: 0.5rem !important;
+                }
+                #product_details .product_price,
                 #product_details .product_price h3,
                 #product_details .product_price .oe_price,
                 #product_details .oe_price {
-                    font-size: 1.75rem !important;
+                    font-size: 1.65rem !important;
                     font-weight: 700 !important;
                     color: #0F172A !important;
                     letter-spacing: -0.025em !important;
                     line-height: 1.2 !important;
+                    font-variant-numeric: tabular-nums !important;
+                }
+                #product_details .oe_price *,
+                #product_details .product_price .oe_currency_value,
+                #product_details .oe_currency_value {
+                    font-size: inherit !important;
+                    font-weight: inherit !important;
+                    color: inherit !important;
+                    font-family: inherit !important;
+                    line-height: inherit !important;
+                    letter-spacing: inherit !important;
                 }
                 /* Catálogo /shop: ocultar buscador redundante móvil y ordenar tarjetas */
                 #wrap .o_wsale_products_main_row .oe_product_cart .o_wsale_product_btn {
