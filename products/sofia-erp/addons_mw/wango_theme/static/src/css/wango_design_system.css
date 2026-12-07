@@ -223,10 +223,10 @@ p {
     font-family: var(--mw-font-family) !important;
     font-weight: 600 !important;
     letter-spacing: -0.01em !important;
-    border-radius: var(--mw-radius-pill) !important;
-    padding: 0.55rem 1.35rem !important;
-    font-size: 0.925rem !important;
-    transition: var(--mw-transition-normal) !important;
+    border-radius: 9px !important;
+    padding: 0.5rem 1.2rem !important;
+    font-size: 0.875rem !important;
+    transition: var(--mw-transition-fast) !important;
     box-shadow: none !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -234,25 +234,35 @@ p {
     gap: 0.4rem !important;
 }
 
-/* Botón Primario Amarillo Wanka */
-.btn-primary, 
-.btn-warning,
+/* Botón Primario Único: Azul Confianza (#2563EB) */
+.btn-primary,
 .btn-wanka-primary {
+    background-color: var(--mw-blue) !important;
+    border-color: var(--mw-blue) !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+
+.btn-primary:hover,
+.btn-wanka-primary:hover {
+    background-color: var(--mw-blue-hover) !important;
+    border-color: var(--mw-blue-hover) !important;
+    color: #FFFFFF !important;
+}
+
+/* Botón Secundario Amarillo (solo para .btn-warning explícito) */
+.btn-warning {
     background-color: var(--mw-yellow) !important;
     border-color: var(--mw-yellow) !important;
     color: var(--mw-text-main) !important;
-    font-weight: 700 !important;
-    box-shadow: 0 2px 6px rgba(255, 230, 0, 0.25) !important;
+    font-weight: 600 !important;
 }
 
-.btn-primary:hover, 
-.btn-warning:hover,
-.btn-wanka-primary:hover {
+.btn-warning:hover {
     background-color: var(--mw-yellow-hover) !important;
     border-color: var(--mw-yellow-hover) !important;
     color: var(--mw-text-main) !important;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(255, 230, 0, 0.4) !important;
 }
 
 /* Botón Acción Verde (Checkout / WhatsApp / Compra Rápida) */

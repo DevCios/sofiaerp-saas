@@ -47,10 +47,10 @@
                         </div>
                     </div>
 
-                    <!-- Cuotas -->
-                    <div class="wango-meli-installments mb-1">
+                    <!-- Cuotas (solo si el producto tiene cuotas reales configuradas) -->
+                    <div class="wango-meli-installments mb-1" t-if="product.deal_installments_text">
                         <span class="wango-meli-installments-text">
-                            <t t-out="product.deal_installments_text or '6 cuotas sin interés'"/>
+                            <t t-out="product.deal_installments_text"/>
                         </span>
                     </div>
 
@@ -68,18 +68,22 @@
                         <t t-out="product.name"/>
                     </a>
 
-                    <!-- Micro Social Proof & Rating (Senior Mercado Libre Polish) -->
-                    <div class="wango-card-rating-mini d-flex align-items-center gap-1 mt-1 mb-1">
-                        <span class="text-warning small" style="font-size: 0.76rem;">
-                            <i class="fa fa-star text-warning"/> <t t-out="'%.1f' % (product.wango_rating_avg or 4.9)"/>
-                        </span>
-                        <span class="text-muted" style="font-size: 0.72rem;">
-                            (<t t-out="product.wango_rating_count or 24"/>)
-                        </span>
-                        <span class="text-muted mx-1" style="font-size: 0.7rem; opacity: 0.5;">•</span>
-                        <span class="text-muted small" style="font-size: 0.72rem;">
-                            <t t-out="product.wango_sales_display or '+50 vendidos'"/>
-                        </span>
+                    <!-- Rating y ventas (solo datos reales, sin cifras inventadas) -->
+                    <div class="wango-card-rating-mini d-flex align-items-center gap-1 mt-1 mb-1" t-if="(product.wango_rating_count and product.wango_rating_count &gt; 0) or product.wango_sales_display">
+                        <t t-if="product.wango_rating_count and product.wango_rating_count &gt; 0">
+                            <span class="text-warning small" style="font-size: 0.78rem;">
+                                <i class="fa fa-star text-warning"/> <t t-out="'%.1f' % (product.wango_rating_avg or 5.0)"/>
+                            </span>
+                            <span class="text-muted" style="font-size: 0.76rem;">
+                                (<t t-out="product.wango_rating_count"/>)
+                            </span>
+                        </t>
+                        <t t-if="product.wango_sales_display">
+                            <span t-if="product.wango_rating_count and product.wango_rating_count &gt; 0" class="text-muted mx-1" style="font-size: 0.74rem; opacity: 0.5;">•</span>
+                            <span class="text-muted small" style="font-size: 0.76rem;">
+                                <t t-out="product.wango_sales_display"/>
+                            </span>
+                        </t>
                     </div>
                 </div>
 
@@ -126,18 +130,22 @@
                     <t t-out="product.name"/>
                 </a>
 
-                <!-- Micro Social Proof & Rating -->
-                <div class="wango-card-rating-mini d-flex align-items-center gap-1 mt-1 mb-2">
-                    <span class="text-warning small" style="font-size: 0.8rem;">
-                        <i class="fa fa-star text-warning"/> <t t-out="'%.1f' % (product.wango_rating_avg or 4.9)"/>
-                    </span>
-                    <span class="text-muted" style="font-size: 0.74rem;">
-                        (<t t-out="product.wango_rating_count or 24"/>)
-                    </span>
-                    <span class="text-muted mx-1" style="font-size: 0.7rem; opacity: 0.5;">•</span>
-                    <span class="text-muted small" style="font-size: 0.74rem;">
-                        <t t-out="product.wango_sales_display or '+50 vendidos'"/>
-                    </span>
+                <!-- Rating real (sin datos inventados) -->
+                <div class="wango-card-rating-mini d-flex align-items-center gap-1 mt-1 mb-2" t-if="(product.wango_rating_count and product.wango_rating_count &gt; 0) or product.wango_sales_display">
+                    <t t-if="product.wango_rating_count and product.wango_rating_count &gt; 0">
+                        <span class="text-warning small" style="font-size: 0.8rem;">
+                            <i class="fa fa-star text-warning"/> <t t-out="'%.1f' % (product.wango_rating_avg or 5.0)"/>
+                        </span>
+                        <span class="text-muted" style="font-size: 0.76rem;">
+                            (<t t-out="product.wango_rating_count"/>)
+                        </span>
+                    </t>
+                    <t t-if="product.wango_sales_display">
+                        <span t-if="product.wango_rating_count and product.wango_rating_count &gt; 0" class="text-muted mx-1" style="font-size: 0.74rem; opacity: 0.5;">•</span>
+                        <span class="text-muted small" style="font-size: 0.76rem;">
+                            <t t-out="product.wango_sales_display"/>
+                        </span>
+                    </t>
                 </div>
 
                 <!-- Precios -->
@@ -162,8 +170,8 @@
                         </t>
                     </div>
 
-                    <div class="wango-meli-installments-text small fw-medium mt-1">
-                        <t t-out="product.deal_installments_text or '6 cuotas sin interés'"/>
+                    <div class="wango-meli-installments-text small fw-medium mt-1" t-if="product.deal_installments_text">
+                        <t t-out="product.deal_installments_text"/>
                     </div>
 
                     <t t-if="product.deal_free_shipping">
@@ -505,29 +513,18 @@
         <t t-set="highlight_deal" t-value="request.env['product.template'].sudo().get_wango_highlight_deal(website=website)"/>
         <t t-set="daily_deals" t-value="request.env['product.template'].sudo().get_wango_daily_deals(website=website, limit=12)"/>
 
-        <div class="wango-deals-container mt-4">
+        <div class="wango-deals-container mt-4" t-if="highlight_deal or daily_deals">
             <div class="row g-3">
                 <!-- Columna Izquierda: Oferta Destacada del Día (1 Grande) -->
-                <div class="col-12 col-lg-3 col-xl-3">
+                <div t-att-class="'col-12 col-lg-3 col-xl-3' if daily_deals else 'col-12 col-md-5 col-lg-4'" t-if="highlight_deal">
                     <div class="wango-home-box bg-white p-3 p-md-4 rounded-3 shadow-sm h-100 d-flex flex-column justify-content-between">
-                        <t t-if="highlight_deal">
-                            <t t-set="product" t-value="highlight_deal"/>
-                            <t t-call="wango_store.wango_highlight_deal_card"/>
-                        </t>
-                        <t t-else="">
-                            <!-- Fallback si no hay productos cargados todavía -->
-                            <div class="text-center py-4">
-                                <span class="badge bg-warning text-dark fw-bold px-3 py-1 mb-2">Oferta destacada</span>
-                                <h5 class="fw-bold mt-2">Próximamente</h5>
-                                <p class="text-muted small">Nuevas ofertas relámpago cada semana en WanGO Store.</p>
-                                <a href="/shop" class="btn btn-outline-primary btn-sm rounded-pill mt-2">Explorar tienda</a>
-                            </div>
-                        </t>
+                        <t t-set="product" t-value="highlight_deal"/>
+                        <t t-call="wango_store.wango_highlight_deal_card"/>
                     </div>
                 </div>
 
-                <!-- Columna Derecha: Ofertas Múltiples (Slider de 4 por vista) -->
-                <div class="col-12 col-lg-9 col-xl-9">
+                <!-- Columna Derecha: Ofertas Múltiples (solo si hay ofertas reales) -->
+                <div t-att-class="'col-12 col-lg-9 col-xl-9' if highlight_deal else 'col-12'" t-if="daily_deals">
                     <div class="wango-home-box bg-white p-3 p-md-4 rounded-3 shadow-sm h-100 d-flex flex-column justify-content-between">
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-3">
@@ -567,11 +564,11 @@
         </div>
     </template>
 
-    <!-- SECCIÓN 4: Categorías en Cuadrícula 4x3 con Slider -->
+    <!-- SECCIÓN 4: Categorías en Cuadrícula 4x3 con Slider (solo si hay categorías reales) -->
     <template id="section_categories_grid" name="WanGO Sección 4: Categorías">
         <t t-set="categories" t-value="request.env['product.public.category'].sudo().get_wango_home_categories(website=website, limit=24)"/>
 
-        <div class="wango-home-box bg-white p-3 p-md-4 rounded-3 shadow-sm mt-4">
+        <div class="wango-home-box bg-white p-3 p-md-4 rounded-3 shadow-sm mt-4" t-if="categories">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <div class="d-flex align-items-baseline flex-wrap">
                     <h3 class="wango-box-title mb-0 me-3 mr-3">Categorías populares</h3>
@@ -684,11 +681,11 @@
                             </div>
                             
                             <h5 class="wango-trust-title fw-bold text-dark mb-1">
-                                <t t-out="badge.title"/>
+                                <t t-out="(badge.title or '').replace('WanGO', 'Mercado Wanka')"/>
                             </h5>
                             
                             <p class="wango-trust-desc text-muted small mb-2">
-                                <t t-out="badge.description"/>
+                                <t t-out="(badge.description or '').replace('WanGO', 'Mercado Wanka')"/>
                             </p>
 
                             <t t-if="badge.link_text">

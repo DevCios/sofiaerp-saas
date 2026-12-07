@@ -92,12 +92,90 @@
                 .text-primary { color: #2563EB !important; }
                 .text-success { color: #059669 !important; }
 
-                /* Pass 5: Calm type hierarchy (weights 400-600, no 800 shouting, tabular-nums) */
-                main h1, #wrap h1 { font-size: 1.5rem !important; font-weight: 600 !important; letter-spacing: -0.02em !important; color: #111827 !important; line-height: 1.25 !important; }
-                main h2, #wrap h2, .wango-box-title { font-size: 1.125rem !important; font-weight: 600 !important; letter-spacing: -0.015em !important; color: #111827 !important; line-height: 1.3 !important; }
-                main h3, #wrap h3 { font-size: 1rem !important; font-weight: 600 !important; color: #1F2937 !important; line-height: 1.35 !important; }
-                main h4, #wrap h4 { font-size: 0.9375rem !important; font-weight: 600 !important; color: #1F2937 !important; }
-                main h5, #wrap h5 { font-size: 0.875rem !important; font-weight: 600 !important; color: #374151 !important; }
+                /* Pass 5: Escala tipográfica y numérica uniforme (WCAG AA, cero microtextos < 12px) */
+                main h1, #wrap h1 { font-size: clamp(1.45rem, 2.2vw, 1.75rem) !important; font-weight: 700 !important; letter-spacing: -0.025em !important; color: #0F172A !important; line-height: 1.25 !important; }
+                main h2, #wrap h2, .wango-box-title { font-size: 1.15rem !important; font-weight: 700 !important; letter-spacing: -0.015em !important; color: #0F172A !important; line-height: 1.3 !important; }
+                main h3, #wrap h3 { font-size: 1rem !important; font-weight: 600 !important; color: #1E293B !important; line-height: 1.35 !important; }
+                main h4, #wrap h4 { font-size: 0.9375rem !important; font-weight: 600 !important; color: #1E293B !important; }
+                main h5, #wrap h5 { font-size: 0.875rem !important; font-weight: 600 !important; color: #334155 !important; }
+                .oe_currency_value, .product_price, .o_wsale_product_price, .mw-line-price, #mw_summary_total_val {
+                    font-variant-numeric: tabular-nums !important;
+                }
+                /* Precio destacado uniforme en Ficha de Producto (PDP) */
+                #product_details .product_price h3,
+                #product_details .product_price .oe_price,
+                #product_details .oe_price {
+                    font-size: 1.75rem !important;
+                    font-weight: 700 !important;
+                    color: #0F172A !important;
+                    letter-spacing: -0.025em !important;
+                    line-height: 1.2 !important;
+                }
+                /* Catálogo /shop: ocultar buscador redundante móvil y ordenar tarjetas */
+                #wrap .o_wsale_products_main_row .oe_product_cart .o_wsale_product_btn {
+                    order: 10 !important;
+                    margin-top: 8px !important;
+                }
+                #wrap .o_wsale_products_main_row .oe_product_cart .o_wsale_product_information_text {
+                    order: 1 !important;
+                }
+                #wrap .o_wsale_products_main_row .oe_product_cart .product_price {
+                    order: 2 !important;
+                    margin-top: 4px !important;
+                    font-size: 1.05rem !important;
+                    font-weight: 700 !important;
+                    color: #0F172A !important;
+                }
+                #wrap .o_wsale_products_main_row .oe_product_cart .o_wsale_product_sub {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    align-items: stretch !important;
+                    gap: 6px !important;
+                }
+                #wrap .o_wsale_products_main_row .oe_product_cart .a-submit,
+                #wrap .o_wsale_products_main_row .oe_product_cart .btn-success {
+                    background-color: #2563EB !important;
+                    border-color: #2563EB !important;
+                    color: #FFFFFF !important;
+                    border-radius: 8px !important;
+                    font-size: 0.84rem !important;
+                    font-weight: 600 !important;
+                    width: 100% !important;
+                }
+                #wrap .o_wsale_products_main_row .oe_product_cart .a-submit:hover {
+                    background-color: #1D4ED8 !important;
+                }
+                @media (max-width: 767.98px) {
+                    .o_wsale_products_page .o_wsale_products_searchbar_form,
+                    #products_grid .o_wsale_products_searchbar_form,
+                    .o_wsale_filmstrip_wrapper + .o_wsale_products_searchbar_form {
+                        display: none !important;
+                    }
+                    #wrap .o_wsale_products_main_row .oe_product_cart {
+                        min-height: 0 !important;
+                        height: auto !important;
+                    }
+                }
+                /* Modal de ubicación: <select> limpio sin flecha desplazada */
+                #wangoProductLocationModal select.form-control,
+                #wangoProductLocationModal select.form-select {
+                    display: block !important;
+                    width: 100% !important;
+                    height: 42px !important;
+                    padding: 0 34px 0 12px !important;
+                    border-radius: 9px !important;
+                    border: 1.5px solid #CBD5E1 !important;
+                    background-color: #FFFFFF !important;
+                    font-size: 0.88rem !important;
+                    color: #0F172A !important;
+                    appearance: auto !important;
+                    -webkit-appearance: menulist !important;
+                    background-image: none !important;
+                }
+                #wangoProductLocationModal .modal-body {
+                    max-height: 75vh;
+                    overflow-y: auto;
+                }
                 .wango-default-hero-banner { background: #14181F !important; }
                 .wango-default-hero-banner h1 { font-size: clamp(1.75rem, 2.8vw, 2.25rem) !important; font-weight: 600 !important; color: #FFFFFF !important; letter-spacing: -0.025em !important; }
 
@@ -388,6 +466,16 @@
             <script type="text/javascript">
                 <![CDATA[
                 document.addEventListener('DOMContentLoaded', function() {
+                    // Normalizar títulos de pestaña <title> al español
+                    if (document.title) {
+                        document.title = document.title
+                            .replace(/^Products\b/i, 'Catálogo')
+                            .replace(/^Shopping Cart\b/i, 'Finalizar compra')
+                            .replace(/^Login\b/i, 'Iniciar sesión')
+                            .replace(/^Sign up\b/i, 'Crear cuenta')
+                            .replace(/^Reset Password\b/i, 'Recuperar contraseña');
+                    }
+
                     var form = document.querySelector('form.oe_login_form, form.oe_signup_form, form.oe_reset_password_form');
                     if (!form || document.querySelector('.mw-auth-split')) return;
                     var isSignup = form.classList.contains('oe_signup_form');
@@ -413,7 +501,7 @@
                             '<span><i class="fa fa-shield me-2" style="color:#059669;"></i>Tengo un problema de seguridad</span>' +
                             '<i class="fa fa-angle-right" style="color:#64748B;"></i>' +
                         '</a>' +
-                        '<a class="mw-auth-biz-link" href="/vende-en-mercado-wanka">¿Vendes en Mercado Wanka? Crea tu tienda gratis →</a>';
+                        '<a class="mw-auth-biz-link" href="/vende-con-nosotros">¿Vendes en Mercado Wanka? Crea tu tienda gratis →</a>';
 
                     var right = document.createElement('div');
                     right.className = 'mw-auth-right';
@@ -430,8 +518,8 @@
                         foot.className = 'mw-auth-legal-footer';
                         foot.innerHTML =
                             '<div>' +
-                                '<a href="/privacy">Cómo cuidamos tu privacidad</a>' +
-                                '<a href="/terms">Términos y condiciones</a>' +
+                                '<a href="/politica-de-privacidad">Cómo cuidamos tu privacidad</a>' +
+                                '<a href="/terminos-y-condiciones">Términos y condiciones</a>' +
                                 '<a href="/libro-de-reclamaciones">Libro de Reclamaciones</a>' +
                             '</div>' +
                             '<div>© Mercado Wanka · Pagos protegidos por SOFIA PAY</div>';
@@ -1079,9 +1167,14 @@
                             <a href="/" class="text-decoration-none order-2 order-md-1 d-flex align-items-center">
                                 <img src="/wango_theme/static/src/img/mercadowanka_logo.png" 
                                      alt="Mercado Wanka" 
-                                     class="img-fluid" 
-                                     style="height: 54px; max-height: 54px; width: auto; object-fit: contain;"
+                                     class="img-fluid mw-header-brand-logo" 
                                      onerror="this.style.display='none'; var b = document.getElementById('wango_header_brand_fallback'); if(b) b.style.setProperty('display', 'flex', 'important');"/>
+                                <style>
+                                    .mw-header-brand-logo { height: 48px; max-height: 48px; width: auto; object-fit: contain; }
+                                    @media (max-width: 767.98px) {
+                                        .mw-header-brand-logo { height: 34px !important; max-height: 34px !important; max-width: 132px !important; }
+                                    }
+                                </style>
                                 <div id="wango_header_brand_fallback" class="d-none flex-column lh-1" style="display: none;">
                                     <span style="font-weight: 800; font-size: 1.15rem; color: #111827; letter-spacing: -0.03em;">
                                         mercado<span style="color: #111827; background: #FACC15; padding: 2px 6px; border-radius: 5px; margin-left: 3px; font-size: 1rem; font-weight: 800;">wanka</span>

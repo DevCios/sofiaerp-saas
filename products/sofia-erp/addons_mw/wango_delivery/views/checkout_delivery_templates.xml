@@ -27,7 +27,7 @@
                             <div class="flex-grow-1">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <span class="fw-bold text-dark" style="font-size: 0.88rem;">Retiro en Agente Wanka o Tienda</span>
-                                    <span class="badge rounded-pill px-2 py-1" style="background:#ecfdf5; color:#059669; font-size:0.76rem; font-weight:700;">Gratis</span>
+                                    <span id="wango_pickup_free_badge" class="badge rounded-pill px-2 py-1" style="background:#ecfdf5; color:#059669; font-size:0.76rem; font-weight:700;">Gratis</span>
                                 </div>
                                 <p class="text-muted mb-0 small" id="wango_pickup_status_msg">Ingresa tu ubicación para ver disponibilidad.</p>
                                 <a href="#" id="wango_widget_view_branches" class="small text-primary d-none" style="text-decoration: underline; font-size: 0.78rem;">Ver puntos de retiro y Agentes Wanka</a>

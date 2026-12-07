@@ -473,10 +473,10 @@
                                 ← <span class="mw-back-label-full">Seguir comprando</span><span class="mw-back-label-short">Tienda</span>
                             </a>
                             <div class="min-w-0">
-                                <h4 class="fw-semibold mb-0 text-truncate" style="color: #0F172A; font-size: 1.18rem; letter-spacing: -0.02em;">
-                                    Finalizar su compra
-                                </h4>
-                                <div class="d-none d-sm-block" style="font-size: 0.82rem; color: #64748B;">
+                                <h1 class="fw-bold mb-0" style="color: #0F172A; font-size: clamp(1.08rem, 2vw, 1.38rem) !important; letter-spacing: -0.025em; line-height: 1.2;">
+                                    Finalizar tu compra
+                                </h1>
+                                <div class="d-none d-sm-block" style="font-size: 0.84rem; color: #64748B;">
                                     Elige tu forma de entrega y pago
                                 </div>
                             </div>
@@ -647,7 +647,7 @@
                                     <div>
                                         <form action="/shop/pricelist" method="post" id="mw_coupon_form" class="mw-coupon-form">
                                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                            <input type="text" name="promo" class="mw-coupon-input" placeholder="Código de cupón o descuento" autocomplete="off"/>
+                                            <input type="text" name="promo" class="mw-coupon-input" placeholder="Código de cupón" autocomplete="off"/>
                                             <button type="submit" class="mw-coupon-btn">Aplicar</button>
                                         </form>
                                         <div id="mw_coupon_feedback" class="mt-1"></div>

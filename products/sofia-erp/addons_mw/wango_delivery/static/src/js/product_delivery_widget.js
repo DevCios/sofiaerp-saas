@@ -682,18 +682,21 @@
 
                     // 1. Retiro en Tienda / Agente
                     var storePickup = res.store_pickup || {};
+                    var freeBadge = document.getElementById('wango_pickup_free_badge');
                     if (storePickup.available) {
+                        if (freeBadge) freeBadge.classList.remove('d-none');
                         if (pickupStatus) {
                             if (storePickup.time_display) {
-                                pickupStatus.innerHTML = '<span class="text-success font-weight-bold">✓ Disponible para retiro</span> <br><small class="text-muted">' + storePickup.time_display + '</small>';
+                                pickupStatus.innerHTML = '<span class="text-success fw-semibold">✓ Disponible para retiro</span> <span class="text-muted">· ' + storePickup.time_display + '</span>';
                             } else {
-                                pickupStatus.innerHTML = '<span class="text-success font-weight-bold">✓ Disponible para retiro</span>';
+                                pickupStatus.innerHTML = '<span class="text-success fw-semibold">✓ Disponible para retiro</span>';
                             }
                         }
                         if (viewBranchesLink) viewBranchesLink.classList.remove('d-none');
                         currentBranches = storePickup.branches || [];
                     } else {
-                        if (pickupStatus) pickupStatus.innerHTML = '<span class="text-danger">✕ Sin stock en locales de la zona</span>';
+                        if (freeBadge) freeBadge.classList.add('d-none');
+                        if (pickupStatus) pickupStatus.innerHTML = '<span class="text-muted">Coordinar retiro en tienda al finalizar compra</span>';
                         if (viewBranchesLink) viewBranchesLink.classList.add('d-none');
                         currentBranches = [];
                     }
@@ -709,10 +712,10 @@
                         }
                     } else {
                         if (homeCost) homeCost.textContent = '';
-                        if (homeTime) homeTime.innerHTML = '<span class="text-danger">✕ Sin cobertura de reparto directo</span>';
+                        if (homeTime) homeTime.innerHTML = '<span class="text-muted">Disponible · Coordinado al finalizar compra</span>';
                         if (optHome) {
-                            optHome.style.opacity = '0.7';
-                            optHome.classList.add('disabled');
+                            optHome.style.opacity = '1';
+                            optHome.classList.remove('disabled');
                         }
                     }
 
@@ -728,10 +731,10 @@
                         widget.setAttribute('data-cheapest-agency-id', agencyShip.id);
                     } else {
                         if (agencyCost) agencyCost.textContent = '';
-                        if (agencyTime) agencyTime.innerHTML = '<span class="text-danger">✕ Envío por agencia no disponible</span>';
+                        if (agencyTime) agencyTime.innerHTML = '<span class="text-muted">Shalom / Olva · Envíos a todo el Perú</span>';
                         if (optAgency) {
-                            optAgency.style.opacity = '0.7';
-                            optAgency.classList.add('disabled');
+                            optAgency.style.opacity = '1';
+                            optAgency.classList.remove('disabled');
                         }
                         widget.removeAttribute('data-cheapest-agency-id');
                     }
