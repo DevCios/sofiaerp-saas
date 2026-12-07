@@ -568,7 +568,7 @@
 
                                     <button type="submit" class="mw-btn-pay-mp">
                                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                                        <span>Pagar S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/> con SOFIA PAY</span>
+                                        <span>Pagar ahora</span>
                                     </button>
 
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-1">
