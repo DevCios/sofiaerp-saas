@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Bloque Producción Odoo 20: Carrito Profesional + Selector de Entrega + Pago Seguro Mercado Pago (Tarjetas / Yape / Plin) -->
-    <template id="wango_cart_mercadopago_express" inherit_id="website.layout" name="Mercado Wanka Checkout Express (Entrega + Mercado Pago)" priority="30">
+    <!-- Bloque Producción Odoo 20: Checkout Unificado en 1 Solo Paso (Resumen Interactivo + Entrega + SOFIA PAY) -->
+    <template id="wango_cart_mercadopago_express" inherit_id="website.layout" name="Mercado Wanka Checkout Express 1-Paso (SOFIA PAY)" priority="30">
         <xpath expr="//main" position="inside">
             <t t-if="request and request.httprequest and request.httprequest.path.rstrip('/') == '/shop/cart'">
             <t t-set="mw_order" t-value="website.sale_get_order()"/>
+            <t t-set="mw_has_items" t-value="bool(mw_order and mw_order.website_order_line)"/>
             <style>
-                /* === MERCADO WANKA: CARRITO COMPACTO SIN ESPACIOS MUERTOS (/shop/cart) === */
+                /* === MERCADO WANKA: CHECKOUT UNIFICADO 1 PASO (/shop/cart) === */
                 main,
                 main #wrap,
                 main #wrap.oe_website_sale,
@@ -19,7 +20,7 @@
                     min-height: 0 !important;
                     height: auto !important;
                     flex: 0 0 auto !important;
-                    padding-top: 12px !important;
+                    padding-top: 10px !important;
                     padding-bottom: 0 !important;
                     margin-bottom: 0 !important;
                 }
@@ -36,170 +37,15 @@
                     margin-bottom: 0 !important;
                     min-height: 0 !important;
                 }
-                #wrap .oe_structure:empty {
-                    display: none !important;
-                }
-                #mw_cart_express_wrapper {
-                    margin-top: 8px !important;
-                    padding-top: 0 !important;
-                    padding-bottom: 24px !important;
-                }
-                /* Flujo 2 pasos: Paso 1 = Carrito, Paso 2 = Entrega y Pago (cero scroll largo en móvil) */
-                body.mw-cart-step-1 #mw_cart_express_wrapper {
-                    display: none !important;
-                }
-                body.mw-cart-step-2 #mw_cart_express_wrapper {
-                    display: block !important;
-                }
-                .mw-step-bar {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    margin-bottom: 14px;
-                    font-size: 0.85rem;
-                    font-weight: 600;
-                    color: #64748B;
-                }
-                .mw-step-pill {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 5px 12px;
-                    border-radius: 999px;
-                    background: #FFFFFF;
-                    border: 1px solid #E2E8F0;
-                    color: #64748B;
-                    cursor: pointer;
-                    transition: all 0.15s ease;
-                }
-                .mw-step-pill.is-active {
-                    background: #EFF6FF;
-                    border-color: #2563EB;
-                    color: #1D4ED8;
-                }
-                .mw-step-pill.is-done {
-                    background: #ECFDF5;
-                    border-color: #A7F3D0;
-                    color: #065F46;
-                }
-                .mw-btn-continue-step2 {
-                    display: flex !important;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 8px;
-                    width: 100%;
-                    padding: 12px 16px;
-                    margin: 12px 0 6px;
-                    border: none;
-                    border-radius: 10px;
-                    background: #2563EB !important;
-                    color: #FFFFFF !important;
-                    font-size: 0.95rem;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: background-color 0.15s ease;
-                }
-                .mw-btn-continue-step2:hover {
-                    background: #1D4ED8 !important;
-                }
-                .mw-back-to-cart-btn {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    background: #FFFFFF;
-                    border: 1px solid #CBD5E1;
-                    border-radius: 8px;
-                    padding: 6px 12px;
-                    font-size: 0.84rem;
-                    font-weight: 600;
-                    color: #334155;
-                    cursor: pointer;
-                    margin-bottom: 12px;
-                }
-                .mw-back-to-cart-btn:hover {
-                    background: #F8FAFC;
-                    color: #0F172A;
-                }
-                #wrap .oe_cart a,
-                #wrap #o_cart_summary a {
-                    color: #2563EB !important;
-                }
-                /* Ocultar barra redundante "Orden > Dirección > Pago" (aquí se paga en 1 solo paso) */
+                #wrap .oe_structure:empty,
                 #wrap .o_wizard,
                 #wrap .o_wsale_checkout_steps {
                     display: none !important;
                 }
-                /* Alinear tarjetas superiores sin huecos vacíos */
-                #wrap .oe_website_sale .row,
-                #wrap .row:has(.oe_cart) {
-                    align-items: flex-start !important;
-                    margin-bottom: 0 !important;
-                    --bs-gutter-y: 12px !important;
-                }
-                #wrap .oe_cart,
-                #wrap #o_cart_summary,
-                #wrap .o_total_card {
-                    background: #FFFFFF !important;
-                    border: 1px solid rgba(17, 24, 39, 0.08) !important;
-                    border-radius: 12px !important;
-                    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04) !important;
-                    min-height: 0 !important;
-                    height: auto !important;
-                    margin-bottom: 0 !important;
-                }
-                #wrap .oe_cart {
-                    padding: 16px 20px !important;
-                }
-                #wrap .oe_cart .o_cart_product {
-                    padding-top: 8px !important;
-                    padding-bottom: 8px !important;
-                }
-                #wrap #o_cart_summary,
-                #wrap .o_total_card,
-                #wrap .o_total_card .card-body {
-                    padding: 14px 18px !important;
-                }
-                #wrap .o_cart_summary_sticky,
-                #wrap .mb-5,
-                #wrap .pb-5 {
-                    margin-bottom: 8px !important;
-                    padding-bottom: 8px !important;
-                }
-                /* Ocultar el CTA nativo competidor de Odoo en el resumen para dejar un único botón de pago Mercado Pago */
-                #o_cart_summary a[name="website_sale_main_button"],
-                #o_cart_summary a[href="/shop/checkout"],
-                #o_cart_summary a[href="/shop/checkout?express=1"],
-                .o_total_card a[name="website_sale_main_button"],
-                .o_total_card a[href="/shop/checkout"],
-                .o_total_card a[href="/shop/checkout?express=1"] {
-                    display: none !important;
-                }
-                .mw-receipt-pill {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 7px 14px;
-                    border-radius: 10px;
-                    border: 1.5px solid #cbd5e1;
-                    background: #ffffff;
-                    color: #334155;
-                    font-size: 0.84rem;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.18s ease;
-                    margin: 0;
-                }
-                .mw-receipt-pill input[type="radio"] {
-                    position: absolute;
-                    opacity: 0;
-                    pointer-events: none;
-                }
-                .mw-receipt-pill.mw-active,
-                .mw-receipt-pill:has(input:checked) {
-                    border-color: #2563eb;
-                    background: #f0f7ff;
-                    color: #1d4ed8;
-                    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+                #mw_cart_express_wrapper {
+                    margin-top: 4px !important;
+                    padding-top: 0 !important;
+                    padding-bottom: 24px !important;
                 }
 
                 /* Tarjeta principal Checkout Express — Acabado Fintech Premium */
@@ -213,23 +59,63 @@
                 .mw-express-header {
                     background: #FFFFFF;
                     border-bottom: 1px solid #F1F5F9;
-                    padding: 20px 28px;
+                    padding: 18px 26px;
                 }
+                .mw-express-body {
+                    padding: 24px 26px;
+                }
+                .mw-back-to-cart-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    background: #FFFFFF;
+                    border: 1px solid #CBD5E1;
+                    border-radius: 9px;
+                    padding: 6px 12px;
+                    font-size: 0.82rem;
+                    font-weight: 600;
+                    color: #334155 !important;
+                    text-decoration: none !important;
+                    transition: all 0.15s ease;
+                    white-space: nowrap;
+                }
+                .mw-back-to-cart-btn:hover {
+                    background: #F8FAFC;
+                    border-color: #94A3B8;
+                    color: #0F172A !important;
+                }
+
+                /* Panel Resumen Interactivo */
                 .mw-summary-panel {
                     background: #F8FAFC;
                     border: 1px solid #E2E8F0;
                     border-radius: 14px;
-                    padding: 22px 24px;
+                    padding: 20px 22px;
+                }
+                .mw-summary-list {
+                    border-top: 1px solid #E2E8F0;
+                    border-bottom: 1px solid #E2E8F0;
+                    padding: 6px 0;
+                    max-height: 248px;
+                    overflow-y: auto;
                 }
                 .mw-summary-item {
                     display: flex;
                     align-items: center;
-                    gap: 12px;
-                    padding: 8px 0;
+                    gap: 11px;
+                    padding: 9px 0;
+                    transition: opacity 0.15s ease;
+                }
+                .mw-summary-item + .mw-summary-item {
+                    border-top: 1px solid #EEF2F6;
+                }
+                .mw-summary-item.is-updating {
+                    opacity: 0.45;
+                    pointer-events: none;
                 }
                 .mw-summary-thumb {
-                    width: 48px;
-                    height: 48px;
+                    width: 46px;
+                    height: 46px;
                     border-radius: 10px;
                     border: 1px solid #E2E8F0;
                     background: #FFFFFF;
@@ -237,23 +123,126 @@
                     padding: 4px;
                     flex-shrink: 0;
                 }
-                .mw-summary-qty {
+                .mw-qty-stepper {
+                    display: inline-flex;
+                    align-items: center;
+                    background: #FFFFFF;
+                    border: 1px solid #CBD5E1;
+                    border-radius: 8px;
+                    overflow: hidden;
+                    height: 26px;
+                }
+                .mw-qty-btn {
+                    width: 26px;
+                    height: 24px;
+                    border: none;
+                    background: transparent;
+                    color: #334155;
+                    font-size: 0.9rem;
+                    font-weight: 600;
+                    line-height: 1;
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    min-width: 22px;
-                    height: 20px;
-                    padding: 0 6px;
-                    border-radius: 999px;
-                    background: #E2E8F0;
-                    color: #0F172A;
-                    font-size: 0.72rem;
-                    font-weight: 600;
+                    cursor: pointer;
+                    transition: background-color 0.12s ease, color 0.12s ease;
+                    padding: 0;
                 }
+                .mw-qty-btn:hover {
+                    background: #EFF6FF;
+                    color: #2563EB;
+                }
+                .mw-qty-val {
+                    min-width: 26px;
+                    text-align: center;
+                    font-size: 0.78rem;
+                    font-weight: 600;
+                    color: #0F172A;
+                    font-variant-numeric: tabular-nums;
+                    border-left: 1px solid #E2E8F0;
+                    border-right: 1px solid #E2E8F0;
+                    line-height: 24px;
+                    padding: 0 4px;
+                }
+                .mw-remove-btn {
+                    border: none;
+                    background: transparent;
+                    color: #94A3B8;
+                    padding: 2px 5px;
+                    border-radius: 6px;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: color 0.12s ease, background-color 0.12s ease;
+                }
+                .mw-remove-btn:hover {
+                    color: #DC2626;
+                    background: #FEF2F2;
+                }
+
+                /* Cupón compacto */
+                .mw-coupon-form {
+                    display: flex;
+                    gap: 8px;
+                }
+                .mw-coupon-input {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    height: 38px;
+                    padding: 0 12px;
+                    border: 1px solid #CBD5E1;
+                    border-radius: 9px;
+                    background: #FFFFFF;
+                    font-size: 0.83rem;
+                    color: #0F172A;
+                    outline: none;
+                    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+                }
+                .mw-coupon-input:focus {
+                    border-color: #2563EB;
+                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+                }
+                .mw-coupon-btn {
+                    height: 38px;
+                    padding: 0 14px;
+                    border: 1px solid #CBD5E1;
+                    border-radius: 9px;
+                    background: #FFFFFF;
+                    color: #0F172A;
+                    font-size: 0.82rem;
+                    font-weight: 600;
+                    cursor: pointer;
+                    white-space: nowrap;
+                    transition: all 0.15s ease;
+                }
+                .mw-coupon-btn:hover {
+                    background: #0F172A;
+                    border-color: #0F172A;
+                    color: #FFFFFF;
+                }
+
+                /* Opciones de Entrega */
                 .mw-delivery-option {
                     position: relative;
+                    display: flex;
+                    align-items: center;
+                    gap: 11px;
+                    width: 100%;
+                    padding: 12px 13px;
+                    border: 1.5px solid #E2E8F0;
+                    border-radius: 12px;
+                    background: #FFFFFF;
+                    cursor: pointer;
+                    transition: all 0.18s ease;
+                    margin: 0;
                 }
-                .mw-delivery-option.mw-active {
+                .mw-delivery-option:hover {
+                    border-color: #93C5FD;
+                    background: #F8FAFC;
+                }
+                .mw-delivery-option.mw-active,
+                .mw-delivery-option:has(input:checked) {
                     border-color: #2563EB !important;
                     background: #EFF6FF !important;
                     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
@@ -262,25 +251,120 @@
                     content: "✓";
                     position: absolute;
                     top: 6px;
-                    right: 8px;
-                    width: 18px;
-                    height: 18px;
+                    right: 7px;
+                    width: 17px;
+                    height: 17px;
                     border-radius: 999px;
                     background: #2563EB;
                     color: #FFFFFF;
-                    font-size: 11px;
+                    font-size: 10px;
                     font-weight: 700;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                 }
-                .mw-trust-badge-row {
+                .mw-delivery-option input[type="radio"] {
+                    position: absolute;
+                    opacity: 0;
+                    pointer-events: none;
+                }
+                .mw-icon-box {
+                    width: 38px;
+                    height: 38px;
+                    min-width: 38px;
+                    border-radius: 10px;
                     display: flex;
                     align-items: center;
-                    gap: 8px;
-                    font-size: 0.8rem;
-                    color: #475569;
+                    justify-content: center;
                 }
+                .mw-icon-blue { background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; }
+                .mw-icon-green { background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; }
+                .mw-icon-amber { background: #FFFBEB; color: #D97706; border: 1px solid #FDE68A; }
+
+                /* Input dirección */
+                .mw-notes-input-wrap {
+                    position: relative;
+                }
+                .mw-notes-input-wrap svg {
+                    position: absolute;
+                    left: 14px;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    color: #64748B;
+                    pointer-events: none;
+                }
+                .mw-notes-input {
+                    height: 44px;
+                    padding-left: 40px !important;
+                    padding-right: 14px !important;
+                    border-radius: 10px !important;
+                    border: 1.5px solid #CBD5E1 !important;
+                    font-size: 0.9rem !important;
+                    color: #0F172A !important;
+                    background: #FFFFFF !important;
+                    transition: all 0.2s ease;
+                }
+                .mw-notes-input:focus {
+                    border-color: #2563EB !important;
+                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+                }
+
+                /* Comprobante SUNAT */
+                .mw-receipt-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 7px 14px;
+                    border-radius: 10px;
+                    border: 1.5px solid #CBD5E1;
+                    background: #FFFFFF;
+                    color: #334155;
+                    font-size: 0.84rem;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.18s ease;
+                    margin: 0;
+                    height: 40px;
+                }
+                .mw-receipt-pill input[type="radio"] {
+                    position: absolute;
+                    opacity: 0;
+                    pointer-events: none;
+                }
+                .mw-receipt-pill.mw-active,
+                .mw-receipt-pill:has(input:checked) {
+                    border-color: #2563EB;
+                    background: #EFF6FF;
+                    color: #1D4ED8;
+                    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+                }
+
+                /* Botón Pagar */
+                .mw-btn-pay-mp {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 8px;
+                    width: 100%;
+                    height: 48px;
+                    padding: 10px 20px;
+                    border: none;
+                    border-radius: 11px;
+                    background: #2563EB;
+                    color: #FFFFFF !important;
+                    font-weight: 600;
+                    font-size: 0.96rem;
+                    font-variant-numeric: tabular-nums;
+                    transition: background-color 150ms ease;
+                    cursor: pointer;
+                }
+                .mw-btn-pay-mp:hover {
+                    background: #1D4ED8;
+                }
+                .mw-btn-pay-mp:active {
+                    background: #1E40AF;
+                }
+
                 .mw-method-chip {
                     display: inline-flex;
                     align-items: center;
@@ -292,225 +376,167 @@
                     font-weight: 600;
                     color: #334155;
                 }
-                .mw-delivery-option {
-                    position: relative;
+                .mw-trust-badge-row {
                     display: flex;
                     align-items: center;
-                    gap: 12px;
-                    width: 100%;
-                    padding: 13px 14px;
-                    border: 1.5px solid #e2e8f0;
-                    border-radius: 12px;
-                    background: #ffffff;
-                    cursor: pointer;
-                    transition: all 0.18s ease;
-                    margin: 0;
-                }
-                .mw-delivery-option:hover {
-                    border-color: #93c5fd;
-                    background: #f8fafc;
-                }
-                .mw-delivery-option.mw-active,
-                .mw-delivery-option:has(input:checked) {
-                    border-color: #2563eb;
-                    background: #f0f7ff;
-                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-                }
-                .mw-delivery-option input[type="radio"] {
-                    position: absolute;
-                    opacity: 0;
-                    pointer-events: none;
-                }
-                .mw-icon-box {
-                    width: 40px;
-                    height: 40px;
-                    min-width: 40px;
-                    border-radius: 10px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                }
-                .mw-icon-blue { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
-                .mw-icon-green { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-                .mw-icon-amber { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
-                .mw-icon-purple { background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; }
-
-                .mw-notes-input-wrap {
-                    position: relative;
-                }
-                .mw-notes-input-wrap svg {
-                    position: absolute;
-                    left: 14px;
-                    top: 50%;
-                    transform: translateY(-50%);
-                    color: #64748b;
-                    pointer-events: none;
-                }
-                .mw-notes-input {
-                    height: 46px;
-                    padding-left: 42px !important;
-                    padding-right: 14px !important;
-                    border-radius: 10px !important;
-                    border: 1.5px solid #cbd5e1 !important;
-                    font-size: 0.92rem !important;
-                    color: #0f172a !important;
-                    background: #ffffff !important;
-                    transition: all 0.2s ease;
-                }
-                .mw-notes-input:focus {
-                    border-color: #2563eb !important;
-                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+                    gap: 7px;
+                    font-size: 0.79rem;
+                    color: #475569;
                 }
 
-                .mw-btn-pay-mp {
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 8px;
-                    width: 100%;
-                    min-height: 46px;
-                    padding: 10px 20px;
-                    border: none;
-                    border-radius: 8px;
-                    background: #2563EB;
-                    color: #FFFFFF !important;
-                    font-weight: 600;
-                    font-size: 0.9375rem;
-                    font-variant-numeric: tabular-nums;
-                    box-shadow: none;
-                    transition: background-color 150ms ease;
-                    cursor: pointer;
+                /* Responsive móvil: compacto, ordenado y sin scroll excesivo */
+                @media (max-width: 767.98px) {
+                    .mw-express-card {
+                        border-radius: 14px;
+                    }
+                    .mw-express-header {
+                        padding: 14px 16px;
+                    }
+                    .mw-express-body {
+                        padding: 16px;
+                    }
+                    .mw-summary-panel {
+                        padding: 16px;
+                        border-radius: 12px;
+                    }
+                    .mw-delivery-option {
+                        flex-direction: column;
+                        align-items: center;
+                        text-align: center;
+                        gap: 6px;
+                        padding: 11px 6px;
+                    }
+                    .mw-delivery-option .mw-icon-box {
+                        width: 34px;
+                        height: 34px;
+                        min-width: 34px;
+                    }
+                    .mw-delivery-option .mw-delivery-sub {
+                        display: none;
+                    }
+                    .mw-delivery-option.mw-active::after {
+                        top: 5px;
+                        right: 5px;
+                        width: 15px;
+                        height: 15px;
+                        font-size: 9px;
+                    }
+                    .mw-header-logo {
+                        height: 32px !important;
+                    }
+                    .mw-back-label-full {
+                        display: none;
+                    }
                 }
-                .mw-btn-pay-mp:hover {
-                    background: #1D4ED8;
-                }
-                .mw-btn-pay-mp:active {
-                    background: #1E40AF;
-                }
-
-                .mw-pay-pill {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 5px;
-                    padding: 4px 10px;
-                    border-radius: 999px;
-                    font-size: 0.76rem;
-                    font-weight: 700;
-                    border: 1px solid #e2e8f0;
-                    background: #ffffff;
-                    color: #334155;
-                }
-                .mw-pay-pill-yape { background: #faf5ff; border-color: #e9d5ff; color: #742284; }
-                .mw-pay-pill-plin { background: #f0fdfa; border-color: #99f6e4; color: #0f766e; }
-                .mw-pay-pill-mp { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }
-
-                .mw-trust-panel {
-                    background: #f8fafc;
-                    border: 1px solid #e2e8f0;
-                    border-radius: 14px;
-                    padding: 18px;
-                    height: 100%;
-                }
-                .mw-trust-item {
-                    display: flex;
-                    align-items: flex-start;
-                    gap: 11px;
-                }
-                .mw-trust-dot {
-                    width: 32px;
-                    height: 32px;
-                    min-width: 32px;
-                    border-radius: 9px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    margin-top: 1px;
+                @media (min-width: 768px) {
+                    .mw-back-label-short {
+                        display: none;
+                    }
                 }
             </style>
 
-            <div class="container pb-4 pt-1" id="mw_cart_express_wrapper" style="margin-top: 4px;" t-if="mw_order and mw_order.order_line">
+            <!-- Ocultar carrito nativo de Odoo SOLO cuando hay productos (sin parpadeo) -->
+            <t t-if="mw_has_items">
+                <style>
+                    #wrap .oe_website_sale .row:has(.oe_cart),
+                    #wrap .row:has(.oe_cart) {
+                        display: none !important;
+                    }
+                </style>
+            </t>
+
+            <div class="container pb-4 pt-1" id="mw_cart_express_wrapper" t-if="mw_has_items">
                 <t t-if="request.params.get('error') == 'mp_not_configured'">
-                    <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" style="border-radius: 12px; font-size: 0.9rem;">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                        <span>Mercado Pago aún no está disponible en este entorno. Usa el checkout clásico o contáctanos por soporte.</span>
+                    <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" style="border-radius: 12px; font-size: 0.88rem;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <span>SOFIA PAY no está disponible en este entorno. Usa el checkout clásico o contáctanos.</span>
                     </div>
                 </t>
 
+                <!-- Formulario oculto compartido para actualizar cantidades / eliminar -->
+                <form action="/shop/mw/cart/qty" method="post" id="mw_qty_update_form" class="d-none">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="line_id" id="mw_qty_line_id" value=""/>
+                    <input type="hidden" name="product_id" id="mw_qty_product_id" value=""/>
+                    <input type="hidden" name="set_qty" id="mw_qty_set_qty" value=""/>
+                </form>
+
                 <div class="mw-express-card">
-                    <!-- Header único, limpio y con jerarquía premium -->
-                    <div class="mw-express-header d-flex flex-wrap align-items-center justify-content-between gap-3">
-                        <div class="d-flex align-items-center gap-3">
-                            <button type="button" id="mw_btn_back_to_step1" class="mw-back-to-cart-btn mb-0" title="Volver a tu carrito">
-                                ← Carrito
-                            </button>
-                            <div>
-                                <h4 class="fw-semibold mb-0" style="color: #0F172A; font-size: 1.25rem; letter-spacing: -0.02em;">
+                    <!-- Header limpio con acción Seguir comprando + marca SOFIA PAY -->
+                    <div class="mw-express-header d-flex align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
+                            <a href="/shop" class="mw-back-to-cart-btn" title="Seguir comprando">
+                                ← <span class="mw-back-label-full">Seguir comprando</span><span class="mw-back-label-short">Tienda</span>
+                            </a>
+                            <div class="min-w-0">
+                                <h4 class="fw-semibold mb-0 text-truncate" style="color: #0F172A; font-size: 1.18rem; letter-spacing: -0.02em;">
                                     Finalizar su compra
                                 </h4>
-                                <div style="font-size: 0.84rem; color: #64748B;">
+                                <div class="d-none d-sm-block" style="font-size: 0.82rem; color: #64748B;">
                                     Elige tu forma de entrega y pago
                                 </div>
                             </div>
                         </div>
                         <img src="/wango_store/static/src/img/sofia_pay_logo.jpg"
                              alt="SOFIA PAY — Pago Seguro"
-                             style="height: 42px; width: auto; object-fit: contain; mix-blend-mode: multiply;"/>
+                             class="mw-header-logo flex-shrink-0"
+                             style="height: 40px; width: auto; object-fit: contain; mix-blend-mode: multiply;"/>
                     </div>
 
-                    <!-- Body 2 columnas equilibradas -->
-                    <div class="p-3 p-md-4" style="padding: 26px 28px !important;">
+                    <!-- Body 2 columnas: MÓVIL (Resumen ARRIBA, Entrega/Pago ABAJO) | DESKTOP (Entrega/Pago IZQ, Resumen DER) -->
+                    <div class="mw-express-body">
                         <div class="row g-4 align-items-start">
-                            <!-- Columna Izquierda: Entrega + Dirección + Comprobante + CTA -->
-                            <div class="col-lg-7">
+                            <!-- Columna Entrega + Dirección + SUNAT + Pagar (order-2 en móvil, order-lg-1 en desktop) -->
+                            <div class="col-lg-7 order-2 order-lg-1">
                                 <form action="/shop/mercadopago/set_delivery" method="post" id="mw_express_checkout_form">
                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
 
                                     <div class="fw-semibold mb-2" style="font-size: 0.84rem; color: #0F172A;">
                                         1. Entrega
                                     </div>
-                                    <div class="row g-2 mb-4">
-                                        <div class="col-md-4">
+                                    <div class="row g-2 mb-3 mb-md-4">
+                                        <div class="col-4 col-md-4">
                                             <label class="mw-delivery-option mw-active" data-mode="home_delivery">
                                                 <input type="radio" name="delivery_mode" value="home_delivery" checked="checked"/>
                                                 <div class="mw-icon-box mw-icon-blue">
                                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
                                                 </div>
                                                 <div class="lh-sm">
-                                                    <div class="fw-semibold" style="font-size: 0.86rem; color: #0f172a;">Delivery</div>
-                                                    <div style="font-size: 0.74rem; color: #64748b;">A domicilio</div>
+                                                    <div class="fw-semibold" style="font-size: 0.84rem; color: #0F172A;">Delivery</div>
+                                                    <div class="mw-delivery-sub" style="font-size: 0.73rem; color: #64748B;">A domicilio</div>
                                                 </div>
                                             </label>
                                         </div>
-                                        <div class="col-md-4">
+                                        <div class="col-4 col-md-4">
                                             <label class="mw-delivery-option" data-mode="store_pickup">
                                                 <input type="radio" name="delivery_mode" value="store_pickup"/>
                                                 <div class="mw-icon-box mw-icon-green">
                                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
                                                 </div>
                                                 <div class="lh-sm">
-                                                    <div class="fw-semibold d-flex align-items-center gap-1" style="font-size: 0.86rem; color: #0f172a;">
+                                                    <div class="fw-semibold d-flex align-items-center justify-content-center justify-content-md-start gap-1" style="font-size: 0.84rem; color: #0F172A;">
                                                         Retiro
-                                                        <span style="font-size: 0.66rem; color: #059669; background: #DCFCE7; padding: 1px 6px; border-radius: 99px; font-weight: 600;">Gratis</span>
+                                                        <span class="d-none d-sm-inline" style="font-size: 0.64rem; color: #059669; background: #DCFCE7; padding: 1px 5px; border-radius: 99px; font-weight: 600;">Gratis</span>
                                                     </div>
-                                                    <div style="font-size: 0.74rem; color: #64748b;">En tienda</div>
+                                                    <div class="mw-delivery-sub" style="font-size: 0.73rem; color: #64748B;">En tienda</div>
                                                 </div>
                                             </label>
                                         </div>
-                                        <div class="col-md-4">
+                                        <div class="col-4 col-md-4">
                                             <label class="mw-delivery-option" data-mode="agency_shipping">
                                                 <input type="radio" name="delivery_mode" value="agency_shipping"/>
                                                 <div class="mw-icon-box mw-icon-amber">
                                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
                                                 </div>
                                                 <div class="lh-sm">
-                                                    <div class="fw-semibold" style="font-size: 0.86rem; color: #0f172a;">Agencia</div>
-                                                    <div style="font-size: 0.74rem; color: #64748b;">Shalom / Olva</div>
+                                                    <div class="fw-semibold" style="font-size: 0.84rem; color: #0F172A;">Agencia</div>
+                                                    <div class="mw-delivery-sub" style="font-size: 0.73rem; color: #64748B;">Shalom / Olva</div>
                                                 </div>
                                             </label>
                                         </div>
                                     </div>
 
-                                    <div class="mb-4">
+                                    <div class="mb-3 mb-md-4">
                                         <label for="mw_delivery_notes_input" id="mw_delivery_notes_label" class="fw-semibold mb-2 d-block" style="font-size: 0.84rem; color: #0F172A;">
                                             2. Dirección y referencia
                                         </label>
@@ -535,48 +561,93 @@
                                                 <span>Factura</span>
                                             </label>
                                             <input type="text" id="mw_receipt_doc_input" name="receipt_doc_number" class="form-control"
-                                                   style="height: 40px; border-radius: 9px; border: 1px solid #CBD5E1; font-size: 0.86rem;"
+                                                   style="height: 40px; border-radius: 9px; border: 1.5px solid #CBD5E1; font-size: 0.86rem;"
                                                    maxlength="11" inputmode="numeric" placeholder="DNI (opcional)"/>
                                         </div>
                                     </div>
 
-                                    <button type="submit" class="mw-btn-pay-mp" style="height: 48px; border-radius: 11px; font-size: 0.96rem;">
+                                    <button type="submit" class="mw-btn-pay-mp">
                                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                                         <span>Pagar S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/> con SOFIA PAY</span>
                                     </button>
+
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-1">
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <span class="mw-method-chip">Visa</span>
+                                            <span class="mw-method-chip">Mastercard</span>
+                                            <span class="mw-method-chip">Yape</span>
+                                            <span class="mw-method-chip">Plin</span>
+                                            <span class="mw-method-chip">PagoEfectivo</span>
+                                        </div>
+                                        <a href="/shop/checkout" class="text-decoration-none" style="font-size: 0.76rem; color: #64748B;">Usar checkout clásico →</a>
+                                    </div>
                                 </form>
                             </div>
 
-                            <!-- Columna Derecha: Resumen real de productos + Desglose + Respaldo -->
-                            <div class="col-lg-5">
+                            <!-- Columna Resumen Interactivo (order-1 ARRIBA en móvil, order-lg-2 DERECHA en desktop) -->
+                            <div class="col-lg-5 order-1 order-lg-2">
                                 <div class="mw-summary-panel d-flex flex-column gap-3">
                                     <div class="d-flex align-items-center justify-content-between">
-                                        <span class="fw-semibold" style="font-size: 0.9rem; color: #0F172A;">Resumen de tu pedido</span>
-                                        <span style="font-size: 0.76rem; color: #64748B; font-weight: 500;">
-                                            <t t-out="int(sum(mw_order.website_order_line.mapped('product_uom_qty')))"/> art.
+                                        <span class="fw-semibold" style="font-size: 0.92rem; color: #0F172A;">Resumen de tu pedido</span>
+                                        <span style="font-size: 0.76rem; color: #475569; font-weight: 600; background: #E2E8F0; padding: 2px 8px; border-radius: 999px;">
+                                            <t t-out="int(sum(mw_order.website_order_line.filtered(lambda l: (l.price_total or 0.0) &gt;= 0).mapped('product_uom_qty')))"/> art.
                                         </span>
                                     </div>
 
-                                    <!-- Lista real de productos del carrito -->
-                                    <div class="d-flex flex-column border-top border-bottom py-2" style="border-color: #E2E8F0 !important; max-height: 190px; overflow-y: auto;">
+                                    <!-- Lista interactiva de productos con stepper − / qty / + y eliminar -->
+                                    <div class="mw-summary-list">
                                         <t t-foreach="mw_order.website_order_line" t-as="mw_line">
-                                            <div class="mw-summary-item">
+                                            <t t-set="mw_qty_int" t-value="int(mw_line.product_uom_qty or 1)"/>
+                                            <div class="mw-summary-item" t-att-data-line-id="mw_line.id">
                                                 <img t-att-src="'/web/image/product.product/%s/image_128' % mw_line.product_id.id"
                                                      t-att-alt="mw_line.product_id.display_name"
                                                      class="mw-summary-thumb"/>
                                                 <div class="flex-grow-1 min-w-0">
-                                                    <div class="fw-medium text-truncate" style="font-size: 0.84rem; color: #0F172A;">
+                                                    <div class="fw-medium text-truncate" style="font-size: 0.84rem; color: #0F172A;" t-att-title="mw_line.product_id.name">
                                                         <t t-out="mw_line.product_id.name"/>
                                                     </div>
-                                                    <div class="d-flex align-items-center gap-2 mt-1">
-                                                        <span class="mw-summary-qty">×<t t-out="int(mw_line.product_uom_qty)"/></span>
+                                                    <div class="d-flex align-items-center gap-2 mt-1" t-if="(mw_line.price_total or 0.0) &gt;= 0">
+                                                        <div class="mw-qty-stepper">
+                                                            <button type="button" class="mw-qty-btn mw-js-qty-btn"
+                                                                    t-att-data-line-id="mw_line.id"
+                                                                    t-att-data-product-id="mw_line.product_id.id"
+                                                                    t-att-data-target-qty="max(0, mw_qty_int - 1)"
+                                                                    aria-label="Disminuir cantidad">−</button>
+                                                            <span class="mw-qty-val"><t t-out="mw_qty_int"/></span>
+                                                            <button type="button" class="mw-qty-btn mw-js-qty-btn"
+                                                                    t-att-data-line-id="mw_line.id"
+                                                                    t-att-data-product-id="mw_line.product_id.id"
+                                                                    t-att-data-target-qty="mw_qty_int + 1"
+                                                                    aria-label="Aumentar cantidad">+</button>
+                                                        </div>
+                                                        <button type="button" class="mw-remove-btn mw-js-qty-btn"
+                                                                t-att-data-line-id="mw_line.id"
+                                                                t-att-data-product-id="mw_line.product_id.id"
+                                                                data-target-qty="0"
+                                                                title="Eliminar producto"
+                                                                aria-label="Eliminar producto">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                                        </button>
+                                                    </div>
+                                                    <div class="mt-1" t-else="">
+                                                        <span style="font-size: 0.72rem; color: #059669; font-weight: 600;">Cupón / Descuento aplicado</span>
                                                     </div>
                                                 </div>
-                                                <div class="fw-semibold text-nowrap" style="font-size: 0.86rem; color: #0F172A; font-variant-numeric: tabular-nums;">
+                                                <div class="fw-semibold text-nowrap" t-att-style="'font-size: 0.86rem; font-variant-numeric: tabular-nums; color: %s;' % ('#059669' if (mw_line.price_total or 0.0) &lt; 0 else '#0F172A')">
                                                     S/ <t t-out="'%.2f' % (mw_line.price_total or 0.0)"/>
                                                 </div>
                                             </div>
                                         </t>
+                                    </div>
+
+                                    <!-- Cupón de descuento -->
+                                    <div>
+                                        <form action="/shop/pricelist" method="post" id="mw_coupon_form" class="mw-coupon-form">
+                                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                            <input type="text" name="promo" class="mw-coupon-input" placeholder="Código de cupón o descuento" autocomplete="off"/>
+                                            <button type="submit" class="mw-coupon-btn">Aplicar</button>
+                                        </form>
+                                        <div id="mw_coupon_feedback" class="mt-1"></div>
                                     </div>
 
                                     <!-- Totales -->
@@ -587,28 +658,17 @@
                                         </div>
                                         <div class="d-flex align-items-baseline justify-content-between pt-2 border-top" style="border-color: #E2E8F0 !important;">
                                             <span class="fw-semibold" style="color: #0F172A; font-size: 0.92rem;">Total a pagar</span>
-                                            <span class="fw-bold" style="font-size: 1.45rem; color: #0F172A; letter-spacing: -0.025em; font-variant-numeric: tabular-nums;">
+                                            <span class="fw-bold" style="font-size: 1.42rem; color: #0F172A; letter-spacing: -0.025em; font-variant-numeric: tabular-nums;">
                                                 S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/>
                                             </span>
                                         </div>
                                     </div>
 
-                                    <!-- Medios aceptados + garantías compactas -->
-                                    <div class="d-flex flex-wrap gap-1 pt-1">
-                                        <span class="mw-method-chip">Visa</span>
-                                        <span class="mw-method-chip">Mastercard</span>
-                                        <span class="mw-method-chip">Yape</span>
-                                        <span class="mw-method-chip">Plin</span>
-                                        <span class="mw-method-chip">PagoEfectivo</span>
-                                    </div>
-
-                                    <div class="d-flex flex-column gap-1 pt-2 border-top" style="border-color: #E2E8F0 !important;">
+                                    <!-- Garantías compactas -->
+                                    <div class="pt-2 border-top" style="border-color: #E2E8F0 !important;">
                                         <div class="mw-trust-badge-row">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                                             <span>Compra protegida · Cifrado SSL · SUNAT</span>
-                                        </div>
-                                        <div class="text-end mt-1">
-                                            <a href="/shop/checkout" class="text-decoration-none" style="font-size: 0.76rem; color: #64748B;">Usar checkout clásico →</a>
                                         </div>
                                     </div>
                                 </div>
@@ -622,21 +682,22 @@
             // <![CDATA[
             (function () {
                 function initMwCartExpress() {
+                    // 1. Selector de Entrega
                     var options = document.querySelectorAll('#mw_express_checkout_form .mw-delivery-option');
                     var label = document.getElementById('mw_delivery_notes_label');
                     var input = document.getElementById('mw_delivery_notes_input');
                     var copyMap = {
                         home_delivery: {
-                            label: '2. Dirección de entrega y referencia',
-                            placeholder: 'Ej. Av. Ferrocarril 1240, Huancayo — frente al parque...'
+                            label: '2. Dirección y referencia',
+                            placeholder: 'Av. Ferrocarril 1240, Huancayo'
                         },
                         store_pickup: {
-                            label: '2. Tienda o Agente Wanka preferido y persona que recoge',
-                            placeholder: 'Ej. Recoge Juan Pérez (DNI 72345678) en Agente Centro...'
+                            label: '2. Tienda o Agente Wanka y persona que recoge',
+                            placeholder: 'Recoge Juan Pérez (DNI 72345678) en Agente Centro'
                         },
                         agency_shipping: {
-                            label: '2. Agencia preferida (Shalom / Olva / Marvisur) y ciudad destino',
-                            placeholder: 'Ej. Shalom — Agencia Lima Norte / Teléfono de contacto...'
+                            label: '2. Agencia (Shalom / Olva) y ciudad destino',
+                            placeholder: 'Shalom — Agencia Lima Norte / Celular de contacto'
                         }
                     };
                     options.forEach(function (opt) {
@@ -655,7 +716,7 @@
                         });
                     });
 
-                    // Selector compacto de Comprobante SUNAT (Boleta DNI / Factura RUC)
+                    // 2. Selector de Comprobante SUNAT (Boleta DNI / Factura RUC)
                     var receiptPills = document.querySelectorAll('#mw_express_checkout_form .mw-receipt-pill');
                     var receiptInput = document.getElementById('mw_receipt_doc_input');
                     receiptPills.forEach(function (pill) {
@@ -667,10 +728,10 @@
                                 r.checked = true;
                                 if (receiptInput) {
                                     if (r.value === 'factura') {
-                                        receiptInput.placeholder = 'RUC (11 dígitos, obligatorio para Factura)';
+                                        receiptInput.placeholder = 'RUC (11 dígitos, obligatorio)';
                                         receiptInput.required = true;
                                     } else {
-                                        receiptInput.placeholder = 'DNI (8 dígitos, opcional)';
+                                        receiptInput.placeholder = 'DNI (opcional)';
                                         receiptInput.required = false;
                                     }
                                 }
@@ -678,82 +739,56 @@
                         });
                     });
 
-                    // Flujo en 2 pasos (Paso 1: Carrito → Paso 2: Entrega y Pago SOFIA PAY)
+                    // 3. Stepper interactivo de cantidad (− / + / eliminar)
+                    var qtyForm = document.getElementById('mw_qty_update_form');
+                    var qtyLineInput = document.getElementById('mw_qty_line_id');
+                    var qtyProdInput = document.getElementById('mw_qty_product_id');
+                    var qtyValInput = document.getElementById('mw_qty_set_qty');
+                    document.querySelectorAll('.mw-js-qty-btn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            if (!qtyForm || !qtyLineInput || !qtyProdInput || !qtyValInput) return;
+                            var itemRow = btn.closest('.mw-summary-item');
+                            if (itemRow) itemRow.classList.add('is-updating');
+                            qtyLineInput.value = btn.getAttribute('data-line-id') || '';
+                            qtyProdInput.value = btn.getAttribute('data-product-id') || '';
+                            qtyValInput.value = btn.getAttribute('data-target-qty') || '0';
+                            qtyForm.submit();
+                        });
+                    });
+
+                    // 4. Sincronizar formulario de cupón nativo de Odoo (acción y alertas de feedback)
+                    var nativeCouponForm = document.querySelector('#o_cart_summary form[name="coupon_code"], .o_total_card form[name="coupon_code"], #wrap form[action*="/shop/pricelist"]');
+                    var mwCouponForm = document.getElementById('mw_coupon_form');
+                    if (nativeCouponForm && mwCouponForm && nativeCouponForm !== mwCouponForm) {
+                        var nativeAction = nativeCouponForm.getAttribute('action');
+                        if (nativeAction) mwCouponForm.setAttribute('action', nativeAction);
+                        var nativeInput = nativeCouponForm.querySelector('input[name="promo"]');
+                        var mwInput = mwCouponForm.querySelector('input[name="promo"]');
+                        if (nativeInput && mwInput && nativeInput.value) {
+                            mwInput.value = nativeInput.value;
+                        }
+                    }
+                    var nativeAlert = document.querySelector('#o_cart_summary .alert, .o_total_card .alert');
+                    var feedbackBox = document.getElementById('mw_coupon_feedback');
+                    if (nativeAlert && feedbackBox) {
+                        var txt = (nativeAlert.textContent || '').trim();
+                        if (txt) {
+                            var isErr = nativeAlert.classList.contains('alert-danger') || nativeAlert.classList.contains('alert-warning');
+                            feedbackBox.innerHTML = '<div style="font-size:0.78rem; padding:6px 10px; border-radius:8px; ' +
+                                (isErr ? 'background:#FEF2F2; color:#B91C1C; border:1px solid #FECACA;' : 'background:#ECFDF5; color:#047857; border:1px solid #A7F3D0;') +
+                                '">' + txt.replace(/</g, '&lt;') + '</div>';
+                        }
+                    }
+
+                    // 5. Mover nuestro checkout 1-paso al contenedor principal de #wrap para alineación exacta
                     var wrapper = document.getElementById('mw_cart_express_wrapper');
                     var cartEl = document.querySelector('#wrap .oe_cart');
                     var cartRow = cartEl ? cartEl.closest('.row') : null;
                     if (wrapper && cartRow && cartRow.parentElement) {
-                        wrapper.classList.remove('container', 'pt-2');
+                        cartRow.style.display = 'none';
+                        wrapper.classList.remove('container', 'pt-1');
                         wrapper.classList.add('mt-2', 'px-0');
                         cartRow.parentElement.insertBefore(wrapper, cartRow.nextSibling);
-
-                        // Barra indicadora de 2 pasos
-                        if (!document.getElementById('mw_cart_step_bar')) {
-                            var stepBar = document.createElement('div');
-                            stepBar.id = 'mw_cart_step_bar';
-                            stepBar.className = 'mw-step-bar';
-                            stepBar.innerHTML =
-                                '<button type="button" id="mw_pill_step1" class="mw-step-pill is-active">1. Tu carrito</button>' +
-                                '<span style="color:#94A3B8;">›</span>' +
-                                '<button type="button" id="mw_pill_step2" class="mw-step-pill">2. Entrega y pago</button>';
-                            cartRow.parentElement.insertBefore(stepBar, cartRow);
-                        }
-                    }
-
-                    function setCartStep(step) {
-                        var isStep2 = (step === 2);
-                        document.body.classList.toggle('mw-cart-step-1', !isStep2);
-                        document.body.classList.toggle('mw-cart-step-2', isStep2);
-                        if (cartRow) {
-                            cartRow.style.display = isStep2 ? 'none' : '';
-                        }
-                        var p1 = document.getElementById('mw_pill_step1');
-                        var p2 = document.getElementById('mw_pill_step2');
-                        if (p1 && p2) {
-                            p1.className = 'mw-step-pill ' + (isStep2 ? 'is-done' : 'is-active');
-                            p2.className = 'mw-step-pill ' + (isStep2 ? 'is-active' : '');
-                        }
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }
-
-                    // Inyectar botón "Continuar compra →" dentro del resumen del carrito (Paso 1)
-                    var summaryCard = document.querySelector('#o_cart_summary, .o_total_card');
-                    if (summaryCard) {
-                        summaryCard.querySelectorAll('span, div').forEach(function (el) {
-                            if (el.children.length === 0 && (el.textContent || '').trim().toLowerCase() === 'o') {
-                                el.style.display = 'none';
-                            }
-                        });
-                        if (wrapper && !document.getElementById('mw_btn_go_step2')) {
-                            var continueBtn = document.createElement('button');
-                            continueBtn.type = 'button';
-                            continueBtn.id = 'mw_btn_go_step2';
-                            continueBtn.className = 'mw-btn-continue-step2';
-                            continueBtn.textContent = 'Continuar compra →';
-                            continueBtn.addEventListener('click', function () { setCartStep(2); });
-                            var targetContainer = summaryCard.querySelector('.card-body') || summaryCard;
-                            var backShopLink = targetContainer.querySelector('a[href="/shop"]');
-                            if (backShopLink && backShopLink.parentElement) {
-                                backShopLink.parentElement.insertBefore(continueBtn, backShopLink);
-                            } else {
-                                targetContainer.appendChild(continueBtn);
-                            }
-                        }
-                    }
-
-                    var backBtn = document.getElementById('mw_btn_back_to_step1');
-                    if (backBtn) backBtn.addEventListener('click', function () { setCartStep(1); });
-                    var pill1 = document.getElementById('mw_pill_step1');
-                    if (pill1) pill1.addEventListener('click', function () { setCartStep(1); });
-                    var pill2 = document.getElementById('mw_pill_step2');
-                    if (pill2) pill2.addEventListener('click', function () { setCartStep(2); });
-
-                    // Si viene de un error o fallo de pago, abrir directo Paso 2; si no, empezar en Paso 1
-                    var qs = window.location.search || '';
-                    if (qs.indexOf('mp_status=') !== -1 || qs.indexOf('error=') !== -1) {
-                        setCartStep(2);
-                    } else if (wrapper) {
-                        setCartStep(1);
                     }
                 }
                 if (document.readyState === 'loading') {

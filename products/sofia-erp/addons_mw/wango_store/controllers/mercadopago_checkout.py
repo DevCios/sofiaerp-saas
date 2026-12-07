@@ -561,3 +561,28 @@ class MercadoWankaMercadoPagoCheckout(http.Controller):
                         payer_email=data.get("payer_email"),
                     )
         return http.Response(status=204)
+
+    @http.route('/shop/mw/cart/qty', type='http', auth='public', website=True, methods=['POST'], csrf=True)
+    def mw_cart_update_qty(self, line_id=None, product_id=None, set_qty=0, **kw):
+        """Actualización rápida de cantidad / eliminación de línea desde el checkout 1-paso."""
+        order = request.website.sale_get_order()
+        if order and order.state == 'draft':
+            try:
+                lid = int(line_id or 0)
+                qty = max(0, min(999, int(float(set_qty or 0))))
+                line = order.order_line.filtered(lambda l: l.id == lid)[:1]
+                if line:
+                    pid = line.product_id.id
+                    if hasattr(order, '_cart_update_line_quantity'):
+                        order._cart_update_line_quantity(line_id=lid, quantity=qty)
+                    elif hasattr(order, '_cart_update'):
+                        order._cart_update(product_id=pid, line_id=lid, set_qty=qty)
+                    else:
+                        if qty <= 0:
+                            line.sudo().unlink()
+                        else:
+                            line.sudo().write({'product_uom_qty': qty})
+            except Exception as exc:
+                _logger.warning("Mercado Wanka cart qty update error: %s", exc)
+        return request.redirect('/shop/cart')
+
