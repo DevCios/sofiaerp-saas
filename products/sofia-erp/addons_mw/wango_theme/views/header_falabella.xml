@@ -242,6 +242,20 @@
                     transform: none !important;
                 }
 
+                /* Contenedores de imagen de producto: fondo blanco puro (cero caja gris alrededor de fotos) */
+                .wango-highlight-img-box,
+                .wango-meli-card-img-link,
+                .oe_product_image,
+                .oe_product_image_link,
+                .o_wsale_product_images {
+                    background: #FFFFFF !important;
+                    background-color: #FFFFFF !important;
+                }
+                .wango-highlight-img-box {
+                    border: 1px solid #F1F5F9 !important;
+                    border-radius: 12px !important;
+                }
+
                 /* Signature detail: Tabular Sol figures + quiet typography */
                 .wango-meli-price-amount,
                 .wango-highlight-price-amount,

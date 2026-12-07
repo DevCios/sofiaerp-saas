@@ -47,8 +47,8 @@
                         </div>
                     </div>
 
-                    <!-- Cuotas (solo si el producto tiene cuotas reales configuradas) -->
-                    <div class="wango-meli-installments mb-1" t-if="product.deal_installments_text">
+                    <!-- Cuotas (solo si el producto tiene cuotas reales y precio >= S/ 50) -->
+                    <div class="wango-meli-installments mb-1" t-if="product.deal_installments_text and (product.list_price or 0.0) &gt;= 50">
                         <span class="wango-meli-installments-text">
                             <t t-out="product.deal_installments_text"/>
                         </span>
@@ -68,22 +68,14 @@
                         <t t-out="product.name"/>
                     </a>
 
-                    <!-- Rating y ventas (solo datos reales, sin cifras inventadas) -->
-                    <div class="wango-card-rating-mini d-flex align-items-center gap-1 mt-1 mb-1" t-if="(product.wango_rating_count and product.wango_rating_count &gt; 0) or product.wango_sales_display">
-                        <t t-if="product.wango_rating_count and product.wango_rating_count &gt; 0">
-                            <span class="text-warning small" style="font-size: 0.78rem;">
-                                <i class="fa fa-star text-warning"/> <t t-out="'%.1f' % (product.wango_rating_avg or 5.0)"/>
-                            </span>
-                            <span class="text-muted" style="font-size: 0.76rem;">
-                                (<t t-out="product.wango_rating_count"/>)
-                            </span>
-                        </t>
-                        <t t-if="product.wango_sales_display">
-                            <span t-if="product.wango_rating_count and product.wango_rating_count &gt; 0" class="text-muted mx-1" style="font-size: 0.74rem; opacity: 0.5;">•</span>
-                            <span class="text-muted small" style="font-size: 0.76rem;">
-                                <t t-out="product.wango_sales_display"/>
-                            </span>
-                        </t>
+                    <!-- Rating y ventas (solo reseñas reales registradas) -->
+                    <div class="wango-card-rating-mini d-flex align-items-center gap-1 mt-1 mb-1" t-if="product.review_count and product.review_count &gt; 0">
+                        <span class="text-warning small" style="font-size: 0.78rem;">
+                            <i class="fa fa-star text-warning"/> <t t-out="'%.1f' % (product.wango_rating_avg or 5.0)"/>
+                        </span>
+                        <span class="text-muted" style="font-size: 0.76rem;">
+                            (<t t-out="product.review_count"/>)
+                        </span>
                     </div>
                 </div>
 
@@ -117,8 +109,8 @@
                     </span>
                 </div>
 
-                <!-- Imagen Grande de la Oferta -->
-                <a t-att-href="product.website_url" class="wango-highlight-img-box d-flex align-items-center justify-content-center p-3 my-2 position-relative bg-white border rounded-3">
+                <!-- Imagen Grande de la Oferta (fondo blanco puro, cero recuadro gris) -->
+                <a t-att-href="product.website_url" class="wango-highlight-img-box d-flex align-items-center justify-content-center p-3 my-2 position-relative rounded-3" style="background: #FFFFFF !important; border: 1px solid #F1F5F9 !important;">
                     <img t-att-src="'/web/image/product.template/%s/image_512' % product.id"
                          t-att-alt="product.name"
                          class="img-fluid wango-highlight-img"
@@ -130,22 +122,14 @@
                     <t t-out="product.name"/>
                 </a>
 
-                <!-- Rating real (sin datos inventados) -->
-                <div class="wango-card-rating-mini d-flex align-items-center gap-1 mt-1 mb-2" t-if="(product.wango_rating_count and product.wango_rating_count &gt; 0) or product.wango_sales_display">
-                    <t t-if="product.wango_rating_count and product.wango_rating_count &gt; 0">
-                        <span class="text-warning small" style="font-size: 0.8rem;">
-                            <i class="fa fa-star text-warning"/> <t t-out="'%.1f' % (product.wango_rating_avg or 5.0)"/>
-                        </span>
-                        <span class="text-muted" style="font-size: 0.76rem;">
-                            (<t t-out="product.wango_rating_count"/>)
-                        </span>
-                    </t>
-                    <t t-if="product.wango_sales_display">
-                        <span t-if="product.wango_rating_count and product.wango_rating_count &gt; 0" class="text-muted mx-1" style="font-size: 0.74rem; opacity: 0.5;">•</span>
-                        <span class="text-muted small" style="font-size: 0.76rem;">
-                            <t t-out="product.wango_sales_display"/>
-                        </span>
-                    </t>
+                <!-- Rating real (solo reseñas reales registradas) -->
+                <div class="wango-card-rating-mini d-flex align-items-center gap-1 mt-1 mb-2" t-if="product.review_count and product.review_count &gt; 0">
+                    <span class="text-warning small" style="font-size: 0.8rem;">
+                        <i class="fa fa-star text-warning"/> <t t-out="'%.1f' % (product.wango_rating_avg or 5.0)"/>
+                    </span>
+                    <span class="text-muted" style="font-size: 0.76rem;">
+                        (<t t-out="product.review_count"/>)
+                    </span>
                 </div>
 
                 <!-- Precios -->
@@ -170,7 +154,7 @@
                         </t>
                     </div>
 
-                    <div class="wango-meli-installments-text small fw-medium mt-1" t-if="product.deal_installments_text">
+                    <div class="wango-meli-installments-text small fw-medium mt-1" t-if="product.deal_installments_text and (product.list_price or 0.0) &gt;= 50">
                         <t t-out="product.deal_installments_text"/>
                     </div>
 

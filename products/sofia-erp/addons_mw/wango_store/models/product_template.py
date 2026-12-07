@@ -33,8 +33,8 @@ class ProductTemplate(models.Model):
     )
     deal_installments_text = fields.Char(
         string='Texto de Cuotas',
-        default='6 cuotas sin interés',
-        help='Ej: 6 cuotas de S/ 26.67 sin interés'
+        default=False,
+        help='Ej: 6 cuotas de S/ 26.67 sin interés (opcional, solo para montos mayores a S/ 50)'
     )
     deal_coupon_badge = fields.Char(
         string='Badge de Cupón',
