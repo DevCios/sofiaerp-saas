@@ -202,18 +202,95 @@
                     box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
                 }
 
-                /* Tarjeta principal Checkout Express */
+                /* Tarjeta principal Checkout Express — Acabado Fintech Premium */
                 .mw-express-card {
                     background: #FFFFFF;
-                    border: 1px solid rgba(17, 24, 39, 0.08);
-                    border-radius: 12px;
-                    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+                    border: 1px solid #E2E8F0;
+                    border-radius: 16px;
+                    box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
                     overflow: hidden;
                 }
                 .mw-express-header {
                     background: #FFFFFF;
-                    border-bottom: 1px solid rgba(17, 24, 39, 0.08);
-                    padding: 14px 20px;
+                    border-bottom: 1px solid #F1F5F9;
+                    padding: 20px 28px;
+                }
+                .mw-summary-panel {
+                    background: #F8FAFC;
+                    border: 1px solid #E2E8F0;
+                    border-radius: 14px;
+                    padding: 22px 24px;
+                }
+                .mw-summary-item {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    padding: 8px 0;
+                }
+                .mw-summary-thumb {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 10px;
+                    border: 1px solid #E2E8F0;
+                    background: #FFFFFF;
+                    object-fit: contain;
+                    padding: 4px;
+                    flex-shrink: 0;
+                }
+                .mw-summary-qty {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-width: 22px;
+                    height: 20px;
+                    padding: 0 6px;
+                    border-radius: 999px;
+                    background: #E2E8F0;
+                    color: #0F172A;
+                    font-size: 0.72rem;
+                    font-weight: 600;
+                }
+                .mw-delivery-option {
+                    position: relative;
+                }
+                .mw-delivery-option.mw-active {
+                    border-color: #2563EB !important;
+                    background: #EFF6FF !important;
+                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+                }
+                .mw-delivery-option.mw-active::after {
+                    content: "✓";
+                    position: absolute;
+                    top: 6px;
+                    right: 8px;
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 999px;
+                    background: #2563EB;
+                    color: #FFFFFF;
+                    font-size: 11px;
+                    font-weight: 700;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .mw-trust-badge-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    font-size: 0.8rem;
+                    color: #475569;
+                }
+                .mw-method-chip {
+                    display: inline-flex;
+                    align-items: center;
+                    padding: 3px 9px;
+                    border-radius: 6px;
+                    background: #FFFFFF;
+                    border: 1px solid #E2E8F0;
+                    font-size: 0.72rem;
+                    font-weight: 600;
+                    color: #334155;
                 }
                 .mw-delivery-option {
                     position: relative;
@@ -360,41 +437,38 @@
                 </t>
 
                 <div class="mw-express-card">
-                    <!-- Barra rápida para volver al paso 1 (Carrito) -->
-                    <div class="px-3 px-md-4 pt-3 pb-0 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                        <button type="button" id="mw_btn_back_to_step1" class="mw-back-to-cart-btn mb-0">
-                            ← Volver al carrito
-                        </button>
-                        <span class="text-muted" style="font-size: 0.82rem; font-weight: 500;">
-                            Paso 2 de 2 · Total <strong style="color:#0F172A; font-variant-numeric: tabular-nums;">S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/></strong>
-                        </span>
-                    </div>
-                    <!-- Header limpio (Unslop Copy & Quiet Chrome) -->
-                    <div class="mw-express-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div>
-                            <h4 class="fw-semibold mb-0" style="color: #0f172a; font-size: 1.15rem; letter-spacing: -0.015em;">
-                                Finalizar su compra
-                            </h4>
-                            <div class="text-muted" style="font-size: 0.85rem;">
-                                Elige tu forma de entrega y pago
+                    <!-- Header único, limpio y con jerarquía premium -->
+                    <div class="mw-express-header d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <button type="button" id="mw_btn_back_to_step1" class="mw-back-to-cart-btn mb-0" title="Volver a tu carrito">
+                                ← Carrito
+                            </button>
+                            <div>
+                                <h4 class="fw-semibold mb-0" style="color: #0F172A; font-size: 1.25rem; letter-spacing: -0.02em;">
+                                    Finalizar su compra
+                                </h4>
+                                <div style="font-size: 0.84rem; color: #64748B;">
+                                    Elige tu forma de entrega y pago
+                                </div>
                             </div>
                         </div>
                         <img src="/wango_store/static/src/img/sofia_pay_logo.jpg"
                              alt="SOFIA PAY — Pago Seguro"
-                             style="height: 36px; width: auto; object-fit: contain; mix-blend-mode: multiply;"/>
+                             style="height: 42px; width: auto; object-fit: contain; mix-blend-mode: multiply;"/>
                     </div>
 
-                    <!-- Body -->
-                    <div class="p-3 p-md-4">
+                    <!-- Body 2 columnas equilibradas -->
+                    <div class="p-3 p-md-4" style="padding: 26px 28px !important;">
                         <div class="row g-4 align-items-start">
-                            <!-- Columna Izquierda: Entrega + Comprobante + CTA Pago -->
+                            <!-- Columna Izquierda: Entrega + Dirección + Comprobante + CTA -->
                             <div class="col-lg-7">
                                 <form action="/shop/mercadopago/set_delivery" method="post" id="mw_express_checkout_form">
                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                    <div class="fw-semibold mb-2" style="font-size: 0.85rem; color: #1F2937;">
+
+                                    <div class="fw-semibold mb-2" style="font-size: 0.84rem; color: #0F172A;">
                                         1. Entrega
                                     </div>
-                                    <div class="row g-2 mb-3">
+                                    <div class="row g-2 mb-4">
                                         <div class="col-md-4">
                                             <label class="mw-delivery-option mw-active" data-mode="home_delivery">
                                                 <input type="radio" name="delivery_mode" value="home_delivery" checked="checked"/>
@@ -416,7 +490,7 @@
                                                 <div class="lh-sm">
                                                     <div class="fw-semibold d-flex align-items-center gap-1" style="font-size: 0.86rem; color: #0f172a;">
                                                         Retiro
-                                                        <span style="font-size: 0.68rem; color: #059669; background: #ecfdf5; padding: 1px 6px; border-radius: 99px; font-weight: 600;">Gratis</span>
+                                                        <span style="font-size: 0.66rem; color: #059669; background: #DCFCE7; padding: 1px 6px; border-radius: 99px; font-weight: 600;">Gratis</span>
                                                     </div>
                                                     <div style="font-size: 0.74rem; color: #64748b;">En tienda</div>
                                                 </div>
@@ -436,8 +510,8 @@
                                         </div>
                                     </div>
 
-                                    <div class="mb-3">
-                                        <label for="mw_delivery_notes_input" id="mw_delivery_notes_label" class="fw-semibold mb-1 d-block" style="font-size: 0.84rem; color: #334155;">
+                                    <div class="mb-4">
+                                        <label for="mw_delivery_notes_input" id="mw_delivery_notes_label" class="fw-semibold mb-2 d-block" style="font-size: 0.84rem; color: #0F172A;">
                                             2. Dirección y referencia
                                         </label>
                                         <div class="mw-notes-input-wrap">
@@ -447,61 +521,95 @@
                                         </div>
                                     </div>
 
-                                    <div class="mb-3">
-                                        <div class="fw-semibold mb-1" style="font-size: 0.84rem; color: #334155;">
-                                            3. Comprobante
+                                    <div class="mb-4">
+                                        <div class="fw-semibold mb-2" style="font-size: 0.84rem; color: #0F172A;">
+                                            3. Comprobante SUNAT
                                         </div>
-                                        <div class="d-flex flex-wrap align-items-center gap-2">
-                                            <label class="mw-receipt-pill mw-active" data-receipt="boleta">
+                                        <div class="d-flex flex-wrap flex-sm-nowrap align-items-center gap-2">
+                                            <label class="mw-receipt-pill mw-active" data-receipt="boleta" style="flex-shrink:0;">
                                                 <input type="radio" name="receipt_type" value="boleta" checked="checked"/>
                                                 <span>Boleta</span>
                                             </label>
-                                            <label class="mw-receipt-pill" data-receipt="factura">
+                                            <label class="mw-receipt-pill" data-receipt="factura" style="flex-shrink:0;">
                                                 <input type="radio" name="receipt_type" value="factura"/>
                                                 <span>Factura</span>
                                             </label>
-                                            <input type="text" id="mw_receipt_doc_input" name="receipt_doc_number" class="form-control flex-grow-1"
-                                                   style="height: 38px; min-width: 170px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.86rem;"
+                                            <input type="text" id="mw_receipt_doc_input" name="receipt_doc_number" class="form-control"
+                                                   style="height: 40px; border-radius: 9px; border: 1px solid #CBD5E1; font-size: 0.86rem;"
                                                    maxlength="11" inputmode="numeric" placeholder="DNI (opcional)"/>
                                         </div>
                                     </div>
 
-                                    <button type="submit" class="mw-btn-pay-mp">
-                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                    <button type="submit" class="mw-btn-pay-mp" style="height: 48px; border-radius: 11px; font-size: 0.96rem;">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                                         <span>Pagar S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/> con SOFIA PAY</span>
                                     </button>
-
-                                    <div class="text-center mt-2" style="font-size: 0.78rem; color: #64748b;">
-                                        Yape · Plin · Visa · Mastercard · PagoEfectivo
-                                    </div>
                                 </form>
                             </div>
 
-                            <!-- Columna Derecha: Resumen limpio y 3 garantías breves -->
+                            <!-- Columna Derecha: Resumen real de productos + Desglose + Respaldo -->
                             <div class="col-lg-5">
-                                <div class="mw-trust-panel d-flex flex-column gap-3">
-                                    <div class="d-flex align-items-baseline justify-content-between pb-2 border-bottom">
-                                        <span class="fw-semibold" style="font-size: 0.88rem; color: #334155;">Total a pagar</span>
-                                        <span class="fw-bold" style="font-size: 1.35rem; color: #0F172A; font-variant-numeric: tabular-nums;">
-                                            S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/>
+                                <div class="mw-summary-panel d-flex flex-column gap-3">
+                                    <div class="d-flex align-items-center justify-content-between">
+                                        <span class="fw-semibold" style="font-size: 0.9rem; color: #0F172A;">Resumen de tu pedido</span>
+                                        <span style="font-size: 0.76rem; color: #64748B; font-weight: 500;">
+                                            <t t-out="int(sum(mw_order.website_order_line.mapped('product_uom_qty')))"/> art.
                                         </span>
                                     </div>
-                                    <ul class="list-unstyled mb-0 d-flex flex-column gap-2" style="font-size: 0.84rem; color: #475569;">
-                                        <li class="d-flex align-items-center gap-2">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>
-                                            <span><strong style="color:#0f172a;font-weight:500;">Compra protegida</strong> hasta tu entrega</span>
-                                        </li>
-                                        <li class="d-flex align-items-center gap-2">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>
-                                            <span><strong style="color:#0f172a;font-weight:500;">Pago cifrado SSL</strong> con SOFIA PAY</span>
-                                        </li>
-                                        <li class="d-flex align-items-center gap-2">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>
-                                            <span><strong style="color:#0f172a;font-weight:500;">Boleta o factura</strong> electrónica SUNAT</span>
-                                        </li>
-                                    </ul>
-                                    <div class="pt-2 border-top d-flex align-items-center justify-content-end" style="font-size: 0.78rem;">
-                                        <a href="/shop/checkout" class="fw-medium text-decoration-none" style="color: #64748b;">Usar checkout clásico →</a>
+
+                                    <!-- Lista real de productos del carrito -->
+                                    <div class="d-flex flex-column border-top border-bottom py-2" style="border-color: #E2E8F0 !important; max-height: 190px; overflow-y: auto;">
+                                        <t t-foreach="mw_order.website_order_line" t-as="mw_line">
+                                            <div class="mw-summary-item">
+                                                <img t-att-src="'/web/image/product.product/%s/image_128' % mw_line.product_id.id"
+                                                     t-att-alt="mw_line.product_id.display_name"
+                                                     class="mw-summary-thumb"/>
+                                                <div class="flex-grow-1 min-w-0">
+                                                    <div class="fw-medium text-truncate" style="font-size: 0.84rem; color: #0F172A;">
+                                                        <t t-out="mw_line.product_id.name"/>
+                                                    </div>
+                                                    <div class="d-flex align-items-center gap-2 mt-1">
+                                                        <span class="mw-summary-qty">×<t t-out="int(mw_line.product_uom_qty)"/></span>
+                                                    </div>
+                                                </div>
+                                                <div class="fw-semibold text-nowrap" style="font-size: 0.86rem; color: #0F172A; font-variant-numeric: tabular-nums;">
+                                                    S/ <t t-out="'%.2f' % (mw_line.price_total or 0.0)"/>
+                                                </div>
+                                            </div>
+                                        </t>
+                                    </div>
+
+                                    <!-- Totales -->
+                                    <div class="d-flex flex-column gap-2" style="font-size: 0.85rem;">
+                                        <div class="d-flex justify-content-between text-muted">
+                                            <span>Protección SOFIA PAY</span>
+                                            <span class="fw-semibold" style="color: #059669;">Gratis</span>
+                                        </div>
+                                        <div class="d-flex align-items-baseline justify-content-between pt-2 border-top" style="border-color: #E2E8F0 !important;">
+                                            <span class="fw-semibold" style="color: #0F172A; font-size: 0.92rem;">Total a pagar</span>
+                                            <span class="fw-bold" style="font-size: 1.45rem; color: #0F172A; letter-spacing: -0.025em; font-variant-numeric: tabular-nums;">
+                                                S/ <t t-out="'%.2f' % (mw_order.amount_total or 0.0)"/>
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Medios aceptados + garantías compactas -->
+                                    <div class="d-flex flex-wrap gap-1 pt-1">
+                                        <span class="mw-method-chip">Visa</span>
+                                        <span class="mw-method-chip">Mastercard</span>
+                                        <span class="mw-method-chip">Yape</span>
+                                        <span class="mw-method-chip">Plin</span>
+                                        <span class="mw-method-chip">PagoEfectivo</span>
+                                    </div>
+
+                                    <div class="d-flex flex-column gap-1 pt-2 border-top" style="border-color: #E2E8F0 !important;">
+                                        <div class="mw-trust-badge-row">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                            <span>Compra protegida · Cifrado SSL · SUNAT</span>
+                                        </div>
+                                        <div class="text-end mt-1">
+                                            <a href="/shop/checkout" class="text-decoration-none" style="font-size: 0.76rem; color: #64748B;">Usar checkout clásico →</a>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
