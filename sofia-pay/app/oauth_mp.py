@@ -299,6 +299,12 @@ async def admin_dashboard(request: Request, session: AsyncSession = Depends(_get
         banner_html = f'<div class="banner ok">Cuenta de Mercado Pago conectada con éxito para <strong>{msg_code}</strong>. Los pagos de este negocio irán directo a su cuenta bancaria.</div>'
     elif msg == "split_ok":
         banner_html = f'<div class="banner ok">Regla de comisión Split 1:1 actualizada para <strong>{msg_code}</strong>.</div>'
+    elif msg == "updated_ok":
+        banner_html = f'<div class="banner ok">Negocio <strong>{msg_code}</strong> actualizado correctamente.</div>'
+    elif msg == "deleted_ok":
+        banner_html = f'<div class="banner ok">Negocio <strong>{msg_code}</strong> eliminado correctamente.</div>'
+    elif msg == "deactivated_ok":
+        banner_html = f'<div class="banner ok"><strong>{msg_code}</strong> tiene pagos históricos, por lo que fue desactivado (no se borró su historial).</div>'
     elif msg == "oauth_err":
         detail = html.escape(request.query_params.get("detail") or "No se pudo completar OAuth.")
         banner_html = f'<div class="banner err">Error al conectar Mercado Pago: {detail}</div>'
@@ -348,9 +354,33 @@ async def admin_dashboard(request: Request, session: AsyncSession = Depends(_get
             if oauth_ready
             else '<span class="sub">Configura MP_OAUTH_* en pay.env</span>'
         )
+        hosts_str = ", ".join(c.allowed_return_hosts or [])
+        inactive_pill = ' <span class="pill pill-err" style="margin-left:4px">Inactivo</span>' if not c.is_active else ""
+        cid_esc = html.escape(c.id, quote=True)
+        code_esc = html.escape(c.code)
+        edit_and_actions = (
+            f'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">'
+            f'<details style="display:inline-block">'
+            f'<summary style="cursor:pointer;font-size:12px;font-weight:600;color:#2563EB;list-style:none">Editar</summary>'
+            f'<form method="post" action="/admin/consumers/{cid_esc}/update" style="margin-top:8px;padding:10px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;min-width:260px">'
+            f'<label style="font-size:11px;margin-bottom:2px">Webhook URL (https://)</label>'
+            f'<input name="webhook_url" value="{html.escape(c.webhook_url, quote=True)}" required style="font-size:12px;padding:6px 8px;margin-bottom:6px">'
+            f'<label style="font-size:11px;margin-bottom:2px">Dominios permitidos (separados por coma)</label>'
+            f'<input name="allowed_hosts" value="{html.escape(hosts_str, quote=True)}" required style="font-size:12px;padding:6px 8px;margin-bottom:8px">'
+            f'<button class="btn-ghost" type="submit" style="padding:5px 10px;font-size:12px">Guardar cambios</button>'
+            f'</form></details>'
+            f'<form method="post" action="/admin/consumers/{cid_esc}/rotate" style="display:inline" onsubmit="return confirm(\'¿Rotar API Key y Webhook Secret de {code_esc}? Las llaves anteriores dejarán de funcionar.\')">'
+            f'<button type="submit" style="background:none;border:none;padding:0;font-size:12px;font-weight:600;color:#475569;cursor:pointer">Rotar llaves</button></form>'
+            f'<form method="post" action="/admin/consumers/{cid_esc}/delete" style="display:inline" onsubmit="return confirm(\'¿Eliminar el negocio {code_esc}? Si no tiene órdenes se borrará permanentemente.\')">'
+            f'<button type="submit" style="background:none;border:none;padding:0;font-size:12px;font-weight:600;color:#DC2626;cursor:pointer">Eliminar</button></form>'
+            f'</div>'
+        )
         consumer_rows.append(
             f"<tr>"
-            f"<td><strong>{html.escape(c.code)}</strong><div class='sub'>{html.escape(c.webhook_url)}</div></td>"
+            f"<td><strong>{code_esc}</strong>{inactive_pill}"
+            f"<div class='sub'>{html.escape(c.webhook_url)}</div>"
+            f"<div class='sub'>Dominios: {html.escape(hosts_str or '—')}</div>"
+            f"{edit_and_actions}</td>"
             f"<td>{mp_cell}</td>"
             f"<td>{split_form}</td>"
             f"<td style='text-align:right'>{oauth_btn}</td>"
@@ -647,6 +677,126 @@ async def admin_update_consumer_split(
     )
     await session.commit()
     return RedirectResponse(f"/admin?msg=split_ok&code={html.escape(consumer.code)}", status_code=303)
+
+
+@router.post("/admin/consumers/{consumer_id}/update", include_in_schema=False)
+async def admin_update_consumer(
+    consumer_id: str,
+    request: Request,
+    webhook_url: str = Form(...),
+    allowed_hosts: str = Form(...),
+    session: AsyncSession = Depends(_get_session),
+):
+    settings: Settings = _state(request).settings
+    if not _is_admin_authenticated(request, settings):
+        return RedirectResponse("/admin/login", status_code=303)
+
+    consumer = (await session.execute(select(ConsumerApp).where(ConsumerApp.id == consumer_id))).scalar_one_or_none()
+    if not consumer:
+        return RedirectResponse("/admin?msg=created_err&detail=Negocio+no+encontrado", status_code=303)
+
+    clean_wh = webhook_url.strip()
+    if not clean_wh.startswith("https://"):
+        return RedirectResponse("/admin?msg=created_err&detail=Webhook+URL+debe+usar+https://", status_code=303)
+    hosts = [h.strip().lower() for h in allowed_hosts.split(",") if h.strip()]
+    if not hosts:
+        return RedirectResponse("/admin?msg=created_err&detail=Ingresa+al+menos+un+dominio+permitido", status_code=303)
+
+    before = {"webhook_url": consumer.webhook_url, "allowed_return_hosts": consumer.allowed_return_hosts}
+    consumer.webhook_url = clean_wh
+    consumer.allowed_return_hosts = hosts
+    consumer.is_active = True
+    await services.audit(
+        session,
+        "admin",
+        "consumer.updated",
+        "consumer_app",
+        consumer.id,
+        before=before,
+        after={"webhook_url": clean_wh, "allowed_return_hosts": hosts},
+    )
+    await session.commit()
+    return RedirectResponse(f"/admin?msg=updated_ok&code={html.escape(consumer.code)}", status_code=303)
+
+
+@router.post("/admin/consumers/{consumer_id}/rotate", response_class=HTMLResponse, include_in_schema=False)
+async def admin_rotate_consumer_keys(
+    consumer_id: str,
+    request: Request,
+    session: AsyncSession = Depends(_get_session),
+):
+    settings: Settings = _state(request).settings
+    if not _is_admin_authenticated(request, settings):
+        return RedirectResponse("/admin/login", status_code=303)
+    if len(settings.SOFIA_PAY_MASTER_KEY.strip()) < 16:
+        return RedirectResponse("/admin?msg=created_err&detail=Falta+SOFIA_PAY_MASTER_KEY+en+pay.env", status_code=303)
+
+    consumer = (await session.execute(select(ConsumerApp).where(ConsumerApp.id == consumer_id))).scalar_one_or_none()
+    if not consumer:
+        return RedirectResponse("/admin?msg=created_err&detail=Negocio+no+encontrado", status_code=303)
+
+    key_id = secrets.token_hex(6)
+    raw_secret = secrets.token_urlsafe(32)
+    api_key = f"spk_{key_id}_{raw_secret}"
+    api_key_hash = hashlib.sha256(raw_secret.encode("utf-8")).hexdigest()
+    events_secret = secrets.token_hex(32)
+    events_secret_enc = encrypt_secret(events_secret, settings.SOFIA_PAY_MASTER_KEY)
+
+    consumer.api_key_id = key_id
+    consumer.api_key_hash = api_key_hash
+    consumer.webhook_secret_enc = events_secret_enc
+    await services.audit(session, "admin", "consumer.keys_rotated", "consumer_app", consumer.id, after={"api_key_id": key_id})
+    await session.commit()
+
+    body = f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>SOFIA PAY · Llaves rotadas</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body{{font-family:'Inter',system-ui,sans-serif;background:#F1F5F9;color:#0F172A;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}}
+      .card{{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:30px;max-width:580px;width:100%}}
+      .warn{{background:#FEF3C7;border:1px solid #FDE68A;color:#92400E;padding:11px 14px;border-radius:9px;font-size:13px;margin:14px 0 18px}}
+      label{{display:block;font-size:12.5px;font-weight:600;color:#475569;margin-bottom:4px}}
+      .box{{background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:10px 12px;font-family:monospace;font-size:12.5px;word-break:break-all;margin-bottom:14px}}
+      a{{text-decoration:none;padding:11px 16px;border-radius:9px;font-size:13.5px;font-weight:600;background:#0F172A;color:#fff;display:inline-block;margin-top:8px}}
+    </style></head><body><div class="card">
+      <h1 style="margin:0 0 6px;font-size:20px">Nuevas credenciales para <code>{html.escape(consumer.code)}</code></h1>
+      <div class="warn"><strong>Guarda estas credenciales ahora:</strong> las anteriores fueron revocadas y estas no se volverán a mostrar.</div>
+      <label>SOFIA_PAY_URL</label><div class="box">{html.escape(settings.PUBLIC_BASE_URL.rstrip('/'))}</div>
+      <label>SOFIA_PAY_API_KEY (PAY_SOFIA_API_TOKEN)</label><div class="box">{html.escape(api_key)}</div>
+      <label>SOFIA_PAY_EVENTS_SECRET (PAY_SOFIA_WEBHOOK_SECRET)</label><div class="box">{html.escape(events_secret)}</div>
+      <a href="/admin">Volver a la consola</a>
+    </div></body></html>"""
+    return HTMLResponse(body)
+
+
+@router.post("/admin/consumers/{consumer_id}/delete", include_in_schema=False)
+async def admin_delete_consumer(
+    consumer_id: str,
+    request: Request,
+    session: AsyncSession = Depends(_get_session),
+):
+    settings: Settings = _state(request).settings
+    if not _is_admin_authenticated(request, settings):
+        return RedirectResponse("/admin/login", status_code=303)
+
+    consumer = (await session.execute(select(ConsumerApp).where(ConsumerApp.id == consumer_id))).scalar_one_or_none()
+    if not consumer:
+        return RedirectResponse("/admin?msg=created_err&detail=Negocio+no+encontrado", status_code=303)
+
+    code = consumer.code
+    has_orders = (
+        await session.execute(select(PaymentOrder.id).where(PaymentOrder.consumer_app_id == consumer.id).limit(1))
+    ).scalar_one_or_none()
+    if has_orders:
+        consumer.is_active = False
+        await services.audit(session, "admin", "consumer.deactivated", "consumer_app", consumer.id, after={"code": code})
+        await session.commit()
+        return RedirectResponse(f"/admin?msg=deactivated_ok&code={html.escape(code)}", status_code=303)
+
+    await services.audit(session, "admin", "consumer.deleted", "consumer_app", consumer.id, before={"code": code, "webhook_url": consumer.webhook_url})
+    await session.delete(consumer)
+    await session.commit()
+    return RedirectResponse(f"/admin?msg=deleted_ok&code={html.escape(code)}", status_code=303)
 
 
 @router.get("/oauth/mercadopago/connect", include_in_schema=False)
