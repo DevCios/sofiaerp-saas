@@ -68,7 +68,7 @@
                         <!-- Encabezado -->
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-5">
                             <div>
-                                <span class="badge rounded-pill px-3 py-2 mb-2" style="background: #FDF4FA; color: #7D1A6A; border: 1px solid #F5D0FE; font-weight: 700;">
+                                <span class="badge rounded-pill px-3 py-2 mb-2" style="background: #EAE6F8; color: #714B67; border: 1px solid #F5D0FE; font-weight: 700;">
                                     Portal de Autogestión SaaS
                                 </span>
                                 <h1 class="fw-bold text-dark mb-1" style="font-size: 2.15rem; letter-spacing: -0.02em;">
@@ -91,7 +91,7 @@
                                 <div class="p-4 bg-white rounded-4 border shadow-sm h-100 d-flex flex-column justify-content-between">
                                     <div>
                                         <div class="d-flex align-items-center gap-3 mb-3">
-                                            <div style="width: 46px; height: 46px; border-radius: 12px; background: #FDF4FA; color: #7D1A6A; display: inline-flex; align-items: center; justify-content: center;">
+                                            <div style="width: 46px; height: 46px; border-radius: 12px; background: #EAE6F8; color: #714B67; display: inline-flex; align-items: center; justify-content: center;">
                                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                                     <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                                                     <circle cx="8.5" cy="7" r="4"></circle>
@@ -126,11 +126,11 @@
 
                                         <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center mb-4">
                                             <span class="small text-secondary fw-semibold">Inversión mensual estimada (ciclo anual):</span>
-                                            <span class="fs-5 fw-bold" style="color: #7D1A6A;" id="portalUsersEstimate">S/ 29.80 / mes</span>
+                                            <span class="fs-5 fw-bold" style="color: #714B67;" id="portalUsersEstimate">S/ 29.80 / mes</span>
                                         </div>
                                     </div>
 
-                                    <a id="portalAddUsersBtn" href="/checkout?plan=pyme-pro&amp;users=2" class="btn w-100 fw-bold text-white py-2.5" style="background-color: #7D1A6A; border-radius: 10px;">
+                                    <a id="portalAddUsersBtn" href="/checkout?plan=pyme-pro&amp;users=2" class="btn w-100 fw-bold text-white py-2.5" style="background-color: #714B67; border-radius: 10px;">
                                         Ampliar Usuarios Ahora →
                                     </a>
                                 </div>
@@ -158,12 +158,12 @@
                                         </p>
 
                                         <div class="d-flex flex-column gap-2 mb-4">
-                                            <a href="/checkout?plan=pyme-pro" class="p-3 rounded-3 border text-decoration-none d-flex justify-content-between align-items-center" style="background: #FDF4FA; border-color: #E9D5FF !important;">
+                                            <a href="/checkout?plan=pyme-pro" class="p-3 rounded-3 border text-decoration-none d-flex justify-content-between align-items-center" style="background: #EAE6F8; border-color: #E9D5FF !important;">
                                                 <div>
                                                     <div class="fw-bold text-dark">Subir a Plan Pyme Pro</div>
                                                     <div class="small text-muted">GRE 09/31, Multi-Almacén, Dominio propio, 20 GB</div>
                                                 </div>
-                                                <span class="fw-bold" style="color: #7D1A6A;">S/ 14.90</span>
+                                                <span class="fw-bold" style="color: #714B67;">S/ 14.90</span>
                                             </a>
                                             <a href="/checkout?plan=corporativo" class="p-3 rounded-3 border text-decoration-none d-flex justify-content-between align-items-center bg-white">
                                                 <div>

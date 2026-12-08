@@ -25,8 +25,8 @@
                         border-color: #CBD5E1;
                     }
                     .odoo-plan-featured {
-                        border: 2px solid #7D1A6A !important;
-                        box-shadow: 0 10px 25px rgba(125, 26, 106, 0.12) !important;
+                        border: 2px solid #714B67 !important;
+                        box-shadow: 0 10px 25px rgba(113, 75, 103, 0.12) !important;
                         position: relative;
                     }
                     .odoo-featured-badge {
@@ -34,13 +34,13 @@
                         top: -14px;
                         left: 50%;
                         transform: translateX(-50%);
-                        background-color: #7D1A6A;
+                        background-color: #714B67;
                         color: #FFFFFF;
                         font-size: 0.8rem;
                         font-weight: 700;
                         padding: 0.35rem 1.15rem;
                         border-radius: 9999px;
-                        box-shadow: 0 4px 10px rgba(125, 26, 106, 0.25);
+                        box-shadow: 0 4px 10px rgba(113, 75, 103, 0.25);
                     }
                     .odoo-plan-name {
                         font-size: 1.4rem;
@@ -55,10 +55,11 @@
                         margin-bottom: 1.5rem;
                     }
                     .odoo-price-amount {
-                        font-size: 3.25rem;
-                        font-weight: 800;
-                        color: #0F172A;
+                        font-size: 3rem;
+                        font-weight: 700;
+                        color: #1F2937;
                         line-height: 1;
+                        font-variant-numeric: tabular-nums;
                     }
                     .odoo-price-currency {
                         font-size: 1.35rem;
@@ -103,7 +104,7 @@
                     .odoo-switch-track {
                         width: 42px;
                         height: 22px;
-                        background-color: #7D1A6A;
+                        background-color: #714B67;
                         border-radius: 9999px;
                         position: relative;
                         transition: background-color 0.25s ease;
@@ -126,46 +127,52 @@
                         background-color: #64748B;
                     }
                     .price-strikethrough {
-                        color: #EF4444 !important;
-                        font-weight: 700;
+                        color: #9CA3AF !important;
+                        font-weight: 600;
                     }
 
-                    /* Botones */
+                    /* Botones unificados (misma altura exacta 46px y radio 10px) */
                     .odoo-btn-plan-primary {
-                        background-color: #7D1A6A !important;
+                        background-color: #714B67 !important;
                         color: #FFFFFF !important;
-                        font-weight: 700 !important;
-                        font-size: 0.975rem !important;
-                        padding: 0.8rem 1.5rem !important;
-                        border-radius: 12px !important;
+                        font-weight: 600 !important;
+                        font-size: 0.925rem !important;
+                        height: 46px !important;
+                        padding: 0 1.25rem !important;
+                        border-radius: 10px !important;
                         text-decoration: none !important;
-                        display: block !important;
-                        text-align: center !important;
-                        box-shadow: 0 4px 12px rgba(125, 26, 106, 0.25) !important;
-                        transition: all 0.2s ease !important;
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        width: 100% !important;
+                        border: 1.5px solid #714B67 !important;
+                        box-shadow: none !important;
+                        transition: background-color 0.15s ease, border-color 0.15s ease !important;
                     }
                     .odoo-btn-plan-primary:hover {
-                        background-color: #631454 !important;
-                        transform: translateY(-2px) !important;
-                        box-shadow: 0 6px 18px rgba(125, 26, 106, 0.35) !important;
+                        background-color: #5C3B53 !important;
+                        border-color: #5C3B53 !important;
+                        color: #FFFFFF !important;
                     }
                     .odoo-btn-plan-secondary {
                         background-color: #FFFFFF !important;
-                        color: #0F172A !important;
-                        font-weight: 700 !important;
-                        font-size: 0.975rem !important;
-                        padding: 0.8rem 1.5rem !important;
-                        border-radius: 12px !important;
+                        color: #714B67 !important;
+                        font-weight: 600 !important;
+                        font-size: 0.925rem !important;
+                        height: 46px !important;
+                        padding: 0 1.25rem !important;
+                        border-radius: 10px !important;
                         text-decoration: none !important;
-                        display: block !important;
-                        text-align: center !important;
-                        border: 1.5px solid #7D1A6A !important;
-                        transition: all 0.2s ease !important;
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        width: 100% !important;
+                        border: 1.5px solid #714B67 !important;
+                        transition: background-color 0.15s ease, color 0.15s ease !important;
                     }
                     .odoo-btn-plan-secondary:hover {
-                        background-color: #FAF5FF !important;
-                        color: #7D1A6A !important;
-                        transform: translateY(-2px) !important;
+                        background-color: #EAE6F8 !important;
+                        color: #5C3B53 !important;
                     }
 
                     /* Lista de características */
@@ -205,14 +212,14 @@
                         margin: 0 auto 1.25rem auto;
                     }
                     .hero-badge-purple {
-                        background-color: #7D1A6A;
+                        background-color: #714B67;
                         color: #FFFFFF !important;
                         padding: 0.12em 0.55em;
                         border-radius: 9999px;
                         display: inline-block;
                         font-weight: 800;
                         letter-spacing: -0.02em;
-                        box-shadow: 0 4px 14px rgba(125, 26, 106, 0.25);
+                        box-shadow: 0 4px 14px rgba(113, 75, 103, 0.25);
                     }
                     .sofia-page-subtitle {
                         font-size: clamp(1.15rem, 2vw, 1.45rem);
@@ -272,21 +279,21 @@
                         <!-- Barra de Beneficios / Confianza Unificada -->
                         <div class="hero-benefits-strip">
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                                 </svg>
                                 <span>Rápido de implementar</span>
                             </div>
                             <div class="hero-benefit-divider"></div>
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
                                 </svg>
                                 <span>Todo en la nube</span>
                             </div>
                             <div class="hero-benefit-divider"></div>
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                                     <polyline points="9 12 11 14 15 10"></polyline>
                                 </svg>
@@ -333,12 +340,12 @@
                                         </div>
                                         <hr class="my-4 text-muted opacity-25"/>
                                         <ul class="odoo-plan-features">
-                                            <li><i class="fa fa-check"></i> <span><strong>Boletas y Facturas Electrónicas</strong></span></li>
-                                            <li><i class="fa fa-check"></i> <span>Emisión SUNAT <strong>Ilimitada</strong></span></li>
-                                            <li><i class="fa fa-check"></i> <span>Notas de Crédito y Débito</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Punto de Venta básico para mostrador</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Catálogo de productos y clientes</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Subdominio seguro <code>tuempresa.sofiaerp.com</code></span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span><strong>Boletas y Facturas Electrónicas</strong></span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Emisión SUNAT <strong>Ilimitada</strong></span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Notas de Crédito y Débito</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Punto de Venta básico para mostrador</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Catálogo de productos y clientes</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Subdominio seguro <code>tuempresa.sofiaerp.com</code></span></li>
                                         </ul>
                                     </div>
                                     <a href="/checkout?plan=emprendedor" class="odoo-btn-plan-secondary btn-plan-action" data-plan="emprendedor">
@@ -355,14 +362,14 @@
                                     </div>
                                     <div>
                                         <div class="d-flex justify-content-between align-items-center mb-2 mt-1">
-                                            <h4 class="odoo-plan-name" style="color: #7D1A6A;">Pyme Pro</h4>
-                                            <span class="badge text-white px-2.5 py-1" style="background-color: #7D1A6A;">Recomendado</span>
+                                            <h4 class="odoo-plan-name" style="color: #714B67;">Pyme Pro</h4>
+                                            <span class="badge rounded-pill" style="background-color: #714B67 !important; color: #FFFFFF !important; font-size: 0.75rem; font-weight: 600; padding: 5px 11px;">Recomendado</span>
                                         </div>
                                         <p class="odoo-plan-desc">Para ferreterías, retail, restaurantes y distribuidoras en plena expansión.</p>
                                         <div class="mb-4">
                                             <div class="d-flex align-items-baseline">
-                                                <span class="odoo-price-currency me-1" style="color: #7D1A6A;">S/</span>
-                                                <span class="odoo-price-amount price-val-pyme" style="color: #7D1A6A;">14.90</span>
+                                                <span class="odoo-price-currency me-1" style="color: #714B67;">S/</span>
+                                                <span class="odoo-price-amount price-val-pyme" style="color: #714B67;">14.90</span>
                                                 <span class="price-strikethrough text-decoration-line-through fs-6 ms-2">S/ 16.90*</span>
                                             </div>
                                             <div class="odoo-price-period">por usuario al mes</div>
@@ -370,14 +377,14 @@
                                         </div>
                                         <hr class="my-4 text-muted opacity-25"/>
                                         <ul class="odoo-plan-features">
-                                            <li><i class="fa fa-check"></i> <span><strong>Multiusuario</strong> escalable</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Facturación SUNAT <strong>Ilimitada</strong></span></li>
-                                            <li><i class="fa fa-check"></i> <span><strong>Guías de Remisión (GRE 09/31)</strong></span></li>
-                                            <li><i class="fa fa-check"></i> <span>Kardex Valorizado y Multi-Almacén</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Punto de Venta (POS) y Compras</span></li>
-                                            <li><i class="fa fa-check"></i> <span><strong>20 GB</strong> de almacenamiento</span></li>
-                                            <li><i class="fa fa-check"></i> <span><strong>Soporte para Dominio Propio</strong></span></li>
-                                            <li><i class="fa fa-check"></i> <span>Respaldo diario en Google Drive</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span><strong>Multiusuario</strong> escalable</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Facturación SUNAT <strong>Ilimitada</strong></span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span><strong>Guías de Remisión (GRE 09/31)</strong></span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Kardex Valorizado y Multi-Almacén</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Punto de Venta (POS) y Compras</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span><strong>20 GB</strong> de almacenamiento</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span><strong>Soporte para Dominio Propio</strong></span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Respaldo diario en Google Drive</span></li>
                                         </ul>
                                     </div>
                                     <a href="/checkout?plan=pyme-pro" class="odoo-btn-plan-primary btn-plan-action" data-plan="pyme-pro">
@@ -406,13 +413,13 @@
                                         </div>
                                         <hr class="my-4 text-muted opacity-25"/>
                                         <ul class="odoo-plan-features">
-                                            <li><i class="fa fa-check"></i> <span><strong>Multiusuario avanzado</strong> y permisos por rol</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Facturación SUNAT &amp; GRE <strong>Ilimitada</strong></span></li>
-                                            <li><i class="fa fa-check"></i> <span>Contabilidad Completa &amp; SIRE SUNAT</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Manufactura y Costeo de Recetas</span></li>
-                                            <li><i class="fa fa-check"></i> <span><strong>50 GB</strong> de almacenamiento seguro</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Pasarela Mercado Pago Integrada</span></li>
-                                            <li><i class="fa fa-check"></i> <span>Soporte prioritario 24/7 vía WhatsApp</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span><strong>Multiusuario avanzado</strong> y permisos por rol</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Facturación SUNAT &amp; GRE <strong>Ilimitada</strong></span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Contabilidad Completa &amp; SIRE SUNAT</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Manufactura y Costeo de Recetas</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span><strong>50 GB</strong> de almacenamiento seguro</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Pasarela Mercado Pago Integrada</span></li>
+                                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#017E84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg> <span>Soporte prioritario 24/7 vía WhatsApp</span></li>
                                         </ul>
                                     </div>
                                     <a href="/checkout?plan=corporativo" class="odoo-btn-plan-secondary btn-plan-action" data-plan="corporativo">

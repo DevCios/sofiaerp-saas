@@ -84,7 +84,7 @@
                     .summary-switch-track {
                         width: 38px;
                         height: 20px;
-                        background-color: #7D1A6A;
+                        background-color: #714B67;
                         border-radius: 9999px;
                         position: relative;
                         transition: background-color 0.25s ease;
@@ -160,7 +160,7 @@
                         background-color: #FAFAFA;
                     }
                     .impl-option-card.selected {
-                        border-color: #7D1A6A;
+                        border-color: #714B67;
                         background-color: #FDF4FA;
                     }
                     .impl-radio-indicator {
@@ -176,8 +176,8 @@
                         transition: all 0.2s ease;
                     }
                     .impl-option-card.selected .impl-radio-indicator {
-                        border-color: #7D1A6A;
-                        background-color: #7D1A6A;
+                        border-color: #714B67;
+                        background-color: #714B67;
                     }
                     .impl-option-card.selected .impl-radio-indicator::after {
                         content: '';
@@ -189,7 +189,7 @@
 
                     /* Botones de Acción Estilo Odoo */
                     .btn-odoo-checkout {
-                        background-color: #7D1A6A !important;
+                        background-color: #714B67 !important;
                         color: #FFFFFF !important;
                         font-weight: 700 !important;
                         padding: 0.95rem 1.5rem !important;
@@ -204,7 +204,7 @@
                         transition: all 0.2s ease !important;
                     }
                     .btn-odoo-checkout:hover {
-                        background-color: #631454 !important;
+                        background-color: #5C3B53 !important;
                         transform: translateY(-2px);
                     }
                     .btn-odoo-quote {
@@ -242,7 +242,7 @@
                         font-weight: 700;
                     }
                     .breadcrumb-item-done {
-                        color: #7D1A6A;
+                        color: #714B67;
                         cursor: pointer;
                     }
 
@@ -285,7 +285,7 @@
                         transition: all 0.2s ease;
                     }
                     .form-control-sofia:focus {
-                        border-color: #7D1A6A;
+                        border-color: #714B67;
                         box-shadow: 0 0 0 3px rgba(125, 26, 106, 0.15);
                         outline: none;
                     }
@@ -684,7 +684,7 @@
                         // Tarifas por plan: [precio_anual_mes, precio_mensual_mes]
                         var planRates = {
                             'emprendedor': { name: 'EMPRENDEDOR', color: '#0EA5E9', anual: 9.90, mensual: 11.90 },
-                            'pyme-pro': { name: 'PYME PRO', color: '#7D1A6A', anual: 14.90, mensual: 16.90 },
+                            'pyme-pro': { name: 'PYME PRO', color: '#714B67', anual: 14.90, mensual: 16.90 },
                             'corporativo': { name: 'CORPORATIVO', color: '#2563EB', anual: 19.90, mensual: 21.90 }
                         };
 
@@ -1053,7 +1053,7 @@
                             <p class="small text-secondary mb-3">
                                 Tu base de datos aislada y entorno cloud han sido aprovisionados en:
                             </p>
-                            <div class="p-3 bg-white rounded-3 border fw-bold text-dark text-center fs-5 mb-3" style="color: #7D1A6A !important;">
+                            <div class="p-3 bg-white rounded-3 border fw-bold text-dark text-center fs-5 mb-3" style="color: #714B67 !important;">
                                 https://<span t-out="subdomain"/>.<t t-out="tenant_domain or 'sofiaerp.com'"/>
                             </div>
                             
@@ -1067,7 +1067,7 @@
                                     </t>
                                     <t t-if="temp_password">
                                         <div class="col-sm-4 text-muted">Contraseña Temporal:</div>
-                                        <div class="col-sm-8 fw-bold font-monospace" style="color: #7D1A6A;"><span t-out="temp_password"/></div>
+                                        <div class="col-sm-8 fw-bold font-monospace" style="color: #714B67;"><span t-out="temp_password"/></div>
                                     </t>
                                 </div>
                             </div>
@@ -1077,7 +1077,7 @@
                         </div>
 
                         <div class="d-flex justify-content-center gap-3">
-                            <a t-att-href="login_url" class="btn btn-primary px-4 py-2.5 fw-bold" style="background-color: #7D1A6A; border-color: #7D1A6A; border-radius: 12px;">
+                            <a t-att-href="login_url" class="btn btn-primary px-4 py-2.5 fw-bold" style="background-color: #714B67; border-color: #714B67; border-radius: 12px;">
                                 Ingresar a mi Instancia ERP →
                             </a>
                             <a href="/" class="btn btn-outline-secondary px-4 py-2.5 fw-bold" style="border-radius: 12px;">
@@ -1144,7 +1144,7 @@
                             La transacción fue rechazada o cancelada en Mercado Pago. No se ha realizado ningún cobro a tu tarjeta.
                         </p>
                         <div class="d-flex justify-content-center gap-3">
-                            <a href="/checkout" class="btn btn-primary px-4 py-2.5 fw-bold" style="background-color: #7D1A6A; border-color: #7D1A6A; border-radius: 12px;">
+                            <a href="/checkout" class="btn btn-primary px-4 py-2.5 fw-bold" style="background-color: #714B67; border-color: #714B67; border-radius: 12px;">
                                 Reintentar Pago
                             </a>
                             <a href="/soporte" class="btn btn-outline-secondary px-4 py-2.5 fw-bold" style="border-radius: 12px;">

@@ -30,7 +30,7 @@
                         display: inline-block;
                     }
                     .vert-action-link {
-                        color: #7D1A6A !important;
+                        color: #714B67 !important;
                         font-weight: 700;
                         font-size: 0.85rem;
                         transition: transform 0.15s ease;
@@ -57,7 +57,7 @@
                         margin: 0 auto 1.25rem auto;
                     }
                     .hero-badge-purple {
-                        background-color: #7D1A6A;
+                        background-color: #714B67;
                         color: #FFFFFF !important;
                         padding: 0.12em 0.55em;
                         border-radius: 9999px;
@@ -125,7 +125,7 @@
                     }
                     .vert-card:hover .vert-squircle-icon {
                         transform: scale(1.06);
-                        border-color: #7D1A6A;
+                        border-color: #714B67;
                         box-shadow: 0 6px 16px rgba(125, 26, 106, 0.16), inset 0 1.5px 0.5px #FFFFFF;
                     }
                 </style>
@@ -143,21 +143,21 @@
                         <!-- Barra de Beneficios / Confianza Unificada -->
                         <div class="hero-benefits-strip">
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                                 </svg>
                                 <span>Rápido de implementar</span>
                             </div>
                             <div class="hero-benefit-divider"></div>
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
                                 </svg>
                                 <span>Todo en la nube</span>
                             </div>
                             <div class="hero-benefit-divider"></div>
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                                     <polyline points="9 12 11 14 15 10"></polyline>
                                 </svg>
@@ -181,7 +181,7 @@
             <path d="M6 18L10 9H34L38 18H6Z" fill="#E55A5A"/>
             <path d="M12 9L15 18H21L19 9H12Z" fill="#FBBF24"/>
             <path d="M25 9L27 18H33L31 9H25Z" fill="#FBBF24"/>
-            <rect x="18" y="24" width="8" height="12" rx="1.5" fill="#7D1A6A"/>
+            <rect x="18" y="24" width="8" height="12" rx="1.5" fill="#714B67"/>
             <rect x="11" y="24" width="5" height="5" rx="1" fill="#0EA5E9"/>
             <rect x="28" y="24" width="5" height="5" rx="1" fill="#0EA5E9"/>
         </svg>
@@ -227,7 +227,7 @@
                                         <div class="vert-squircle-icon">
                                             <svg width="38" height="38" viewBox="0 0 44 44" fill="none">
             <path d="M12 8H22L34 20C35.5 21.5 35.5 24 34 25.5L25.5 34C24 35.5 21.5 35.5 20 34L8 22V12C8 9.8 9.8 8 12 8Z" fill="#E55A5A"/>
-            <path d="M12 8H20L10 18V10C10 8.9 10.9 8 12 8Z" fill="#7D1A6A"/>
+            <path d="M12 8H20L10 18V10C10 8.9 10.9 8 12 8Z" fill="#714B67"/>
             <circle cx="15" cy="15" r="3" fill="#FFFFFF"/>
             <line x1="18" y1="24" x2="26" y2="32" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
@@ -320,8 +320,8 @@
                                             <svg width="38" height="38" viewBox="0 0 44 44" fill="none">
             <path d="M12 24C12 16 17 11 25 11C28 11 31 12 33 14L22 25L12 24Z" fill="#F97316"/>
             <path d="M25 11C33 11 38 16 38 24L22 25L25 11Z" fill="#0284C7"/>
-            <path d="M22 25L13 34" stroke="#7D1A6A" stroke-width="3" stroke-linecap="round"/>
-            <path d="M13 34C11.5 35.5 10 34 10 34" stroke="#7D1A6A" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M22 25L13 34" stroke="#714B67" stroke-width="3" stroke-linecap="round"/>
+            <path d="M13 34C11.5 35.5 10 34 10 34" stroke="#714B67" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
                                         </div>
                                         <div>
@@ -343,7 +343,7 @@
                                             <svg width="38" height="38" viewBox="0 0 44 44" fill="none">
             <circle cx="22" cy="22" r="14" fill="#FEE2E2"/>
             <circle cx="22" cy="22" r="10" stroke="#E55A5A" stroke-width="2.5" fill="#FFFFFF"/>
-            <path d="M17 16V27M15 16V20M19 16V20" stroke="#7D1A6A" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M17 16V27M15 16V20M19 16V20" stroke="#714B67" stroke-width="1.8" stroke-linecap="round"/>
             <path d="M27 16V27M27 16C28.5 16 29 17.5 29 19.5C29 21.5 28 22 27 22" stroke="#F97316" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
                                         </div>
@@ -385,9 +385,9 @@
                                     <div class="d-flex align-items-start gap-3">
                                         <div class="vert-squircle-icon">
                                             <svg width="38" height="38" viewBox="0 0 44 44" fill="none">
-            <circle cx="22" cy="22" r="14" stroke="#7D1A6A" stroke-width="4.5"/>
-            <circle cx="22" cy="22" r="5" fill="#7D1A6A"/>
-            <path d="M22 13V17M13 22H17M27 22H31M15.5 28.5L18.5 25.5M28.5 28.5L25.5 25.5" stroke="#7D1A6A" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="22" cy="22" r="14" stroke="#714B67" stroke-width="4.5"/>
+            <circle cx="22" cy="22" r="5" fill="#714B67"/>
+            <path d="M22 13V17M13 22H17M27 22H31M15.5 28.5L18.5 25.5M28.5 28.5L25.5 25.5" stroke="#714B67" stroke-width="3" stroke-linecap="round"/>
         </svg>
                                         </div>
                                         <div>
@@ -407,10 +407,10 @@
                                     <div class="d-flex align-items-start gap-3">
                                         <div class="vert-squircle-icon">
                                             <svg width="38" height="38" viewBox="0 0 44 44" fill="none">
-            <circle cx="22" cy="14" r="3.5" fill="#7D1A6A"/>
+            <circle cx="22" cy="14" r="3.5" fill="#714B67"/>
             <circle cx="14" cy="17" r="3" fill="#E55A5A"/>
             <circle cx="30" cy="17" r="3" fill="#0D9488"/>
-            <path d="M17 23C17 21 19 19.5 22 19.5C25 19.5 27 21 27 23V27H17V23Z" fill="#7D1A6A"/>
+            <path d="M17 23C17 21 19 19.5 22 19.5C25 19.5 27 21 27 23V27H17V23Z" fill="#714B67"/>
             <path d="M9 26C9 24.5 11 23 14 23V27H9V26Z" fill="#E55A5A"/>
             <path d="M35 26C35 24.5 33 23 30 23V27H35V26Z" fill="#0D9488"/>
             <rect x="9" y="27" width="26" height="4" rx="2" fill="#FBBF24"/>
@@ -461,7 +461,7 @@
                             Nuestros consultores adaptan los flujos de SOFIA ERP a los procesos exactos de tu organización.
                         </p>
                         <div class="d-flex justify-content-center gap-3">
-                            <a href="/soporte" class="odoo-btn-primary">
+                            <a href="/soporte" class="text-decoration-none d-inline-flex align-items-center justify-content-center fw-semibold" style="background-color: #714B67; color: #FFFFFF; height: 46px; padding: 0 1.75rem; border-radius: 10px; font-size: 0.925rem;">
                                 Hablar con un Asesor Especializado
                             </a>
                         </div>

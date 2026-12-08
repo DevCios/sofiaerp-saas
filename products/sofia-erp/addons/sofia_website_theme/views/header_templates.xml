@@ -7,17 +7,130 @@
                 <!-- Requerido por website/auto_hide_menu.js (Odoo 20): sin .top_menu dentro de header#top lanza TypeError en todas las páginas -->
                 <ul class="top_menu d-none" aria-hidden="true"/>
                 
-                <!-- Estilos embebidos directos para garantizar carga 100% libre de caché y colisiones -->
+                <!-- Estilos globales unificados SOFIA ERP (Odoo 20 Design System + Inter) -->
                 <style>
+                    :root {
+                        --o20-navbar: #66598F;
+                        --o20-primary: #714B67;
+                        --o20-primary-hover: #5C3B53;
+                        --o20-primary-soft: #EAE6F8;
+                        --o20-teal: #017E84;
+                        --o20-teal-hover: #01666B;
+                        --o20-teal-soft: #D9F2EE;
+                        --o20-bg: #F6F7F9;
+                        --o20-surface: #FFFFFF;
+                        --o20-border: #E2E5EC;
+                        --o20-text: #1F2937;
+                        --o20-text-muted: #6B7280;
+                        --bs-primary: #714B67;
+                        --bs-primary-rgb: 113, 75, 103;
+                        --bs-link-color: #017E84;
+                        --bs-link-hover-color: #01666B;
+                        --bs-body-font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                        --bs-headings-font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                    }
+                    html, body, #wrapwrap, .odoo-style-header, .odoo-style-header a, .odoo-style-header button {
+                        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+                    }
+                    code {
+                        color: #714B67 !important;
+                        background: #EAE6F8;
+                        padding: 2px 6px;
+                        border-radius: 5px;
+                        font-size: 0.85em;
+                    }
+                    /* Login corporativo unificado (/web/login, /web/signup, /web/reset_password) */
+                    main:has(form.oe_login_form),
+                    main:has(form.oe_signup_form),
+                    main:has(form.oe_reset_password_form) {
+                        background-color: #F6F7F9 !important;
+                        padding: 3rem 1rem 4rem !important;
+                        min-height: calc(100vh - 140px);
+                        display: flex;
+                        align-items: flex-start;
+                        justify-content: center;
+                    }
+                    form.oe_login_form,
+                    form.oe_signup_form,
+                    form.oe_reset_password_form {
+                        width: 100%;
+                        max-width: 420px !important;
+                        margin: 0 auto !important;
+                        background: #FFFFFF !important;
+                        border: 1px solid #E2E5EC !important;
+                        border-radius: 14px !important;
+                        padding: 2rem !important;
+                        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05) !important;
+                    }
+                    form.oe_login_form input.form-control,
+                    form.oe_signup_form input.form-control,
+                    form.oe_reset_password_form input.form-control {
+                        height: 44px !important;
+                        border-radius: 9px !important;
+                        border: 1px solid #D1D5DB !important;
+                        font-size: 0.925rem !important;
+                        scroll-margin-top: 110px !important;
+                    }
+                    form.oe_login_form input.form-control:focus,
+                    form.oe_signup_form input.form-control:focus,
+                    form.oe_reset_password_form input.form-control:focus {
+                        border-color: #714B67 !important;
+                        box-shadow: 0 0 0 3px rgba(113, 75, 103, 0.14) !important;
+                    }
+                    form.oe_login_form button.btn-primary,
+                    form.oe_signup_form button.btn-primary,
+                    form.oe_reset_password_form button.btn-primary {
+                        background-color: #714B67 !important;
+                        border-color: #714B67 !important;
+                        color: #FFFFFF !important;
+                        height: 44px !important;
+                        border-radius: 10px !important;
+                        font-size: 0.925rem !important;
+                        font-weight: 600 !important;
+                    }
+                    form.oe_login_form button.btn-primary:hover,
+                    form.oe_signup_form button.btn-primary:hover,
+                    form.oe_reset_password_form button.btn-primary:hover {
+                        background-color: #5C3B53 !important;
+                        border-color: #5C3B53 !important;
+                    }
+                    form.oe_login_form a,
+                    form.oe_signup_form a,
+                    form.oe_reset_password_form a {
+                        color: #017E84 !important;
+                        font-weight: 500;
+                    }
+                    form.oe_login_form a:hover,
+                    form.oe_signup_form a:hover,
+                    form.oe_reset_password_form a:hover {
+                        color: #01666B !important;
+                    }
+                    .mw-sofia-auth-head {
+                        text-align: center;
+                        margin-bottom: 1.5rem;
+                    }
+                    .mw-sofia-auth-head h1 {
+                        font-size: 1.45rem !important;
+                        font-weight: 700 !important;
+                        color: #1F2937 !important;
+                        letter-spacing: -0.02em;
+                        margin: 0 0 0.35rem 0;
+                    }
+                    .mw-sofia-auth-head p {
+                        font-size: 0.875rem;
+                        color: #6B7280;
+                        margin: 0;
+                    }
+
                     /* Reset y Header Base */
                     .odoo-style-header {
                         background: #FFFFFF !important;
-                        border-bottom: 1px solid #E5E7EB !important;
+                        border-bottom: 1px solid #E2E5EC !important;
                         position: sticky !important;
                         top: 0 !important;
                         z-index: 9999 !important;
                         width: 100% !important;
-                        box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
+                        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
                     }
                     .odoo-nav-container {
                         max-width: 1400px;
@@ -34,7 +147,6 @@
                         text-decoration: none !important;
                         display: flex;
                         align-items: center;
-                        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
                     }
                     .odoo-logo img,
                     .odoo-logo span img {
@@ -51,7 +163,7 @@
                         line-height: 1;
                     }
                     .odoo-logo-erp {
-                        color: #7D1A6A;
+                        color: #714B67;
                         font-weight: 700;
                         font-size: 1.25rem;
                         margin-left: 2px;
@@ -139,23 +251,22 @@
                         background-color: #F3F4F6 !important;
                     }
                     .odoo-trial-btn {
-                        background-color: #7D1A6A !important;
+                        background-color: #714B67 !important;
                         color: #FFFFFF !important;
                         text-decoration: none !important;
                         font-size: 0.925rem !important;
                         font-weight: 600 !important;
                         line-height: 1.4 !important;
                         padding: 0.5rem 1.35rem;
-                        border-radius: 9999px !important;
+                        border-radius: 10px !important;
                         display: inline-flex;
                         align-items: center;
                         white-space: nowrap;
-                        box-shadow: 0 1px 3px rgba(125, 26, 106, 0.25);
-                        transition: background-color 0.15s ease, transform 0.1s ease;
+                        box-shadow: none;
+                        transition: background-color 0.15s ease;
                     }
                     .odoo-trial-btn:hover {
-                        background-color: #631454 !important;
-                        transform: translateY(-1px);
+                        background-color: #5C3B53 !important;
                     }
 
                     /* =========================================================
@@ -665,6 +776,20 @@
                         // Normalizar sufijo de título si Odoo aún conserva "My Website"
                         if (document.title &amp;&amp; document.title.indexOf('My Website') !== -1) {
                             document.title = document.title.replace('My Website', 'SOFIA ERP');
+                        }
+
+                        // Encabezado corporativo H1 en /web/login, /web/signup, /web/reset_password + evitar recorte móvil
+                        const authForm = document.querySelector('form.oe_login_form, form.oe_signup_form, form.oe_reset_password_form');
+                        if (authForm &amp;&amp; !authForm.querySelector('.mw-sofia-auth-head')) {
+                            const isSignup = authForm.classList.contains('oe_signup_form');
+                            const isReset = authForm.classList.contains('oe_reset_password_form');
+                            const head = document.createElement('div');
+                            head.className = 'mw-sofia-auth-head';
+                            head.innerHTML =
+                                '<h1>' + (isSignup ? 'Crea tu cuenta en SOFIA ERP' : (isReset ? 'Recuperar contraseña' : 'Inicia sesión en SOFIA ERP')) + '</h1>' +
+                                '<p>' + (isSignup ? 'Empieza a gestionar tu negocio en la nube.' : (isReset ? 'Te enviaremos un enlace a tu correo registrado.' : 'Accede a tu espacio empresarial y facturación SUNAT.')) + '</p>';
+                            authForm.insertBefore(head, authForm.firstChild);
+                            setTimeout(function () { window.scrollTo(0, 0); }, 0);
                         }
                     });
                 </script>

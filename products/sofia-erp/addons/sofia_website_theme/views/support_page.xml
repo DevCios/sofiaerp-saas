@@ -34,37 +34,48 @@
                         margin-bottom: 1.25rem;
                     }
                     .btn-support-whatsapp {
-                        background-color: #15803D !important;
+                        background-color: #714B67 !important;
                         color: #FFFFFF !important;
-                        font-weight: 700 !important;
-                        border-radius: 12px !important;
-                        padding: 0.8rem 1.25rem !important;
-                        display: block !important;
+                        font-weight: 600 !important;
+                        font-size: 0.925rem !important;
+                        height: 46px !important;
+                        border-radius: 10px !important;
+                        padding: 0 1.25rem !important;
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        width: 100% !important;
                         text-align: center !important;
                         text-decoration: none !important;
-                        transition: all 0.2s ease !important;
-                        box-shadow: 0 4px 12px rgba(21, 128, 61, 0.25) !important;
+                        border: 1.5px solid #714B67 !important;
+                        transition: background-color 0.15s ease !important;
+                        box-shadow: none !important;
                     }
                     .btn-support-whatsapp:hover {
-                        background-color: #166534 !important;
-                        transform: translateY(-2px) !important;
+                        background-color: #5C3B53 !important;
+                        border-color: #5C3B53 !important;
+                        color: #FFFFFF !important;
                     }
                     .btn-support-outline {
                         background-color: #FFFFFF !important;
-                        color: #0F172A !important;
-                        font-weight: 700 !important;
-                        border-radius: 12px !important;
-                        padding: 0.8rem 1.25rem !important;
-                        display: block !important;
+                        color: #714B67 !important;
+                        font-weight: 600 !important;
+                        font-size: 0.925rem !important;
+                        height: 46px !important;
+                        border-radius: 10px !important;
+                        padding: 0 1.25rem !important;
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        width: 100% !important;
                         text-align: center !important;
                         text-decoration: none !important;
-                        border: 1.5px solid #7D1A6A !important;
-                        transition: all 0.2s ease !important;
+                        border: 1.5px solid #714B67 !important;
+                        transition: background-color 0.15s ease, color 0.15s ease !important;
                     }
                     .btn-support-outline:hover {
-                        background-color: #FAF5FF !important;
-                        color: #7D1A6A !important;
-                        transform: translateY(-2px) !important;
+                        background-color: #EAE6F8 !important;
+                        color: #5C3B53 !important;
                     }
 
                     /* Hero y Barra de Beneficios Inmunes a Caché */
@@ -84,14 +95,14 @@
                         margin: 0 auto 1.25rem auto;
                     }
                     .hero-badge-purple {
-                        background-color: #7D1A6A;
+                        background-color: #714B67;
                         color: #FFFFFF !important;
                         padding: 0.12em 0.55em;
                         border-radius: 9999px;
                         display: inline-block;
                         font-weight: 800;
                         letter-spacing: -0.02em;
-                        box-shadow: 0 4px 14px rgba(125, 26, 106, 0.25);
+                        box-shadow: 0 4px 14px rgba(113, 75, 103, 0.25);
                     }
                     .sofia-page-subtitle {
                         font-size: clamp(1.15rem, 2vw, 1.45rem);
@@ -151,21 +162,21 @@
                         <!-- Barra de Beneficios / Confianza Unificada -->
                         <div class="hero-benefits-strip">
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                                 </svg>
                                 <span>Rápido de implementar</span>
                             </div>
                             <div class="hero-benefit-divider"></div>
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
                                 </svg>
                                 <span>Todo en la nube</span>
                             </div>
                             <div class="hero-benefit-divider"></div>
                             <div class="hero-benefit-item">
-                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#7D1A6A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
+                                <svg class="hero-benefit-icon" viewBox="0 0 24 24" fill="none" stroke="#714B67" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px !important; height: 24px !important; min-width: 24px !important; max-width: 24px !important; display: inline-block !important;">
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                                     <polyline points="9 12 11 14 15 10"></polyline>
                                 </svg>
@@ -180,25 +191,30 @@
                     <div class="container py-lg-4">
                         <div class="row g-4 justify-content-center">
                             
-                            <!-- WhatsApp -->
+                            <!-- Atención Directa / WhatsApp -->
                             <div class="col-lg-4 col-md-6">
+                                <t t-set="wa_phone" t-value="''.join(c for c in (res_company.phone or '') if c.isdigit())"/>
                                 <div class="odoo-support-card">
                                     <div>
-                                        <div class="support-icon-box" style="background: #DCFCE7; color: #15803D;">💬</div>
-                                        <h4 class="fw-bold mb-2">WhatsApp Directo</h4>
+                                        <div class="support-icon-box" style="background: #D9F2EE; color: #017E84;">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                        </div>
+                                        <h4 class="fw-bold mb-2">
+                                            <t t-if="wa_phone and len(wa_phone) >= 9">WhatsApp Directo</t>
+                                            <t t-else="">Asesoría Directa</t>
+                                        </h4>
                                         <p class="text-muted small mb-4">Atención inmediata con consultores certificados para dudas operativas y emisión SUNAT.</p>
                                         <p class="small text-secondary mb-0"><strong>Horario:</strong> Lunes a Sábado de 8:00 AM a 8:00 PM</p>
                                     </div>
                                     <div class="mt-4">
-                                        <t t-set="wa_phone" t-value="''.join(c for c in (res_company.phone or '') if c.isdigit())"/>
                                         <t t-if="wa_phone and len(wa_phone) >= 9">
                                             <a t-attf-href="https://wa.me/#{wa_phone}?text=Hola%20SOFIA%20ERP%2C%20necesito%20soporte%20t%C3%A9cnico" target="_blank" rel="noopener" class="btn-support-whatsapp">
-                                                Iniciar Chat de WhatsApp →
+                                                Iniciar chat de WhatsApp →
                                             </a>
                                         </t>
                                         <t t-else="">
                                             <a href="mailto:soporte@sofiaerp.com?subject=Soporte%20SOFIA%20ERP" class="btn-support-whatsapp">
-                                                Solicitar Asesoría Directa →
+                                                Solicitar asesoría directa →
                                             </a>
                                         </t>
                                     </div>
@@ -209,7 +225,9 @@
                             <div class="col-lg-4 col-md-6">
                                 <div class="odoo-support-card">
                                     <div>
-                                        <div class="support-icon-box" style="background: #F3E8FF; color: #7E22CE;">✉️</div>
+                                        <div class="support-icon-box" style="background: #EAE6F8; color: #714B67;">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                                        </div>
                                         <h4 class="fw-bold mb-2">Tickets por Correo</h4>
                                         <p class="text-muted small mb-4">Para consultas técnicas avanzadas, certificados digitales .pfx o configuraciones SIRE.</p>
                                         <p class="small text-secondary mb-0"><strong>Respuesta promedio:</strong> Menos de 2 horas hábiles</p>
@@ -226,14 +244,16 @@
                             <div class="col-lg-4 col-md-6">
                                 <div class="odoo-support-card">
                                     <div>
-                                        <div class="support-icon-box" style="background: #FEF3C7; color: #B45309;">📚</div>
+                                        <div class="support-icon-box" style="background: #FDE8D7; color: #B45309;">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+                                        </div>
                                         <h4 class="fw-bold mb-2">Manuales &amp; Guías</h4>
                                         <p class="text-muted small mb-4">Documentación paso a paso de facturación, punto de venta, inventario y guías GRE.</p>
                                         <p class="small text-secondary mb-0"><strong>Disponible:</strong> Acceso libre 24 horas al día</p>
                                     </div>
                                     <div class="mt-4">
                                         <a href="https://docs.apisunat.pro" target="_blank" rel="noopener" class="btn-support-outline">
-                                            Explorar Documentación API &amp; Guías →
+                                            Explorar documentación →
                                         </a>
                                     </div>
                                 </div>
@@ -246,9 +266,10 @@
                 <!-- Monitoreo de Disponibilidad & Conexión SUNAT -->
                 <section class="py-5 bg-white border-top">
                     <div class="container py-lg-4" style="max-width: 900px;">
-                        <div class="p-4 p-md-5 rounded-4 border bg-light text-center">
-                            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1.5 rounded-pill fw-bold mb-3">
-                                <i class="fa fa-circle text-success me-1" style="font-size: 0.65rem;"></i> Todos los Sistemas Operativos al 100%
+                        <div class="p-4 p-md-5 rounded-4 border text-center" style="background: #F6F7F9; border-color: #E2E5EC !important;">
+                            <span class="badge rounded-pill fw-semibold mb-3 d-inline-flex align-items-center gap-2 px-3 py-2" style="background: #D9F2EE; color: #0F766E; font-size: 0.8rem;">
+                                <span style="width: 8px; height: 8px; border-radius: 50%; background: #017E84; display: inline-block;"></span>
+                                Todos los Sistemas Operativos al 100%
                             </span>
                             <h3 class="fw-bold text-dark mb-2">Conectividad SUNAT en Tiempo Real</h3>
                             <p class="text-secondary small mb-4 mx-auto" style="max-width: 600px;">
