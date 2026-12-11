@@ -34,6 +34,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models import (
+    in_current_environment,
     ApiClient,
     ApiRequestLog,
     DeliveryAttempt,
@@ -643,10 +644,14 @@ async def purge_issuer_beta_documents(
     docs_res = await db.execute(select(Document).where(Document.issuer_ruc == ruc, Document.is_beta.is_(True)))
     docs = docs_res.scalars().all()
     doc_ids = [d.id for d in docs]
+    kept = await db.execute(
+        select(Document.xml_path, Document.cdr_path).where(Document.issuer_ruc == ruc, Document.is_beta.isnot(True))
+    )
+    protected = {path for row in kept.all() for path in row if path}
     removed_files = 0
     for d in docs:
         for fpath in (d.xml_path, d.cdr_path):
-            if fpath and Path(fpath).exists():
+            if fpath and fpath not in protected and Path(fpath).exists():
                 try:
                     Path(fpath).unlink()
                     removed_files += 1
@@ -862,6 +867,7 @@ async def emit_document(
             Document.doc_type == body.doc_type,
             Document.serie == body.serie,
             Document.correlativo == body.correlativo,
+            in_current_environment(),
         )
     )
     existing = existing_q.scalar_one_or_none()
@@ -958,7 +964,7 @@ async def emit_document(
         pfx_bytes, pfx_pwd = _signing_pfx(issuer)
         signed_xml, digest_value = sign_ubl_xml(unsigned_xml, pfx_bytes, pfx_pwd)
 
-    xml_path = save_artifact_file(body.issuer_ruc, body.issue_date, xml_filename, signed_xml)
+    xml_path = save_artifact_file(body.issuer_ruc, body.issue_date, xml_filename, signed_xml, issuer.is_beta)
 
     cust_doc_type = body.customer.doc_type if body.customer else "0"
     cust_doc_num = body.customer.doc_number if body.customer else "-"
@@ -1056,7 +1062,7 @@ async def emit_document(
         if resp.outcome in ("ACCEPTED", "ACCEPTED_WITH_OBS"):
             if resp.cdr_zip_bytes:
                 cdr_filename = f"R-{doc.xml_filename[:-4]}.zip"
-                doc.cdr_path = save_artifact_file(doc.issuer_ruc, doc.issue_date, cdr_filename, resp.cdr_zip_bytes)
+                doc.cdr_path = save_artifact_file(doc.issuer_ruc, doc.issue_date, cdr_filename, resp.cdr_zip_bytes, bool(doc.is_beta))
                 cdr_xml_b64 = _read_cdr_xml_b64(doc.cdr_path)
             doc.status = DocumentStatus.ACCEPTED if resp.outcome == "ACCEPTED" else DocumentStatus.ACCEPTED_WITH_OBS
             doc.accepted_at = datetime.now(timezone.utc)
@@ -1122,6 +1128,7 @@ async def lookup_document_by_number(
             Document.doc_type == doc_type,
             Document.serie == serie.strip().upper(),
             Document.correlativo == clean_corr,
+            in_current_environment(),
         )
     )
     doc = res.scalar_one_or_none()

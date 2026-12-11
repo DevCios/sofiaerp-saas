@@ -12,7 +12,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -89,6 +89,7 @@ async def public_consult_document(
             Document.correlativo == body.correlativo,
             Document.issue_date == body.issue_date,
         )
+        .order_by(func.coalesce(Document.is_beta, False))
     )
     row = res.first()
     if not row:

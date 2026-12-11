@@ -22,7 +22,7 @@ from app.api.deps import assert_ruc_access, get_actor_workspace_id, get_api_clie
 from app.api.v1.routes import emit_document as v1_emit_document
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.models import ApiClient, ApiRequestLog, Document, DocumentStatus, Issuer
+from app.models import ApiClient, ApiRequestLog, Document, DocumentStatus, Issuer, in_current_environment
 from app.schemas import CustomerSchema, DocumentItemSchema, EmitDocumentRequest
 from app.services.lookup_service import get_exchange_rate_cached, lookup_dni_cached, lookup_ruc_cached
 from app.services.sunat_soap import classify_sunat_code
@@ -435,6 +435,7 @@ async def _execute_mcp_tool(
                 Document.doc_type == doc_type,
                 Document.serie == serie,
                 Document.correlativo == clean_corr,
+                in_current_environment(),
             )
         )
         doc = res.scalar_one_or_none()

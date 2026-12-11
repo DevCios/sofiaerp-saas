@@ -4,6 +4,10 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    func,
+    select,
+    Index,
+    text,
     Boolean,
     DateTime,
     Enum,
@@ -191,7 +195,8 @@ class Document(Base):
     """Comprobante Electrónico gestionado por la Caja Negra."""
     __tablename__ = "documents"
     __table_args__ = (
-        UniqueConstraint("issuer_ruc", "doc_type", "serie", "correlativo", name="uq_sunat_doc_identity"),
+        # El número es único dentro de cada entorno: pruebas y producción no se estorban (ADR-024)
+        Index("uq_sunat_doc_env", "issuer_ruc", "doc_type", "serie", "correlativo", text("(coalesce(is_beta, false))"), unique=True),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -326,6 +331,12 @@ class OAuthAuthCode(Base):
     used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+def in_current_environment():
+    """Condición: el documento es del entorno en el que su empresa emite ahora (sin dato = producción)."""
+    issuer_env = select(Issuer.is_beta).where(Issuer.ruc == Document.issuer_ruc).scalar_subquery()
+    return func.coalesce(Document.is_beta, False) == issuer_env
 
 
 class IdentityCache(Base):

@@ -171,10 +171,11 @@ def build_sunat_qr_string(
     )
 
 
-def save_artifact_file(issuer_ruc: str, issue_date: str, filename: str, content: bytes) -> str:
+def save_artifact_file(issuer_ruc: str, issue_date: str, filename: str, content: bytes, is_beta: bool = False) -> str:
     """Guarda XML o CDR .zip en almacenamiento persistente organizado por RUC/Año/Mes."""
     ym = issue_date[:7] if len(issue_date) >= 7 else datetime.datetime.now().strftime("%Y-%m")
-    target_dir = Path(settings.STORAGE_DIR) / issuer_ruc / ym
+    base_dir = Path(settings.STORAGE_DIR) / issuer_ruc
+    target_dir = (base_dir / "beta" if is_beta else base_dir) / ym
     target_dir.mkdir(parents=True, exist_ok=True)
     target_path = target_dir / filename
     target_path.write_bytes(content)

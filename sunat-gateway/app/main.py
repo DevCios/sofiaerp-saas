@@ -42,6 +42,12 @@ async def lifespan(_app: FastAPI):
             "AND EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.document_id = d.id AND a.endpoint_url LIKE '%e-beta%') "
             "AND NOT EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.document_id = d.id AND a.endpoint_url NOT LIKE '%e-beta%')"
         ))
+        # El número de comprobante pasa a ser único por entorno (ADR-024)
+        await conn.execute(text("ALTER TABLE documents DROP CONSTRAINT IF EXISTS uq_sunat_doc_identity"))
+        await conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_sunat_doc_env "
+            "ON documents (issuer_ruc, doc_type, serie, correlativo, (COALESCE(is_beta, FALSE)))"
+        ))
         await conn.execute(text("ALTER TABLE oauth_auth_codes ADD COLUMN IF NOT EXISTS api_client_id VARCHAR(36)"))
         await conn.execute(text("ALTER TABLE issuers ADD COLUMN IF NOT EXISTS is_nrus BOOLEAN NOT NULL DEFAULT FALSE"))
         await conn.execute(text("ALTER TABLE issuers ADD COLUMN IF NOT EXISTS plan_name VARCHAR(40) NOT NULL DEFAULT 'STARTER'"))

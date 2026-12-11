@@ -82,7 +82,7 @@ def _apply_sunat_result(db, doc: Document, issuer: Issuer, resp, action_name: st
     if resp.outcome in ("ACCEPTED", "ACCEPTED_WITH_OBS"):
         if resp.cdr_zip_bytes:
             cdr_filename = f"R-{doc.xml_filename[:-4]}.zip"
-            doc.cdr_path = save_artifact_file(doc.issuer_ruc, doc.issue_date, cdr_filename, resp.cdr_zip_bytes)
+            doc.cdr_path = save_artifact_file(doc.issuer_ruc, doc.issue_date, cdr_filename, resp.cdr_zip_bytes, bool(doc.is_beta))
         doc.status = (
             DocumentStatus.ACCEPTED if resp.outcome == "ACCEPTED" else DocumentStatus.ACCEPTED_WITH_OBS
         )
