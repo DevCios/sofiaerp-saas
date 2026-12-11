@@ -2,15 +2,20 @@
 # SOFIA ERP — Nginx Enrutamiento Perimetral y SSL Let's Encrypt (HTTPS)
 # ==============================================================================
 
+# Vuelve a resolver las direcciones: recrear un contenedor cambia su IP y daba 502 (ADR-025)
+resolver 127.0.0.11 valid=10s ipv6=off;
+
 # Upstream hacia el Control Plane API (FastAPI)
 upstream control_plane_backend {
-    server control-plane-api:8000;
+    zone control_plane_backend 64k;
+    server control-plane-api:8000 resolve;
     keepalive 32;
 }
 
 # Upstream hacia el Runtime Pool de Odoo Community
 upstream odoo_backend {
-    server odoo-runtime:8069;
+    zone odoo_backend 64k;
+    server odoo-runtime:8069 resolve;
     keepalive 32;
 }
 
