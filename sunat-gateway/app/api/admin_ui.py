@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
+
+from app.api.landing import render_landing
 
 router = APIRouter()
 
@@ -2207,7 +2209,7 @@ if (_urlSofiaToken) {
   } else {
     bootApp();
   }
-} else if (_urlInviteToken) {
+} else if (_urlInviteToken || _urlParams.has('registro')) {
   setAuthMode('register');
 }
 </script>
@@ -2217,5 +2219,11 @@ if (_urlSofiaToken) {
 
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
-async def gateway_panel():
+async def public_home(request: Request):
+    # Los enlaces que ya existen (invitaciones, pagos, SSO de SOFIA ERP) llegan con parámetros: van a la consola
+    return HTMLResponse(content=PANEL_HTML if request.query_params else render_landing())
+
+
+@router.get("/app", response_class=HTMLResponse, include_in_schema=False)
+async def console():
     return HTMLResponse(content=PANEL_HTML)
