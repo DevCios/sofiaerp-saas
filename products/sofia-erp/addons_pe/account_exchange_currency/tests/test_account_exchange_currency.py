@@ -1,5 +1,5 @@
 from odoo.tests.common import TransactionCase
-from odoo.tests.common import Form
+from odoo.tests import Form
 from datetime import datetime
 from unittest.mock import patch
 

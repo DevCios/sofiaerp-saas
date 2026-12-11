@@ -34,3 +34,13 @@ Centralizar todas las consultas en **`sofia-sunat-gateway`** con **caché compar
    - **REST API:** `GET /api/v1/lookup/ruc/{ruc}`, `GET /api/v1/lookup/dni/{dni}`, `GET /api/v1/lookup/exchange-rate`.
    - **Remote MCP (`/mcp`) y `/openapi-ai.json`:** 3 nuevas herramientas (`lookup_ruc`, `lookup_dni`, `get_exchange_rate`).
    - **SOFIA ERP (Odoo 20):** `l10n_pe_sunat` consume el Gateway por red interna Docker (`http://sunat-gateway-api:8010/api/v1/lookup/...`) con `X-Internal-Service-Key` para RUC, DNI y cron diario de `res.currency.rate` (USD/PEN).
+
+---
+
+## Nota de implementación (2026-12-10)
+
+El cliente de Odoo vive en `l10n_pe_edi_sofia/models/gateway_hub.py`. Su tarea diaria es un **respaldo**: solo registra
+el tipo de cambio en compañías en PEN que no tengan tasa ese día (nunca pisa la del proveedor configurado en
+`account_exchange_currency` ni una manual) y descarta la cotización de respaldo `open.er-api`, que no es de SUNAT.
+La consulta RUC/DNI desde los contactos la realiza `sofiaerp_pe_vat`; los métodos del Gateway quedan disponibles
+pero ninguna pantalla los usa todavía.

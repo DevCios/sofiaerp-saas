@@ -71,8 +71,8 @@ class ResCurrencyRateGatewaySync(models.Model):
     @api.model
     def cron_sync_sunat_exchange_rate_from_gateway(self):
         """
-        Cron diario Odoo 20: obtiene el Tipo de Cambio oficial SUNAT (USD -> PEN)
-        desde Sofia Gateway Hub y actualiza res.currency.rate para todas las compañías en PEN.
+        Cron diario Odoo 20: respaldo que obtiene el Tipo de Cambio SUNAT (USD -> PEN)
+        desde Sofia Gateway Hub y lo registra en las compañías en PEN que aún no tengan tasa ese día.
         """
         try:
             r = requests.get(
@@ -88,35 +88,30 @@ class ResCurrencyRateGatewaySync(models.Model):
             _logger.warning("SOFIA Gateway TC error de red: %s", exc)
             return False
 
+        buy_rate = float(data.get("buy_rate") or 0.0)
         sell_rate = float(data.get("sell_rate") or 0.0)
-        rate_date = data.get("date") or fields.Date.context_today(self)
+        rate_date = fields.Date.to_date(data.get("date")) or fields.Date.context_today(self.with_context(tz="America/Lima"))
         if sell_rate <= 0:
+            return False
+        # El respaldo "open.er-api" del Gateway es una cotización de mercado, no la de SUNAT: no va a contabilidad
+        if "fallback" in (data.get("source") or ""):
+            _logger.warning("SOFIA Gateway TC sin dato SUNAT para %s (fuente %s): no se registra", rate_date, data.get("source"))
             return False
 
         usd = self.env["res.currency"].sudo().search([("name", "=", "USD")], limit=1)
         if not usd:
             return False
 
-        # En Odoo, si la compañía opera en PEN (1 PEN = 1/sell_rate USD), inverse_company_rate = sell_rate
-        companies = self.env["res.company"].sudo().search([("currency_id.name", "=", "PEN")])
-        updated = 0
+        # Las tasas solo se registran en compañías principales (las sucursales las heredan)
+        companies = self.env["res.company"].sudo().search([("currency_id.name", "=", "PEN"), ("parent_id", "=", False)])
+        created = 0
         for company in companies:
-            existing = self.sudo().search(
-                [("currency_id", "=", usd.id), ("company_id", "=", company.id), ("name", "=", rate_date)],
-                limit=1,
-            )
-            vals = {"rate": 1.0 / sell_rate}
-            if existing:
-                existing.write(vals)
-            else:
-                self.sudo().create(
-                    {
-                        "currency_id": usd.id,
-                        "company_id": company.id,
-                        "name": rate_date,
-                        "rate": 1.0 / sell_rate,
-                    }
-                )
-            updated += 1
-        _logger.info("SOFIA Gateway TC SUNAT sincronizado (%s): 1 USD = S/ %.4f (%s compañías)", rate_date, sell_rate, updated)
+            # Nunca se pisa una tasa ya registrada (proveedor configurado en account_exchange_currency o manual)
+            if self.sudo().search_count(
+                [("currency_id", "=", usd.id), ("company_id", "=", company.id), ("name", "=", rate_date)], limit=1
+            ):
+                continue
+            self.sudo().create(self._build_rate_vals(usd, rate_date, company, buy_rate, sell_rate))
+            created += 1
+        _logger.info("SOFIA Gateway TC SUNAT (%s): 1 USD = S/ %.4f registrado en %s compañías", rate_date, sell_rate, created)
         return True

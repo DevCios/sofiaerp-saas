@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'SOFIA ERP - Paquete Completo SUNAT, GRE, SIRE, POS & Kardex (Meta-Módulo)',
-    'version': '20.0.3.2.0',
+    'version': '20.0.3.3.0',
     'category': 'Accounting/Localizations',
     'summary': 'Meta-módulo opcional 1-clic que instala todos los módulos unitarios fiscales de Perú (addons_pe)',
     'description': """
