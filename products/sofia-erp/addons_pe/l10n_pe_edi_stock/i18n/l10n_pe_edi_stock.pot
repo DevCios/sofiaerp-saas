@@ -1342,3 +1342,15 @@ msgstr ""
 #: model:ir.actions.act_window,name:l10n_pe_edi_stock.vehicle_list_action
 msgid "vehicles"
 msgstr ""
+
+#. module: l10n_pe_edi_stock
+#. odoo-python
+#: code:addons/l10n_pe_edi_stock/models/stock_picking.py:0
+msgid "The driver needs a driver's license number."
+msgstr ""
+
+#. module: l10n_pe_edi_stock
+#. odoo-python
+#: code:addons/l10n_pe_edi_stock/models/stock_picking.py:0
+msgid "A valid digital certificate is required to sign the delivery guide."
+msgstr ""

@@ -1441,3 +1441,15 @@ msgstr "vehículos"
 
 #~ msgid "The client must have a defined district."
 #~ msgstr "Favor de incluir el Distrito en el contacto del cliente."
+
+#. module: l10n_pe_edi_stock
+#. odoo-python
+#: code:addons/l10n_pe_edi_stock/models/stock_picking.py:0
+msgid "The driver needs a driver's license number."
+msgstr "El conductor debe tener número de licencia de conducir."
+
+#. module: l10n_pe_edi_stock
+#. odoo-python
+#: code:addons/l10n_pe_edi_stock/models/stock_picking.py:0
+msgid "A valid digital certificate is required to sign the delivery guide."
+msgstr "Se requiere un certificado digital vigente para firmar la guía de remisión."

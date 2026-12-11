@@ -244,6 +244,11 @@ class StockPicking(models.Model):
             errors.append(_('You must choose the start date of the transfer.'))
         if self.l10n_pe_edi_transport_type == '02' and not self.l10n_pe_edi_vehicle_id:
             errors.append(_('You must choose the transfer vehicle.'))
+        if (self.l10n_pe_edi_transport_type == '02' and not self.l10n_pe_edi_vehicle_id.is_m1l
+                and self.l10n_pe_edi_operator_id and not self.l10n_pe_edi_operator_id.l10n_pe_edi_operator_license):
+            errors.append(_("The driver needs a driver's license number."))
+        if not self.company_id.sudo().l10n_pe_edi_certificate_id:
+            errors.append(_('A valid digital certificate is required to sign the delivery guide.'))
         if not self.company_id.partner_id.l10n_pe_sunat_id_code:
             errors.append(_('A document type is required for the company.'))
         if not self.company_id.has_vat:
@@ -261,9 +266,14 @@ class StockPicking(models.Model):
         return errors
 
     def button_validate(self):
-        picking = super().button_validate()
-        self.l10n_pe_edi_departure_start_date = fields.Datetime.now()
-        return picking
+        result = super().button_validate()
+        # Keep the planned date; only fill it (in Peru's date) when it is empty or already in the past, and never
+        # while the transfer is still pending (e.g. the backorder wizard was returned).
+        today = datetime.now(tz=ZoneInfo('America/Lima')).date()
+        for record in self.filtered(lambda p: p.state == 'done'):
+            if not record.l10n_pe_edi_departure_start_date or record.l10n_pe_edi_departure_start_date < today:
+                record.l10n_pe_edi_departure_start_date = today
+        return result
 
     def _l10n_pe_edi_create_delivery_guide(self):
         """ Generate the delivery guide XML. """
@@ -282,10 +292,10 @@ class StockPicking(models.Model):
         def format_float(val, digits=2):
             return '%.*f' % (digits, val)
 
-        date_pe = datetime.now(tz=ZoneInfo('America/Lima')).date()
+        now_pe = datetime.now(tz=ZoneInfo('America/Lima'))
         return {
-            'date_issue': date_pe.strftime(DEFAULT_PE_DATE_FORMAT),
-            'time_issue': date_pe.strftime("%H:%M:%S"),
+            'date_issue': now_pe.strftime(DEFAULT_PE_DATE_FORMAT),
+            'time_issue': now_pe.strftime("%H:%M:%S"),
             'l10n_pe_edi_observation': self.l10n_pe_edi_observation or 'Guía',
             'record': self,
             'partner': self.l10n_pe_edi_delivery_partner_id,
@@ -323,7 +333,25 @@ class StockPicking(models.Model):
 
             # == Send the delivery guide ==
             record.l10n_pe_edi_status = 'to_send'
-            edi_str = record._l10n_pe_edi_create_delivery_guide()
+            edi_filename = '%s-09-%s.xml' % (record.company_id.vat, record.l10n_latam_document_number)
+            edi_attachment = self.env['ir.attachment'].search([
+                ('res_model', '=', record._name), ('res_id', '=', record.id), ('name', '=', edi_filename),
+            ], limit=1)
+            if record.l10n_pe_edi_ticket_number and edi_attachment:
+                # Already sent and waiting for SUNAT: keep the exact document that was sent
+                edi_str = edi_attachment.raw.content
+            else:
+                edi_str = record._l10n_pe_edi_sign_delivery_guide(record._l10n_pe_edi_create_delivery_guide())
+                edi_attachment.unlink()
+                edi_attachment = self.env['ir.attachment'].create({
+                    'name': edi_filename,
+                    'res_model': record._name,
+                    'res_id': record.id,
+                    'type': 'binary',
+                    'raw': edi_str,
+                    'mimetype': 'application/xml',
+                    'description': _('Delivery Guide for transfer %s', record.name),
+                })
             res = record._l10n_pe_edi_sign(edi_str)
 
             if res.get('error_reason') == 'outdated_module':
@@ -342,28 +370,17 @@ class StockPicking(models.Model):
 
             # == Create the attachments ==
             if res.get('cdr'):
-                attachments = self.env['ir.attachment'].create([
-                    {
-                        'name': '%s-09-%s.xml' % (record.company_id.vat, record.l10n_latam_document_number),
-                        'res_model': record._name,
-                        'res_id': record.id,
-                        'type': 'binary',
-                        'raw': edi_str,
-                        'mimetype': 'application/xml',
-                        'description': _('Delivery Guide for transfer %s', record.name),
-                    },
-                    {
-                        'name': 'cdr-%s-09-%s.xml' % (record.company_id.vat, record.l10n_latam_document_number),
-                        'res_model': record._name,
-                        'res_id': record.id,
-                        'type': 'binary',
-                        'raw': res['cdr'],
-                        'mimetype': 'application/xml',
-                        'description': _('Delivery guide receipt (CDR) for transfer %s', record.name)
-                    }
-                ])
+                cdr_attachment = self.env['ir.attachment'].create({
+                    'name': 'cdr-%s-09-%s.xml' % (record.company_id.vat, record.l10n_latam_document_number),
+                    'res_model': record._name,
+                    'res_id': record.id,
+                    'type': 'binary',
+                    'raw': res['cdr'],
+                    'mimetype': 'application/xml',
+                    'description': _('Delivery guide receipt (CDR) for transfer %s', record.name)
+                })
                 message = _("The Delivery Guide was successfully signed by SUNAT.")
-                record._message_log(body=message, attachment_ids=attachments.ids)
+                record._message_log(body=message, attachment_ids=(edi_attachment + cdr_attachment).ids)
                 record.write({'l10n_pe_edi_error': False, 'l10n_pe_edi_status': 'sent'})
 
     def _l10n_pe_edi_get_serie_folio(self):
@@ -371,6 +388,37 @@ class StockPicking(models.Model):
         serie = self.l10n_latam_document_number[:number_match[-1].start()].replace('-', '').replace(' ', '') or None
         folio = number_match[-1].group() or None
         return {'serie': serie, 'folio': folio}
+
+    def _l10n_pe_edi_sign_delivery_guide(self, edi_str):
+        """ Add the digital signature (XMLDSig) that SUNAT requires on the delivery guide, using the company
+        certificate and the same signer as the electronic invoices. """
+        self.ensure_one()
+        tree = etree.fromstring(edi_str, etree.XMLParser(remove_blank_text=True))
+        namespaces = {'cac': 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2'}
+
+        extensions = str(self.env['ir.qweb']._render('l10n_pe_edi.ubl_pe_21_ubl_extensions_empty_signature'))
+        tree.insert(0, etree.fromstring(extensions, etree.XMLParser(remove_blank_text=True)))
+
+        def sub(parent, prefix, name, text=None):
+            uri = 'urn:oasis:names:specification:ubl:schema:xsd:Common%sComponents-2' % (
+                'Aggregate' if prefix == 'cac' else 'Basic')
+            element = etree.SubElement(parent, '{%s}%s' % (uri, name))
+            element.text = text
+            return element
+
+        signature = etree.Element('{%s}Signature' % namespaces['cac'])
+        sub(signature, 'cbc', 'ID', 'IDSignKG')
+        party = sub(signature, 'cac', 'SignatoryParty')
+        sub(sub(party, 'cac', 'PartyIdentification'), 'cbc', 'ID', self.company_id.vat)
+        sub(sub(party, 'cac', 'PartyName'), 'cbc', 'Name', self.company_id.name)
+        reference = sub(sub(signature, 'cac', 'DigitalSignatureAttachment'), 'cac', 'ExternalReference')
+        sub(reference, 'cbc', 'URI', '#signatureKG')
+        tree.find('cac:DespatchSupplierParty', namespaces).addprevious(signature)
+
+        certificate = self.company_id.sudo().l10n_pe_edi_certificate_id
+        signed_tree = self.env['account.move']._l10n_pe_edi_sign(certificate, tree)
+        signed_tree.find('.//{http://www.w3.org/2000/09/xmldsig#}Signature').set('Id', 'signatureKG')
+        return etree.tostring(signed_tree, xml_declaration=True, encoding='ISO-8859-1')
 
     def _l10n_pe_edi_sign(self, edi_str):
         """ Send a delivery guide to SUNAT, and retrieve the CDR.
