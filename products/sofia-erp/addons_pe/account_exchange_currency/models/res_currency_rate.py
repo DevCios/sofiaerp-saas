@@ -149,7 +149,13 @@ class CurrencyRate(models.Model):
                     gw_data = gw_resp.json()
                     buy = float(gw_data.get('buy_rate') or 0)
                     sell = float(gw_data.get('sell_rate') or 0)
-                    if buy > 0 and sell > 0:
+                    # El respaldo "open.er-api" del Gateway es una cotización de mercado, no la de SUNAT
+                    if 'fallback' in (gw_data.get('source') or ''):
+                        _logger.warning(
+                            "Sofia Gateway sin dato SUNAT para %s (fuente %s): se consulta apis.net.pe",
+                            date_str, gw_data.get('source'),
+                        )
+                    elif buy > 0 and sell > 0:
                         existing = self.search([
                             ('currency_id', '=', currency.id),
                             ('name', '=', rate_date),

@@ -89,3 +89,31 @@ class TestAccountExchangeCurrency(TransactionCase):
         self.assertEqual(round(currency_rate.inverse_company_rate, 3), 4.123)
         
 
+
+    def test_gateway_market_quote_is_not_recorded_as_sunat(self):
+        """Si el Gateway solo tiene una cotización de mercado, se usa apis.net.pe."""
+        credential_model = self.env['api.data.provider.credential']
+        self.currency_usd.active = True
+
+        class Response:
+            status_code = 200
+            text = ''
+
+            def __init__(self, data):
+                self.data = data
+
+            def json(self):
+                return self.data
+
+        def fake_get(url, **kwargs):
+            if 'gateway.test' in url:
+                return Response({'buy_rate': 9.0, 'sell_rate': 9.1, 'source': 'open.er-api-fallback'})
+            return Response({'compra': 3.70, 'venta': 3.75, 'fecha': '2030-01-15'})
+
+        with patch.dict('os.environ', {'SOFIA_GATEWAY_URL': 'http://gateway.test'}), \
+                patch.object(type(credential_model), '_get_credentials', lambda self, service: ('apisnetpe_free', False)), \
+                patch('requests.get', fake_get):
+            result = self.env['res.currency.rate'].sync_from_apisnetpe_free(
+                self.currency_usd, fecha=datetime(2030, 1, 15).date(), company=self.env.company)
+
+        self.assertEqual(result, (3.70, 3.75))
