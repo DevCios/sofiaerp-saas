@@ -47,7 +47,7 @@ PLANS_CATALOG: dict[str, dict] = {
         "headline": "50 operaciones durante 30 días",
         "features": [
             "1 RUC en producción",
-            "Facturas, boletas, notas y guías",
+            "Facturas, boletas y notas",
             "Conector MCP para IA",
             "Consultas RUC / DNI / Tipo de cambio",
         ],
@@ -63,7 +63,7 @@ PLANS_CATALOG: dict[str, dict] = {
         "headline": "5,000 operaciones al mes",
         "features": [
             "1 RUC en producción",
-            "Facturas, boletas, notas y guías",
+            "Facturas, boletas y notas",
             "Conector MCP para IA (Claude / ChatGPT)",
             "Consultas RUC / DNI / TC + Webhooks",
         ],
@@ -79,7 +79,7 @@ PLANS_CATALOG: dict[str, dict] = {
         "headline": "Operaciones ilimitadas",
         "features": [
             "RUCs ilimitados",
-            "Facturas, boletas, notas y guías",
+            "Facturas, boletas y notas",
             "Conector MCP + OAuth 2.1 (1-clic)",
             "Webhooks HMAC + Prioridad en cola",
         ],

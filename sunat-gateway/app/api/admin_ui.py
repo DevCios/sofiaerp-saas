@@ -469,7 +469,7 @@ PANEL_HTML = r"""<!DOCTYPE html>
           <div class="ai-hero-row">
             <div>
               <h2>Conecta Claude o ChatGPT<br/>a API SUNAT</h2>
-              <p>Emite facturas, boletas y guías, calcula IGV y consulta su estado en SUNAT directamente desde tu asistente de IA favorito.</p>
+              <p>Emite facturas, boletas y notas, calcula IGV y consulta su estado en SUNAT directamente desde tu asistente de IA favorito.</p>
             </div>
             <div class="ai-hero-cta">
               <a href="/docs-portal" target="_blank" class="ai-hero-link">Ver documentación ↗</a>
