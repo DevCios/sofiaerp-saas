@@ -3,6 +3,7 @@ Servicio de Aprovisionamiento Seguro e Idempotente de Tenants (ADR-002 y ADR-005
 Administra la creación de bases de datos PostgreSQL y la segregación física del filestore
 sin exponer el socket de Docker a la aplicación web.
 """
+import logging
 import os
 import re
 import secrets
@@ -78,6 +79,8 @@ class ProvisioningService:
             # Comprobar si existe la plantilla de oro sofia_template_db (con Odoo y es_PE pre-instalados)
             cursor.execute("SELECT 1 FROM pg_database WHERE datname = 'sofia_template_db'")
             has_template = cursor.fetchone()
+            if not has_template:
+                raise ProvisioningError("Falta la plantilla sofia_template_db: no se crea una base vacía (ADR-027).")
 
             if has_template:
                 # Terminar conexiones inactivas al template para permitir clonado seguro
@@ -307,9 +310,14 @@ class ProvisioningService:
                     admin_user=admin_user,
                     admin_password_pg=admin_password,
                 )
+                if not customized:
+                    raise ProvisioningError("La plantilla no contiene un Odoo inicializado.")
 
-            # 3. Inicializar Filestore
-            cls.initialize_filestore(filestore_path)
+            # 3. Inicializar Filestore. Odoo gestiona y completa el suyo (ADR-027): un fallo aquí no anula la base.
+            try:
+                cls.initialize_filestore(filestore_path)
+            except ProvisioningError as exc:
+                logging.getLogger(__name__).warning("%s", exc)
 
             return {
                 "status": "PROVISIONED",

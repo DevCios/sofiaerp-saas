@@ -6,7 +6,7 @@ import os
 import psycopg2
 from app.tasks.celery_app import celery_app
 from app.core.config import settings
-from app.services.provisioning_service import ProvisioningService, ProvisioningError
+from app.services.provisioning_service import ProvisioningService
 
 
 def dispatch_tenant_provisioning(
@@ -26,6 +26,17 @@ def dispatch_tenant_provisioning(
         admin_email,
         admin_password,
     )
+
+
+def _marcar_estado(tenant_id, estado, central_db, user, password, host, port):
+    conn = psycopg2.connect(dbname=central_db, user=user, password=password, host=host, port=port,
+                            connect_timeout=10)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE tenants SET status = %s WHERE id = %s;", (estado, tenant_id))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 @celery_app.task(bind=True, max_retries=3, default_retry_delay=60)
@@ -68,30 +79,15 @@ def provision_tenant_task(
         )
 
         # Actualizar estado a ACTIVE en la base de datos central
-        try:
-            conn = psycopg2.connect(
-                dbname=central_db,
-                user=admin_user,
-                password=admin_password_pg,
-                host=pg_host,
-                port=pg_port,
-                connect_timeout=10,
-            )
-            with conn.cursor() as cur:
-                cur.execute(
-                    "UPDATE tenants SET status = 'ACTIVE' WHERE id = %s;",
-                    (tenant_id,),
-                )
-            conn.commit()
-            conn.close()
-        except Exception as db_err:
-            # No fallar la tarea si el pipeline físico ya fue exitoso
-            pass
+        _marcar_estado(tenant_id, "ACTIVE", central_db, admin_user, admin_password_pg, pg_host, pg_port)
 
         return {
             "status": "SUCCESS",
             "tenant_id": tenant_id,
             "pipeline_result": result,
         }
-    except ProvisioningError as exc:
+    except Exception as exc:
+        if self.request.retries >= self.max_retries:
+            _marcar_estado(tenant_id, "FAILED", central_db, admin_user, admin_password_pg, pg_host, pg_port)
+            raise
         raise self.retry(exc=exc)

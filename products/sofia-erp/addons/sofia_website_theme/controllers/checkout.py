@@ -4,8 +4,7 @@ import hmac
 import json
 import logging
 import os
-import secrets
-import string
+import re
 import requests
 from werkzeug.exceptions import NotFound
 
@@ -32,7 +31,34 @@ def _tenant_domain():
 MP_PREFERENCE_API = "https://api.mercadopago.com/checkout/preferences"
 
 
-def trigger_control_plane_provisioning(subdomain, company_name, admin_email, plan_code="SOFIA-PLAN-PRO", billing_cycle="MONTHLY", users_count=1):
+SESSION_SUBS_KEY = 'sofia_checkout_subs'
+
+
+def temporary_password(reference, subdomain):
+    """Misma contraseña en todos los reintentos de una compra, sin guardarla (ADR-027)."""
+    key = os.getenv("INTERNAL_SERVICE_KEY", "")
+    if not key:
+        raise RuntimeError("INTERNAL_SERVICE_KEY no está configurada")
+    digest = hmac.new(key.encode(), ("tenant-password:%s:%s" % (reference, subdomain)).encode(), hashlib.sha256)
+    return "Sofia" + digest.hexdigest()[:12] + "#"
+
+
+def subdomain_availability(subdomain):
+    """Respuesta del Control Plane, única autoridad. Si no responde, no se vende."""
+    url = os.getenv("CONTROL_PLANE_API_URL", "http://control-plane-api:8000").rstrip("/")
+    if not re.match(r"^[a-z0-9-]{3,63}$", subdomain or ""):
+        return {'available': False, 'message': 'Debe tener entre 3 y 63 caracteres (solo letras minúsculas, números y guiones).'}
+    try:
+        resp = requests.get(f"{url}/api/v1/tenants/check-availability/{subdomain}", timeout=4)
+        if resp.status_code == 200:
+            return resp.json()
+    except Exception as exc:
+        _logger.warning("SOFIA ERP: no se pudo verificar el subdominio en el Control Plane: %s", exc)
+    return {'available': False, 'message': 'No pudimos verificar el subdominio. Intenta nuevamente en unos minutos.'}
+
+
+def trigger_control_plane_provisioning(subdomain, company_name, admin_email, payment_reference, plan_code="SOFIA-PLAN-PRO",
+                                       billing_cycle="MONTHLY", users_count=1):
     """
     Invoca la API del Control Plane de SOFIA ERP (FastAPI) para aprovisionar
     de forma inmediata la base de datos PostgreSQL aislada y filestore del tenant.
@@ -41,9 +67,8 @@ def trigger_control_plane_provisioning(subdomain, company_name, admin_email, pla
     internal_key = os.getenv("INTERNAL_SERVICE_KEY", "")
     endpoint = f"{control_plane_url}/api/v1/tenants"
 
-    # Generar clave temporal robusta para el administrador del tenant
-    chars = string.ascii_letters + string.digits
-    temp_password = "Sofia" + "".join(secrets.choice(chars) for _ in range(8)) + "#"
+    subdomain = (subdomain or "").lower().strip()
+    temp_password = temporary_password(payment_reference, subdomain)
 
     try:
         safe_users = max(1, int(users_count or 1))
@@ -63,6 +88,7 @@ def trigger_control_plane_provisioning(subdomain, company_name, admin_email, pla
         "plan_code": plan_code or "SOFIA-PLAN-PRO",
         "billing_cycle": "ANNUAL" if str(billing_cycle).lower() in ("anual", "annual") else "MONTHLY",
         "users_count": safe_users,
+        "payment_reference": payment_reference,
     }
 
     try:
@@ -76,10 +102,7 @@ def trigger_control_plane_provisioning(subdomain, company_name, admin_email, pla
         if resp.status_code == 201:
             data = resp.json()
             _logger.info("SOFIA ERP: Tenant '%s' aprovisionado exitosamente en Control Plane (ID: %s)", subdomain, data.get('id'))
-            return {"success": True, "password": temp_password, "already_exists": False, "data": data}
-        elif resp.status_code == 400 and "ya se encuentra en uso" in resp.text:
-            _logger.info("SOFIA ERP: Tenant '%s' ya existía en Control Plane.", subdomain)
-            return {"success": True, "password": None, "already_exists": True}
+            return {"success": True, "ready": data.get("status") == "ACTIVE", "password": temp_password, "data": data}
         else:
             _logger.error("SOFIA ERP: Control Plane devolvió HTTP %s: %s", resp.status_code, resp.text)
             return {"success": False, "error": resp.text}
@@ -99,36 +122,7 @@ class SofiaCheckoutController(http.Controller):
         clean_sub = (subdomain or '').strip().lower()
         if not clean_sub:
             return {'available': False, 'message': 'Ingresa un nombre para tu subdominio.'}
-
-        reserved = [
-            "admin", "api", "www", "mail", "smtp", "app", "sofia", "sofiaerp", 
-            "control-plane", "portal", "status", "test", "demo", "billing", "auth",
-            "root", "support", "soporte", "help", "dev", "staging", "prod"
-        ]
-        if clean_sub in reserved:
-            return {'available': False, 'message': 'Este subdominio es un nombre reservado del sistema.'}
-
-        import re
-        if len(clean_sub) < 3 or len(clean_sub) > 63 or not re.match(r"^[a-z0-9]+(-[a-z0-9]+)*$", clean_sub):
-            return {'available': False, 'message': 'Debe tener entre 3 y 63 caracteres (solo letras minúsculas, números y guiones).'}
-
-        # 1. Consultar en la base de datos central de Control Plane
-        control_plane_url = os.getenv("CONTROL_PLANE_API_URL", "http://control-plane-api:8000").rstrip("/")
-        try:
-            resp = requests.get(f"{control_plane_url}/api/v1/tenants/check-availability/{clean_sub}", timeout=4)
-            if resp.status_code == 200:
-                data = resp.json()
-                return data
-        except Exception as e:
-            _logger.warning("SOFIA ERP: No se pudo verificar disponibilidad vía Control Plane API (%s), usando fallback local.", e)
-
-        # 2. Fallback local: verificar si ya existe en Odoo en comentarios de partners o notas de pedidos
-        domain_str = f"{clean_sub}.{_tenant_domain()}"
-        existing_partner = request.env['res.partner'].sudo().search([('comment', 'ilike', domain_str)], limit=1)
-        if existing_partner:
-            return {'available': False, 'message': f"El subdominio '{clean_sub}' ya está reservado por otra empresa."}
-
-        return {'available': True, 'message': f"¡Subdominio disponible! https://{clean_sub}.{_tenant_domain()}"}
+        return subdomain_availability(clean_sub)
 
     @http.route('/checkout/process_payment', type='jsonrpc', auth='public', methods=['POST'], csrf=False)
     def checkout_process_payment(self, **post):
@@ -172,6 +166,12 @@ class SofiaCheckoutController(http.Controller):
                     'status': 'error',
                     'message': _("Debe ingresar un correo electrónico y número de RUC/DNI válidos.")
                 }
+
+            availability = subdomain_availability(subdomain)
+            if not availability.get('available'):
+                return {'status': 'error', 'message': availability.get('message') or _("Ese subdominio no está disponible.")}
+            subs = list(request.session.get(SESSION_SUBS_KEY) or [])[-4:]
+            request.session[SESSION_SUBS_KEY] = subs + [subdomain]
 
             # 1. Registrar o actualizar el Partner en Odoo
             Partner = request.env['res.partner'].sudo()
@@ -430,7 +430,7 @@ class SofiaCheckoutController(http.Controller):
                 'mode': 'live',
                 'admin_email': data.get('email') if is_buyer else None,
                 'temp_password': order.sofia_take_secret() if is_buyer else None,
-                'already_exists': order.last_detail == 'El ERP ya existía',
+                'already_exists': False,
                 'login_url': "https://%s.%s" % (subdomain, _tenant_domain()),
             })
         if order.state in ('pending', 'paid'):
@@ -564,8 +564,10 @@ class SofiaCheckoutController(http.Controller):
                         subdomain=subdomain,
                         company_name=company_name,
                         admin_email=email,
+                        payment_reference="MP-%s" % payment_id,
                         plan_code=plan_code,
                         billing_cycle=metadata.get('billing', 'anual'),
+                        users_count=metadata.get('users', 1),
                     )
 
         return Response(json.dumps({"status": "ok"}), status=200, mimetype='application/json')
@@ -589,6 +591,7 @@ class SofiaCheckoutController(http.Controller):
         company = (kwargs.get('company') or '').strip()
 
         provisioning_result = None
+        reference = None
         verified_payment = self._verify_mp_payment_approved(payment_id) if payment_id else None
 
         if verified_payment:
@@ -602,6 +605,7 @@ class SofiaCheckoutController(http.Controller):
             billing = metadata.get('billing') or billing
 
             if subdomain:
+                reference = "MP-%s" % payment_id
                 plan_code_map = {
                     'emprendedor': 'SOFIA-PLAN-EMP',
                     'pyme-pro': 'SOFIA-PLAN-PRO',
@@ -612,6 +616,7 @@ class SofiaCheckoutController(http.Controller):
                     subdomain=subdomain,
                     company_name=company or f"Empresa {subdomain.capitalize()}",
                     admin_email=email or f"admin@{subdomain}.{_tenant_domain()}",
+                    payment_reference=reference,
                     plan_code=plan_code,
                     billing_cycle=billing,
                     users_count=users,
@@ -621,6 +626,7 @@ class SofiaCheckoutController(http.Controller):
             demo_rec = request.env['ir.config_parameter'].sudo().search([('key', '=', 'sofia.allow_demo_checkout')], limit=1)
             allow_demo = ((demo_rec.value if demo_rec else 'False') or 'False').lower() in ['true', '1']
             if mode == 'demo' and allow_demo and subdomain:
+                reference = "DEMO-%s" % subdomain
                 plan_code_map = {
                     'emprendedor': 'SOFIA-PLAN-EMP',
                     'pyme-pro': 'SOFIA-PLAN-PRO',
@@ -630,6 +636,7 @@ class SofiaCheckoutController(http.Controller):
                     subdomain=subdomain,
                     company_name=company or f"Empresa {subdomain.capitalize()}",
                     admin_email=email or f"admin@{subdomain}.{_tenant_domain()}",
+                    payment_reference=reference,
                     plan_code=plan_code_map.get(plan, 'SOFIA-PLAN-PRO'),
                 )
             else:
@@ -640,8 +647,15 @@ class SofiaCheckoutController(http.Controller):
                 )
                 return request.redirect('/precios')
 
-        temp_password = provisioning_result.get('password') if provisioning_result else None
-        already_exists = provisioning_result.get('already_exists') if provisioning_result else False
+        if not (provisioning_result and provisioning_result.get('success') and provisioning_result.get('ready')):
+            return request.render('sofia_website_theme.checkout_pending_page', {
+                'reference': reference or payment_id or '', 'paid': True,
+                'problem': not (provisioning_result or {}).get('success'),
+                'retry_url': request.httprequest.full_path,
+            })
+        is_buyer = subdomain in (request.session.get(SESSION_SUBS_KEY) or [])
+        temp_password = provisioning_result.get('password') if is_buyer else None
+        already_exists = False
         login_url = f"https://{subdomain}.{_tenant_domain()}" if subdomain else "https://sofiaerp.com/login"
 
         return request.render('sofia_website_theme.checkout_success_page', {

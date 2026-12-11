@@ -105,7 +105,24 @@ async def create_tenant(
         )
 
     existing_tenant = await db.execute(select(Tenant).where(Tenant.slug == payload.slug))
-    if existing_tenant.scalar_one_or_none():
+    existing = existing_tenant.scalar_one_or_none()
+    if existing:
+        # Reintento de la misma compra (ADR-027): se devuelve el mismo cliente; si falló, se vuelve a encolar.
+        if payload.payment_reference and existing.last_payment_reference == payload.payment_reference:
+            if existing.status == "FAILED":
+                existing.status = "PROVISIONING"
+                await db.commit()
+                await db.refresh(existing)
+                dispatch_tenant_provisioning(
+                    tenant_id=str(existing.id),
+                    db_name=existing.database_name,
+                    filestore_path=existing.filestore_path,
+                    company_name=existing.name,
+                    admin_email=payload.admin_email,
+                    admin_password=payload.admin_password,
+                )
+            await db.refresh(existing, ["domains"])
+            return existing
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"El identificador (slug) '{payload.slug}' ya se encuentra en uso.",
@@ -175,6 +192,7 @@ async def create_tenant(
     db.add(membership)
     await db.commit()
     await db.refresh(new_tenant)
+    await db.refresh(new_tenant, ["domains"])
 
     # Despachar tarea en Celery con los datos exclusivos del cliente para personalizar su BD clonada
     dispatch_tenant_provisioning(

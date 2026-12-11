@@ -180,7 +180,9 @@ class SofiaPaymentOrder(models.Model):
         for order in self.filtered(lambda o: o.state == "paid" and o.process_state in ("pending", "error")):
             try:
                 with self.env.cr.savepoint():
-                    order._sofia_on_paid()
+                    terminado = order._sofia_on_paid()
+                if terminado is False:  # en curso: sigue pendiente y el cron vuelve a preguntar
+                    continue
                 order.write({"process_state": "done", "process_error": False})
             except OperationalError:
                 # Dejar que Odoo reintente automáticamente ante SerializationFailure (concurrencia webhook + retorno)

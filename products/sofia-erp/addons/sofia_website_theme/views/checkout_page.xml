@@ -1121,7 +1121,7 @@
                             </p>
                         </t>
                         <p class="small text-muted">Referencia: <span class="font-monospace" t-out="reference"/></p>
-                        <a t-att-href="'/checkout/success?ref=%s' % reference" class="btn btn-outline-secondary px-4 py-2 fw-bold" style="border-radius: 12px;">Actualizar</a>
+                        <a t-att-href="retry_url or '/checkout/success?ref=%s' % reference" class="btn btn-outline-secondary px-4 py-2 fw-bold" style="border-radius: 12px;">Actualizar</a>
                     </div>
                 </section>
             </div>

@@ -20,7 +20,9 @@ para navegadores (marca la sesión como stateless y no guarda el login).
 """
 import importlib
 import logging
+import os
 import re
+import shutil
 
 from odoo.tools import config
 
@@ -69,13 +71,44 @@ def _match(pattern, dbs):
     return [db for db in dbs if rx.fullmatch(db)]
 
 
+TEMPLATE_DB = 'sofia_template_db'
+MARKER = '.sofia_plantilla'
+_filestores_listos = set()
+
+
+def completar_filestore(db):
+    """Copia los adjuntos de la plantilla que le falten a un cliente (ADR-027). Se hace una vez por base."""
+    if db in _filestores_listos or not db.startswith('sofia_tenant_'):
+        return
+    origen, destino = config.filestore(TEMPLATE_DB), config.filestore(db)
+    try:
+        if os.path.isdir(origen) and not os.path.exists(os.path.join(destino, MARKER)):
+            for carpeta, _dirs, archivos in os.walk(origen):
+                salida = os.path.join(destino, os.path.relpath(carpeta, origen))
+                os.makedirs(salida, exist_ok=True)
+                for archivo in archivos:
+                    final = os.path.join(salida, archivo)
+                    if not os.path.exists(final):  # nombres = hash del contenido: nunca se pisa nada
+                        temporal = '%s.%s.tmp' % (final, os.getpid())
+                        shutil.copyfile(os.path.join(carpeta, archivo), temporal)
+                        os.replace(temporal, final)
+            open(os.path.join(destino, MARKER), 'w').close()
+        if os.path.isdir(origen):
+            _filestores_listos.add(db)
+    except OSError:
+        _logger.exception("No se pudo completar el filestore de %s", db)
+
+
 def db_filter(dbs, host=None):
     dbs = _original_db_filter(dbs, host=host)
     value = _header_value()
     if value is None:
         # Fuera de una petición HTTP (CLI, cron, arranque): comportamiento estándar.
         return dbs
-    return _match(value, dbs)
+    found = _match(value, dbs)
+    if len(found) == 1:
+        completar_filestore(found[0])
+    return found
 
 
 if _original_db_filter is None:
