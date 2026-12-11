@@ -22,6 +22,18 @@ if [ -f "$SRC" ]; then
     printf '\nadmin_passwd = %s\n' "$PW" >> "$DST"
     unset PW ODOO_MASTER_PASSWORD
 
+    # Carpetas de módulos por cliente (ADR-026): cada una con módulos se agrega a addons_path
+    EXTRA=""
+    for dir in "${SOFIA_CLIENTES_ROOT:-/mnt/clientes}"/*/; do
+        dir="${dir%/}"
+        if [[ "${dir##*/}" =~ ^[A-Za-z0-9_-]+$ ]] && compgen -G "$dir/*/__manifest__.py" >/dev/null; then
+            EXTRA+=",$dir"
+        fi
+    done
+    if [ -n "$EXTRA" ]; then
+        sed -i -E "s|^([[:space:]]*addons_path[[:space:]]*=.*[^[:space:]])[[:space:]]*\$|\1$EXTRA|" "$DST"
+    fi
+
     # Reemplaza la ruta de configuración en los argumentos por la copia generada
     ARGS=()
     for arg in "$@"; do

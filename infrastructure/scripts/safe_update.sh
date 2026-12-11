@@ -58,7 +58,7 @@ for DB in $DBS; do
   done
   if [ -z "$INSTALLED$TO_INSTALL" ]; then echo "   - $DB: sin módulos instalados de la lista, se omite"; continue; fi
   ARGS="${INSTALLED:+-u $INSTALLED} ${TO_INSTALL:+-i $TO_INSTALL}"
-  "${RUN[@]}" sh -c "odoo -c /etc/odoo/odoo.conf --db_host pgbouncer --db_port 5432 --db_user \"\$USER\" --db_password \"\$PASSWORD\" -d $DB $ARGS --stop-after-init --no-http" \
+  "${RUN[@]}" sh -c "odoo -c /tmp/sofia-odoo.conf --db_host pgbouncer --db_port 5432 --db_user \"\$USER\" --db_password \"\$PASSWORD\" -d $DB $ARGS --stop-after-init --no-http" \
     >"/tmp/sofia_upgrade_$DB.log" 2>&1
   if grep -qE "Traceback|CRITICAL|Failed to load registry" "/tmp/sofia_upgrade_$DB.log" || ! grep -q "Modules loaded" "/tmp/sofia_upgrade_$DB.log"; then
     echo "!! $DB: la actualización falló. El servidor NO se tocó. Error:"

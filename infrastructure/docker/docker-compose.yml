@@ -223,6 +223,8 @@ services:
       # Solo la clave PÚBLICA del JWT: Odoo valida tokens, nunca los firma (ADR-016)
       - ../../control-plane/keys/public:/etc/sofia/keys:ro
       - ../../products:/mnt/products:ro
+      # Módulos personalizados por cliente, fuera del repositorio (ADR-026)
+      - ${SOFIA_CLIENTES_DIR:-/opt/sofiaerp-clientes}:/mnt/clientes:ro
     networks:
       - sofia-net-public
       - sofia-net-app
