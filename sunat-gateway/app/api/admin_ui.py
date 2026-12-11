@@ -309,6 +309,10 @@ PANEL_HTML = r"""<!DOCTYPE html>
         <label>Código MFA (solo si tienes 2FA activo)</label>
         <input id="sofiaMfa" type="text" placeholder="123456 (opcional)" maxlength="6" />
       </div>
+      <div id="sofiaLinkBox" class="hidden" style="margin-bottom:16px">
+        <label>Contraseña de tu cuenta de API SUNAT (solo para vincularla)</label>
+        <input id="sofiaLinkPass" type="password" placeholder="••••••••" />
+      </div>
       <button class="btn" style="width:100%;padding:10px;background:var(--o20-navbar)" onclick="doSofiaSso()">Ingresar con SOFIA ERP (SSO)</button>
     </div>
 
@@ -1206,7 +1210,8 @@ async function doSofiaSso(directToken) {
       : {
           email: document.getElementById('sofiaEmail').value.trim(),
           password: document.getElementById('sofiaPass').value,
-          mfa_code: document.getElementById('sofiaMfa').value.trim() || null
+          mfa_code: document.getElementById('sofiaMfa').value.trim() || null,
+          link_password: document.getElementById('sofiaLinkPass').value || null
         };
     const res = await fetch('/api/v1/auth/sofia-sso', {
       method: 'POST',
@@ -1214,6 +1219,10 @@ async function doSofiaSso(directToken) {
       body: JSON.stringify(payload)
     });
     const data = await res.json();
+    if (res.headers.get('X-Sofia-Link-Required')) {
+      setAuthMode('sofia');
+      document.getElementById('sofiaLinkBox').classList.remove('hidden');
+    }
     if (!res.ok) throw new Error(data.detail || 'Error de autenticación SOFIA ERP');
     TOKEN = data.access_token;
     localStorage.setItem('sofia_gw_token', TOKEN);

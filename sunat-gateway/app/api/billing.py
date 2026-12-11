@@ -24,12 +24,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_actor_workspace_id, get_gateway_admin, is_superadmin
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import create_workspace_user_jwt, hash_password
+from app.core.login_guard import LoginGuard, client_ip
+from app.core.security import create_workspace_user_jwt, hash_password, verify_password
 from app.models import BillingOrder, GatewayUser, Issuer, Workspace, WorkspaceInvitation, WorkspaceMember
 
 router = APIRouter(prefix="/api/v1", tags=["Workspaces & Billing"])
 settings = get_settings()
 _logger = logging.getLogger(__name__)
+_link_guard = LoginGuard(settings.REDIS_URL, "gw")
 
 MP_PREFERENCE_API = "https://api.mercadopago.com/checkout/preferences"
 MP_PAYMENT_API = "https://api.mercadopago.com/v1/payments/{payment_id}"
@@ -322,7 +324,10 @@ _JWKS_CACHE: dict[str, object] = {"keys": [], "fetched_at": 0.0}
 
 
 def verify_sofia_rs256_token(token: str, jwks_keys: list[dict]) -> Optional[dict]:
-    """Verifica criptográficamente un JWT RS256 emitido por SOFIA Control Plane usando su JWKS."""
+    """Verifica un JWT de sesión de SOFIA Control Plane: firma RS256 (JWKS), emisor, audiencia y vigencia.
+
+    Los tokens con `token_use` (p. ej. soporte a un tenant) son para otro fin y no inician sesión aquí.
+    """
     if not token or not jwks_keys:
         return None
     try:
@@ -335,12 +340,15 @@ def verify_sofia_rs256_token(token: str, jwks_keys: list[dict]) -> Optional[dict
     for jwk in candidates:
         try:
             pub_key = jwt.algorithms.RSAAlgorithm.from_jwk(json.dumps(jwk))
-            return jwt.decode(
+            claims = jwt.decode(
                 token,
                 pub_key,
                 algorithms=["RS256"],
-                options={"verify_aud": False},
+                audience=settings.SOFIA_JWT_AUDIENCE,
+                issuer=settings.SOFIA_JWT_ISSUER,
+                options={"require": ["exp", "iss", "aud"]},
             )
+            return None if claims.get("token_use") else claims
         except Exception:
             continue
     return None
@@ -371,10 +379,36 @@ class SofiaSSORequest(BaseModel):
     email: Optional[str] = None
     password: Optional[str] = None
     mfa_code: Optional[str] = None
+    # Solo para vincular, una vez, una cuenta creada antes con correo y contraseña en este gateway
+    link_password: Optional[str] = Field(default=None, max_length=128)
+
+
+async def _link_local_account(user: GatewayUser, link_password: Optional[str], request: Request) -> None:
+    """El registro local no verifica el correo: cualquiera pudo crear la cuenta con el correo de otra persona.
+
+    Por eso un ingreso SOFIA ERP nunca entra en ella solo porque el correo coincide; exige además su contraseña.
+    """
+    needs_link = HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=(
+            "Ya existe una cuenta con este correo creada con contraseña en API SUNAT. Escribe esa contraseña "
+            "para vincularla con SOFIA ERP. Si no la creaste tú, escribe a soporte."
+        ),
+        headers={"X-Sofia-Link-Required": "1"},
+    )
+    if not link_password:
+        raise needs_link
+    ip = client_ip(request)
+    await _link_guard.check(user.email, ip)
+    if not verify_password(link_password, user.password_hash):
+        await _link_guard.register_failure(user.email, ip)
+        raise needs_link
+    await _link_guard.register_success(user.email)
+    user.auth_provider = "sofia_sso"
 
 
 @router.post("/auth/sofia-sso")
-async def sofia_sso_login(body: SofiaSSORequest, db: AsyncSession = Depends(get_db)):
+async def sofia_sso_login(body: SofiaSSORequest, request: Request, db: AsyncSession = Depends(get_db)):
     """
     Permite a usuarios registrados en sofiaerp.com ingresar directamente al Gateway
     (con credenciales SOFIA ERP + MFA o mediante JWT RS256 ya emitido) con JIT Provisioning.
@@ -420,6 +454,9 @@ async def sofia_sso_login(body: SofiaSSORequest, db: AsyncSession = Depends(get_
         ws = await db.get(Workspace, user.workspace_id)
         if not ws or not ws.is_active or not user.is_active:
             raise HTTPException(status_code=403, detail="Cuenta o Workspace inactivo.")
+        if user.auth_provider != "sofia_sso":
+            await _link_local_account(user, body.link_password, request)
+            await db.commit()
     else:
         ws_name = f"SOFIA ERP — {full_name}"
         ws = Workspace(

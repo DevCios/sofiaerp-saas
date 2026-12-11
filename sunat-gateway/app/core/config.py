@@ -58,6 +58,9 @@ class Settings(BaseSettings):
 
     # SSO con SOFIA Control Plane (red interna Docker + validación JWKS RS256)
     SOFIA_CONTROL_PLANE_URL: str = "http://control-plane-api:8000"
+    # Emisor y audiencia que firma el Control Plane (control-plane/backend/app/core/security.py)
+    SOFIA_JWT_ISSUER: str = "https://auth.sofiaerp.com"
+    SOFIA_JWT_AUDIENCE: str = "sofia-platform"
 
     # Hub Central de Consultas Perú (RUC, DNI, Tipo de Cambio SUNAT)
     DECOLECTA_TOKEN: str = ""

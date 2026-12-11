@@ -8,13 +8,13 @@ import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.core.login_guard import LoginGuard, client_ip
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,10 +62,46 @@ async def oauth_authorization_server():
 # ==============================================================================
 # 2. Dynamic Client Registration (RFC 7591) — requerido por Claude.ai / ChatGPT
 # ==============================================================================
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_FORBIDDEN_SCHEMES = {"javascript", "data", "vbscript", "file", "blob", "about", "ftp", "ws", "wss", "mailto"}
+
+
+def redirect_destination(uri: str) -> Optional[str]:
+    """A dónde se enviaría el acceso, o None si la dirección de retorno no es segura (OAuth 2.1).
+
+    https con dominio; http solo hacia el propio equipo; esquemas propios de apps de escritorio (cursor://, …).
+    """
+    if not uri or len(uri) > 500 or "\\" in uri or any(c.isspace() or ord(c) < 32 for c in uri):
+        return None
+    try:
+        parts = urlsplit(uri)
+        host = parts.hostname or ""
+    except ValueError:
+        return None
+    scheme = parts.scheme.lower()
+    # Usuario en la URL ("https://claude.ai@otro.com") sirve para engañar; el fragmento no está permitido
+    if not scheme or "@" in parts.netloc or parts.fragment:
+        return None
+    if scheme == "https":
+        return host or None
+    if scheme == "http":
+        return f"este equipo ({host})" if host in _LOOPBACK_HOSTS else None
+    if scheme in _FORBIDDEN_SCHEMES:
+        return None
+    return f"la aplicación {scheme}:// de este equipo"
+
+
 class OAuthRegisterRequest(BaseModel):
     client_name: str = Field(default="MCP AI Client", max_length=160)
-    redirect_uris: list[str] = Field(..., min_length=1)
+    redirect_uris: list[str] = Field(..., min_length=1, max_length=10)
     token_endpoint_auth_method: str = Field(default="none")
+
+    @field_validator("redirect_uris")
+    @classmethod
+    def safe_redirects(cls, uris: list[str]) -> list[str]:
+        if any(redirect_destination(u) is None for u in uris):
+            raise ValueError("redirect_uris: usa https, http hacia localhost o el esquema de una app de escritorio.")
+        return uris
 
 
 @router.post("/oauth/register", status_code=status.HTTP_201_CREATED)
@@ -115,6 +151,7 @@ def _render_consent_html(
         if error_msg
         else ""
     )
+    destination = redirect_destination(redirect_uri) or "una dirección no reconocida"
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -141,6 +178,10 @@ def _render_consent_html(
     <h2>Autorizar Conector IA</h2>
     <p class="sub">API SUNAT · OAuth 2.1 PKCE</p>
     <div class="pill"><strong>{html.escape(client_name)}</strong> solicita acceso <code>mcp:sunat</code></div>
+    <div style="border:1px solid #F59E0B;background:#FFF7E6;color:#7C4A03;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:14px">
+      El acceso se enviará a <strong style="word-break:break-all">{html.escape(destination)}</strong>.
+      El nombre del conector lo elige quien lo registra: autoriza solo si reconoces este destino y tú iniciaste la conexión.
+    </div>
     {err_html}
     <form method="post" action="/oauth/authorize">
       <input type="hidden" name="client_id" value="{html.escape(client_id)}" />
@@ -185,7 +226,7 @@ async def oauth_authorize_form(
         raise HTTPException(status_code=400, detail="Solo se soporta PKCE S256.")
 
     client = await db.get(OAuthClient, client_id)
-    if not client or redirect_uri not in (client.redirect_uris or []):
+    if not client or redirect_uri not in (client.redirect_uris or []) or redirect_destination(redirect_uri) is None:
         raise HTTPException(status_code=400, detail="client_id o redirect_uri no registrado.")
 
     return HTMLResponse(
@@ -216,7 +257,7 @@ async def oauth_authorize_submit(
     db: AsyncSession = Depends(get_db),
 ):
     client = await db.get(OAuthClient, client_id)
-    if not client or redirect_uri not in (client.redirect_uris or []):
+    if not client or redirect_uri not in (client.redirect_uris or []) or redirect_destination(redirect_uri) is None:
         raise HTTPException(status_code=400, detail="client_id o redirect_uri inválido.")
 
     subject: Optional[str] = None

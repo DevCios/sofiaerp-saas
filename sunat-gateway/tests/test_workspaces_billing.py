@@ -75,6 +75,8 @@ def test_sofia_sso_rs256_jwks_verification():
 
     token = jwt.encode(
         {
+            "iss": "https://auth.sofiaerp.com",
+            "aud": "sofia-platform",
             "sub": "user-42",
             "email": "cliente@sofiaerp.com",
             "name": "Cliente Sofia",
@@ -141,10 +143,14 @@ def test_insecure_secret_warnings_detection():
     assert strong.get_insecure_secret_warnings() == []
 
 
-def test_admin_login_disabled_without_password():
+def test_admin_login_disabled_without_password(monkeypatch):
     """Sin GATEWAY_ADMIN_PASSWORD no debe existir login de superadmin con contraseña vacía (ADR-015)."""
     from app.core.config import Settings
 
+    # Se comprueban los valores por defecto: el CI define algunos secretos de prueba en el entorno
+    for name in ("GATEWAY_ADMIN_PASSWORD", "INTERNAL_SERVICE_KEY", "SUNAT_VAULT_MASTER_KEY", "GATEWAY_JWT_SECRET",
+                 "STRICT_SECRET_VALIDATION"):
+        monkeypatch.delenv(name, raising=False)
     s = Settings(_env_file=None)
     assert s.GATEWAY_ADMIN_PASSWORD == ""
     assert s.INTERNAL_SERVICE_KEY == ""
