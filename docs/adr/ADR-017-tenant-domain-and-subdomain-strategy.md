@@ -66,3 +66,9 @@ podrá cambiar más adelante. El estado anterior tenía cuatro problemas:
 - Los tenants nuevos reciben `web.base.url = https://<slug>.hazte.app`. Los existentes conservan su
   `web.base.url` hasta migrarlos (actualizar el parámetro y avisar al cliente).
 - Un slug reservado o mal formado se rechaza también en `POST /tenants` (HTTP 400).
+
+## Actualización 2026-12-11: `hazte.app` queda fuera de SOFIA
+
+Desde el 2026-12-01 los clientes usan `<slug>.sofiaerp.com`. Se eliminan la configuración de Nginx de ejemplo y la
+página "Ingresa a tu empresa" de `hazte.app`; el dominio queda libre para otro proyecto. Lo que este documento dice
+sobre `hazte.app` es historial. El slug `hazte` sigue reservado.

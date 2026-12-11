@@ -63,7 +63,7 @@ flowchart LR
   U --> NGX
   NGX -- "api/auth/admin.sofiaerp.com" --> CP
   NGX -- "sofiaerp.com (sitio + checkout)" --> ODOO
-  NGX -- "*.sofiaerp.com / *.hazte.app<br/>auth_request → X-Odoo-dbfilter" --> ODOO
+  NGX -- "*.sofiaerp.com<br/>auth_request → X-Odoo-dbfilter" --> ODOO
   NGX -- "gateway.sofiaerp.com" --> GW
   NGX -. "resolve/$host" .-> CP
   ODOO -- "aprovisionar tenant (HTTP + INTERNAL_SERVICE_KEY)" --> CP
@@ -75,8 +75,8 @@ flowchart LR
 ```
 
 Dominios servidos hoy: `sofiaerp.com`/`www` (sitio Odoo de la base `sofia_tenant_sofiaerp`), `api.`/`auth.`/`admin.`
-(control plane), `gateway.` (gateway), `tienda.` (301 a `mercadowanka.com`), `*.sofiaerp.com` y, desde hoy,
-`*.hazte.app` (ERP de tenants vía resolvedor). Ejemplos inactivos: `apisunat.pro`, `mercadowanka.com`
+(control plane), `gateway.` (gateway), `tienda.` (301 a `mercadowanka.com`), y
+`*.sofiaerp.com` (ERP de tenants vía resolvedor). Ejemplos inactivos: `apisunat.pro`, `mercadowanka.com`
 (**[VERIFICAR]** activos en el VPS como `.conf`).
 
 ## 4. Cómo funciona hoy

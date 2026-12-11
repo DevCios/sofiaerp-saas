@@ -2,12 +2,12 @@
 # ==============================================================================
 # SOFIA ERP — Certificado comodín Let's Encrypt por validación DNS-01 (ADR-017)
 # ==============================================================================
-# Emite un certificado para  <dominio>  y  *.<dominio>  (ej. hazte.app y *.hazte.app).
+# Emite un certificado para  <dominio>  y  *.<dominio>  (ej. sofiaerp.com y *.sofiaerp.com).
 # Un comodín SOLO se puede validar por DNS: --standalone/--webroot no sirven.
 #
 # Uso (en el VPS, como root, desde la raíz del repo):
-#   CERTBOT_EMAIL=tu@correo DNS_PROVIDER=cloudflare sudo -E bash infrastructure/docker/issue-wildcard-cert.sh hazte.app
-#   CERTBOT_EMAIL=tu@correo sudo -E bash infrastructure/docker/issue-wildcard-cert.sh hazte.app   # manual
+#   CERTBOT_EMAIL=tu@correo DNS_PROVIDER=cloudflare sudo -E bash infrastructure/docker/issue-wildcard-cert.sh sofiaerp.com
+#   CERTBOT_EMAIL=tu@correo sudo -E bash infrastructure/docker/issue-wildcard-cert.sh sofiaerp.com   # manual
 #
 # DNS_PROVIDER=cloudflare  -> renovación automática. Requiere /root/.secrets/cloudflare.ini (chmod 600):
 #                               dns_cloudflare_api_token = <token con permiso Zone.DNS:Edit de la zona>
@@ -18,7 +18,7 @@ set -euo pipefail
 
 DOMAIN="${1:-}"
 if [[ -z "$DOMAIN" || ! "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]]; then
-  echo "Uso: $0 <dominio>   (ej. hazte.app)" >&2
+  echo "Uso: $0 <dominio>   (ej. sofiaerp.com)" >&2
   exit 1
 fi
 if [[ -z "${CERTBOT_EMAIL:-}" ]]; then
