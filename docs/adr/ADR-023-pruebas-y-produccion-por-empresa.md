@@ -16,3 +16,8 @@ Un solo formulario mezclaba pruebas y producción, y permitía pasar a producci�
 ## Consecuencias
 - El asistente de Odoo (`l10n_pe_sunat`) recibirá un 400 si intenta registrar producción sin usuario SOL.
 - "Activar producción" no verifica la clave SOL contra SUNAT: un error se verá al enviar el primer comprobante.
+
+## Ampliación: selector Prueba / Producción
+El selector de la barra lateral cambia la vista de la consola: estado y configuración de cada empresa, documentos,
+series y cifras del entorno elegido. Es una vista: cada empresa sigue emitiendo en un solo entorno a la vez
+(emitir en ambos a la vez requeriría claves de prueba y de producción separadas).

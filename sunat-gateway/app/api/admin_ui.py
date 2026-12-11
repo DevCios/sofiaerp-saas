@@ -372,8 +372,8 @@ PANEL_HTML = r"""<!DOCTYPE html>
       </div>
 
       <div class="sb-env-toggle">
-        <button id="envBtnBeta" class="sb-env-btn" onclick="setEnvHint('beta')"><span class="sb-dot sb-dot-beta"></span>Prueba</button>
-        <button id="envBtnProd" class="sb-env-btn active" onclick="setEnvHint('prod')"><span class="sb-dot sb-dot-prod"></span>Producción</button>
+        <button id="envBtnBeta" class="sb-env-btn" onclick="setEnv('beta')"><span class="sb-dot sb-dot-beta"></span>Prueba</button>
+        <button id="envBtnProd" class="sb-env-btn active" onclick="setEnv('prod')"><span class="sb-dot sb-dot-prod"></span>Producción</button>
       </div>
 
       <nav>
@@ -455,6 +455,7 @@ PANEL_HTML = r"""<!DOCTYPE html>
     </div>
 
     <main class="console-main">
+      <div id="envBanner" class="hidden" style="background:#FDE8D7;color:#B45309;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;text-align:center">Modo Prueba: ves lo emitido en SUNAT beta, sin validez tributaria.</div>
       <!-- TAB 1: INICIO (ESTILO DEVELOPER CONSOLE + PALETA ODOO 20) -->
       <div id="tab-desk">
         <div style="margin-bottom:20px">
@@ -609,7 +610,7 @@ PANEL_HTML = r"""<!DOCTYPE html>
         <div style="overflow-x:auto">
           <table>
             <thead>
-              <tr><th>RUC</th><th>Razón Social</th><th>Entorno</th><th>Certificado</th><th>Acciones</th></tr>
+              <tr><th>RUC</th><th>Razón Social</th><th id="issEnvHead">Estado</th><th>Certificado</th><th>Acciones</th></tr>
             </thead>
             <tbody id="issuersTable"></tbody>
           </table>
@@ -1433,14 +1434,22 @@ function toggleSidebar() {
   document.getElementById('consoleSidebar').classList.toggle('collapsed');
 }
 
-function setEnvHint(mode) {
-  document.getElementById('envBtnBeta').classList.toggle('active', mode === 'beta');
-  document.getElementById('envBtnProd').classList.toggle('active', mode === 'prod');
-  const iss = ISSUERS_CACHE.find(i => (mode === 'beta' ? i.is_beta : !i.is_beta));
-  if (iss) {
-    document.getElementById('globalRucFilter').value = iss.ruc;
-    onRucFilterChange();
-  }
+// Entorno que se está mirando: 'beta' (Prueba) o 'prod' (Producción)
+let ENV = localStorage.getItem('sofia_gw_env');
+
+function paintEnv() {
+  document.getElementById('envBtnBeta').classList.toggle('active', ENV === 'beta');
+  document.getElementById('envBtnProd').classList.toggle('active', ENV === 'prod');
+  document.getElementById('envBanner').classList.toggle('hidden', ENV !== 'beta');
+  document.getElementById('issEnvHead').textContent = ENV === 'beta' ? 'Pruebas' : 'Producción';
+}
+
+function setEnv(mode) {
+  ENV = mode;
+  localStorage.setItem('sofia_gw_env', mode);
+  paintEnv();
+  renderIssuers();
+  refreshScopedData();
 }
 
 function openCmdModal() {
@@ -1511,11 +1520,6 @@ function selectedRuc() {
 
 function onRucFilterChange() {
   const ruc = selectedRuc();
-  const iss = ISSUERS_CACHE.find(i => i.ruc === ruc);
-  if (iss) {
-    document.getElementById('envBtnBeta').classList.toggle('active', iss.is_beta);
-    document.getElementById('envBtnProd').classList.toggle('active', !iss.is_beta);
-  }
   refreshScopedData();
 }
 
@@ -1535,18 +1539,19 @@ async function refreshSunatHealth() {
 
 async function refreshScopedData() {
   const ruc = selectedRuc();
-  const q = ruc ? `?ruc=${encodeURIComponent(ruc)}` : '';
+  const q = `?env=${ENV}` + (ruc ? `&ruc=${encodeURIComponent(ruc)}` : '');
+  const rucQ = ruc ? `?ruc=${encodeURIComponent(ruc)}` : '';
   const srcFilter = document.getElementById('logSourceFilter') ? document.getElementById('logSourceFilter').value : '';
   const logQs = new URLSearchParams();
   if (ruc) logQs.set('ruc', ruc);
   if (srcFilter) logQs.set('source', srcFilter);
   const [stats, docs, summaries, conts, obs, quota, logs] = await Promise.all([
     api('/stats' + q),
-    api('/documents' + (ruc ? `?ruc=${encodeURIComponent(ruc)}&limit=50` : '?limit=50')),
+    api('/documents' + q + '&limit=50'),
     api('/summaries' + q),
     api('/contingencies' + q),
     api('/observations' + q),
-    api('/quota' + q),
+    api('/quota' + rucQ),
     api('/logs' + (logQs.toString() ? '?' + logQs.toString() : '')),
   ]);
 
@@ -1660,6 +1665,7 @@ async function refreshAll() {
     api('/connectors/connections'),
   ]);
   ISSUERS_CACHE = issuers;
+  if (!ENV) ENV = issuers.some(i => !i.is_beta) ? 'prod' : 'beta';
   BILLING_CACHE = billing;
 
   if (Array.isArray(aiConns)) {
@@ -1790,25 +1796,8 @@ async function refreshAll() {
   if (issuers.some(i => i.ruc === prev)) sel.value = prev;
 
   ISSUERS = Object.fromEntries(issuers.map(i => [i.ruc, i]));
-  document.getElementById('issuersTable').innerHTML = issuers.map(i => {
-    const ruc = esc(i.ruc);
-    const cert = i.has_certificate && !i.cert_is_demo
-      ? `<span class="badge b-ok">Propio (${esc(i.cert_days_left)}d)</span>`
-      : (i.is_beta ? '<span class="badge b-warn">De prueba</span>' : '<span class="badge b-info">En Odoo</span>');
-    const action = (mode, label) => `<button class="btn btn-sm btn-sec" onclick="openIssuer('${mode}', '${ruc}')">${label}</button>`;
-    return `
-    <tr>
-      <td><code>${ruc}</code></td>
-      <td>${esc(i.business_name)} ${i.is_nrus ? '<span class="badge b-info" style="margin-left:4px">NRUS</span>' : ''}</td>
-      <td>${i.is_beta ? '<span class="badge b-warn">PRUEBAS</span>' : '<span class="badge b-ok">PRODUCCIÓN</span>'}</td>
-      <td>${cert}</td>
-      <td><div style="display:flex;flex-wrap:wrap;gap:6px">
-        ${action('beta', 'Pruebas')} ${action('prod', 'Producción')} ${action('series', 'Series')} ${action('edit', 'Editar')}
-        ${i.is_beta ? `<button class="btn btn-sm btn-err" onclick="purgeBeta('${ruc}')">Borrar pruebas</button>` : ''}
-        <button class="btn btn-sm btn-err" onclick="removeIssuer('${ruc}')">Eliminar</button>
-      </div></td>
-    </tr>`;
-  }).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center">Registra tu primera empresa o sincronízala desde SOFIA ERP.</td></tr>';
+  paintEnv();
+  renderIssuers();
 
   document.getElementById('clientsTable').innerHTML = clients.map(c => `
     <tr>
@@ -1825,6 +1814,32 @@ async function refreshAll() {
     document.getElementById('tRuc').value = issuers[0].ruc;
   }
   await refreshScopedData();
+}
+
+function renderIssuers() {
+    document.getElementById('issuersTable').innerHTML = Object.values(ISSUERS).map(i => {
+      const test = ENV === 'beta';
+      const status = test
+        ? (i.is_beta ? '<span class="badge b-ok">Listo</span>' : '<span class="badge b-info">En producción</span>')
+        : (i.is_beta ? '<span class="badge b-warn">Sin activar</span>' : '<span class="badge b-ok">Activa</span>');
+      const ruc = esc(i.ruc);
+      const cert = i.has_certificate && !i.cert_is_demo
+        ? `<span class="badge b-ok">Propio (${esc(i.cert_days_left)}d)</span>`
+        : (!i.is_beta ? '<span class="badge b-info">En Odoo</span>' : (test ? '<span class="badge b-warn">De prueba</span>' : '<span class="badge b-info">Sin certificado</span>'));
+      const action = (mode, label) => `<button class="btn btn-sm btn-sec" onclick="openIssuer('${mode}', '${ruc}')">${label}</button>`;
+      return `
+      <tr>
+        <td><code>${ruc}</code></td>
+        <td>${esc(i.business_name)} ${i.is_nrus ? '<span class="badge b-info" style="margin-left:4px">NRUS</span>' : ''}</td>
+        <td>${status}</td>
+        <td>${cert}</td>
+        <td><div style="display:flex;flex-wrap:wrap;gap:6px">
+          ${action(test ? 'beta' : 'prod', 'Configurar')} ${action('series', 'Series')} ${action('edit', 'Editar')}
+          ${test && i.is_beta ? `<button class="btn btn-sm btn-err" onclick="purgeBeta('${ruc}')">Borrar pruebas</button>` : ''}
+          <button class="btn btn-sm btn-err" onclick="removeIssuer('${ruc}')">Eliminar</button>
+        </div></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center">Registra tu primera empresa o sincronízala desde SOFIA ERP.</td></tr>';
 }
 
 function fileToBase64(file) {
@@ -1865,7 +1880,7 @@ function openIssuer(mode, ruc) {
     edit: ['Editar empresa · ' + ruc, '', 'Guardar'],
     beta: ['Configurar pruebas · ' + ruc, 'En pruebas no necesitas usuario SOL. Sin certificado propio firmamos con uno de prueba; súbelo solo si quieres comprobarlo antes de producción.', i.is_beta ? 'Guardar' : null],
     prod: ['Configurar producción · ' + ruc, 'Los comprobantes tendrán validez tributaria. SUNAT exige un usuario SOL secundario con permiso de emisión electrónica.', i.is_beta ? 'Activar producción' : 'Guardar cambios'],
-    series: ['Series · ' + ruc, 'Series ya usadas y el último número emitido en cada entorno.', null],
+    series: ['Series · ' + ruc, 'Series ya usadas y el último número emitido en este entorno.', null],
   }[mode];
   issEl('issTitle').textContent = texts[0];
   issEl('issHelp').textContent = texts[1];
@@ -1967,11 +1982,11 @@ async function loadSeries(ruc) {
   const box = issEl('issSeries');
   box.textContent = 'Cargando...';
   try {
-    const rows = await api(`/issuers/${encodeURIComponent(ruc)}/series`);
+    const rows = (await api(`/issuers/${encodeURIComponent(ruc)}/series`)).filter(r => r.is_beta === (ENV === 'beta'));
     const types = { '01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', '08': 'Nota de débito', 'RA': 'Baja', 'RC': 'Resumen' };
     box.innerHTML = rows.length
-      ? '<table><thead><tr><th>Documento</th><th>Serie</th><th>Entorno</th><th>Último número</th></tr></thead><tbody>'
-        + rows.map(r => `<tr><td>${esc(types[r.doc_type] || r.doc_type)}</td><td><code>${esc(r.serie)}</code></td><td>${r.is_beta ? 'Pruebas' : 'Producción'}</td><td>${esc(r.last_number ?? '-')}</td></tr>`).join('')
+      ? '<table><thead><tr><th>Documento</th><th>Serie</th><th>Último número</th></tr></thead><tbody>'
+        + rows.map(r => `<tr><td>${esc(types[r.doc_type] || r.doc_type)}</td><td><code>${esc(r.serie)}</code></td><td>${esc(r.last_number ?? '-')}</td></tr>`).join('')
         + '</tbody></table>'
       : 'Todavía no hay series: aparecen al emitir el primer comprobante.';
   } catch (e) {

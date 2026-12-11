@@ -54,3 +54,19 @@ def test_issuer_without_documents_can_be_removed(client):
     created = _ok(client.post("/api/v1/issuers", headers=headers, json={"ruc": ruc, "business_name": "Demo"}))
     _ok(client.delete(f"/api/v1/issuers/{created['id']}/permanent", headers=headers))
     assert not _ok(client.get("/api/v1/issuers", headers=headers))
+
+
+@integration
+def test_console_shows_each_environment_apart(client):
+    headers, _ = _account(client)
+    ruc = _ruc()
+    _ok(client.post("/api/v1/issuers", headers=headers, json={
+        "ruc": ruc, "business_name": "Demo", "is_beta": True, "tenant_local_signing": True}))
+    _ok(_emit(client, headers, ruc))
+
+    def get(path):
+        return _ok(client.get("/api/v1/" + path, headers=headers))
+
+    assert len(get("documents?env=beta")) == 1 and get("documents?env=prod") == []
+    assert get("stats?env=beta")["total_documents"] == 1 and get("stats?env=prod")["total_documents"] == 0
+    assert len(get("documents")) == 1  # sin filtro la API sigue devolviendo todo

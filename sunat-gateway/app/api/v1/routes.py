@@ -5,7 +5,7 @@ import hmac
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -196,9 +196,22 @@ async def admin_login(body: AdminLoginRequest, request: Request, db: AsyncSessio
 # ==============================================================================
 # 3. KPIs del Dashboard Operativo (con aislamiento por Workspace)
 # ==============================================================================
+# Entorno que muestra la consola. Sin valor se devuelven ambos (compatibilidad con la API pública)
+EnvFilter = Annotated[Optional[str], Query(pattern="^(beta|prod)$")]
+
+
+def _by_env(stmt, env: Optional[str]):
+    if env == "beta":
+        return stmt.where(Document.is_beta.is_(True))
+    if env == "prod":
+        return stmt.where(Document.is_beta.isnot(True))  # sin dato = anterior, se trata como producción
+    return stmt
+
+
 @router.get("/stats", tags=["Dashboard"])
 async def get_stats(
     ruc: Optional[str] = Query(default=None),
+    env: EnvFilter = None,
     actor: dict = Depends(get_gateway_admin),
     db: AsyncSession = Depends(get_db),
 ):
@@ -213,6 +226,7 @@ async def get_stats(
     elif ruc:
         stmt = stmt.where(Document.issuer_ruc == ruc)
 
+    stmt = _by_env(stmt, env)
     rows = await db.execute(stmt)
     counts = {st.value: cnt for st, cnt in rows.all()}
     total = sum(counts.values())
@@ -335,6 +349,7 @@ async def list_api_logs(
 @router.get("/observations", tags=["Dashboard"])
 async def list_observations(
     ruc: Optional[str] = Query(default=None),
+    env: EnvFilter = None,
     limit: int = Query(default=100, ge=1, le=300),
     actor: dict = Depends(get_gateway_admin),
     db: AsyncSession = Depends(get_db),
@@ -353,6 +368,7 @@ async def list_observations(
         stmt = stmt.where(Document.issuer_ruc == ruc) if ruc else stmt.where(Document.issuer_ruc.in_(ws_rucs or ["__none__"]))
     elif ruc:
         stmt = stmt.where(Document.issuer_ruc == ruc)
+    stmt = _by_env(stmt, env)
     res = await db.execute(stmt)
     return [
         {
@@ -374,6 +390,7 @@ async def list_observations(
 @router.get("/contingencies", tags=["Dashboard"])
 async def list_contingencies(
     ruc: Optional[str] = Query(default=None),
+    env: EnvFilter = None,
     limit: int = Query(default=100, ge=1, le=300),
     actor: dict = Depends(get_gateway_admin),
     db: AsyncSession = Depends(get_db),
@@ -400,6 +417,7 @@ async def list_contingencies(
         stmt = stmt.where(Document.issuer_ruc == ruc) if ruc else stmt.where(Document.issuer_ruc.in_(ws_rucs or ["__none__"]))
     elif ruc:
         stmt = stmt.where(Document.issuer_ruc == ruc)
+    stmt = _by_env(stmt, env)
     res = await db.execute(stmt)
     now = datetime.now(timezone.utc)
     items = []
@@ -561,6 +579,7 @@ async def upsert_issuer(
 @router.get("/summaries", tags=["Dashboard"])
 async def list_summaries(
     ruc: Optional[str] = Query(default=None),
+    env: EnvFilter = None,
     limit: int = Query(default=100, ge=1, le=300),
     actor: dict = Depends(get_gateway_admin),
     db: AsyncSession = Depends(get_db),
@@ -579,6 +598,7 @@ async def list_summaries(
         stmt = stmt.where(Document.issuer_ruc == ruc) if ruc else stmt.where(Document.issuer_ruc.in_(ws_rucs or ["__none__"]))
     elif ruc:
         stmt = stmt.where(Document.issuer_ruc == ruc)
+    stmt = _by_env(stmt, env)
     res = await db.execute(stmt)
     return [
         {
@@ -1123,6 +1143,7 @@ async def lookup_document_by_number(
 @router.get("/documents", tags=["Documents"])
 async def list_documents(
     ruc: Optional[str] = Query(default=None),
+    env: EnvFilter = None,
     status_filter: Optional[str] = Query(default=None, alias="status"),
     limit: int = Query(default=50, ge=1, le=200),
     auth=Depends(get_api_client_or_admin),
@@ -1148,6 +1169,7 @@ async def list_documents(
         stmt = stmt.where(Document.issuer_ruc == ruc)
     if status_filter:
         stmt = stmt.where(Document.status == DocumentStatus(status_filter))
+    stmt = _by_env(stmt, env)
     res = await db.execute(stmt)
     return [
         {
