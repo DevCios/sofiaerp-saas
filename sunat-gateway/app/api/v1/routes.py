@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import delete, desc, func, select
+from sqlalchemy import Integer, cast, delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -485,10 +485,12 @@ async def upsert_issuer(
         db.add(issuer)
 
     issuer.business_name = body.business_name.strip()
-    issuer.trade_name = (body.trade_name or body.business_name).strip()
+    if body.trade_name or not issuer.trade_name:
+        issuer.trade_name = (body.trade_name or body.business_name).strip()
     issuer.address = body.address
     issuer.ubigeo = body.ubigeo or "150101"
-    issuer.establishment_code = body.establishment_code or "0000"
+    if "establishment_code" in body.model_fields_set or not issuer.establishment_code:
+        issuer.establishment_code = body.establishment_code or "0000"
     issuer.is_beta = body.is_beta
     issuer.is_nrus = body.is_nrus
     issuer.dispatch_policy = DispatchPolicy(body.dispatch_policy)
@@ -531,6 +533,18 @@ async def upsert_issuer(
         issuer.cert_subject = subject[:255]
         issuer.cert_expires_at = expires
         issuer.cert_is_demo = True
+
+    # Producción exige usuario SOL secundario y firma propia; en pruebas no hace falta ninguno
+    if not body.is_beta:
+        sol_user = (decrypt_secret(issuer.sol_username_enc) or "") if issuer.sol_username_enc else ""
+        sol_pass = (decrypt_secret(issuer.sol_password_enc) or "") if issuer.sol_password_enc else ""
+        if not sol_user or not sol_pass or sol_user.upper().endswith("MODDATOS") or sol_pass.upper() == "MODDATOS":
+            raise HTTPException(status_code=400, detail="Para producción ingresa tu usuario SOL secundario y su clave.")
+        if issuer.cert_is_demo:  # el certificado de prueba nunca sirve en producción
+            issuer.pfx_content_enc = issuer.pfx_password_enc = issuer.cert_subject = issuer.cert_expires_at = None
+            issuer.cert_is_demo = False
+        if not body.tenant_local_signing and not issuer.pfx_content_enc:
+            raise HTTPException(status_code=400, detail="Para producción sube tu certificado digital (.pfx o .p12).")
 
     await db.commit()
     await db.refresh(issuer)
@@ -626,6 +640,37 @@ async def purge_issuer_beta_documents(
         await db.commit()
 
     return {"ruc": ruc, "deleted_documents": len(doc_ids), "removed_files": removed_files}
+
+
+@router.get("/issuers/{ruc}/series", tags=["Issuers"])
+async def issuer_series(ruc: str, actor: dict = Depends(get_gateway_admin), db: AsyncSession = Depends(get_db)):
+    """Series ya usadas por la empresa, con el último número emitido en cada entorno."""
+    ws_rucs = await _get_workspace_rucs(db, actor)
+    if ws_rucs is not None and ruc not in ws_rucs:
+        raise HTTPException(status_code=403, detail="No tienes permisos sobre esta empresa emisora.")
+    number = cast(func.nullif(func.regexp_replace(Document.correlativo, r"\D", "", "g"), ""), Integer)
+    environment = func.coalesce(Document.is_beta, False)
+    res = await db.execute(
+        select(Document.doc_type, Document.serie, environment, func.max(number))
+        .where(Document.issuer_ruc == ruc)
+        .group_by(Document.doc_type, Document.serie, environment)
+        .order_by(Document.doc_type, Document.serie)
+    )
+    return [{"doc_type": t, "serie": s, "is_beta": b, "last_number": n} for t, s, b, n in res.all()]
+
+
+@router.delete("/issuers/{issuer_id}/permanent", tags=["Issuers"])
+async def remove_issuer(issuer_id: str, actor: dict = Depends(get_gateway_admin), db: AsyncSession = Depends(get_db)):
+    """Elimina una empresa registrada por error. Con documentos emitidos solo se puede desactivar."""
+    issuer = await db.get(Issuer, issuer_id)
+    ws_id = get_actor_workspace_id(actor)
+    if not issuer or (ws_id and issuer.workspace_id != ws_id):
+        raise HTTPException(status_code=404, detail="Empresa emisora no encontrada.")
+    if await db.scalar(select(func.count()).select_from(Document).where(Document.issuer_id == issuer.id)):
+        raise HTTPException(status_code=409, detail="La empresa tiene documentos: desactívala en vez de eliminarla.")
+    await db.delete(issuer)
+    await db.commit()
+    return {"deleted": True}
 
 
 @router.delete("/issuers/{issuer_id}", tags=["Issuers"])
@@ -765,6 +810,19 @@ def _read_cdr_xml_b64(cdr_path: Optional[str]) -> Optional[str]:
         return None
 
 
+def _signing_pfx(issuer: Issuer) -> tuple[bytes, str]:
+    """Certificado con el que firma el Gateway. En pruebas, sin uno propio, se usa uno de prueba temporal."""
+    if issuer.pfx_content_enc and (issuer.is_beta or not issuer.cert_is_demo):
+        return decrypt_bytes(issuer.pfx_content_enc), decrypt_secret(issuer.pfx_password_enc) or ""
+    if issuer.is_beta:
+        pfx_bytes, password, _subject, _expires = generate_demo_pfx(issuer.ruc, issuer.business_name)
+        return pfx_bytes, password
+    raise HTTPException(
+        status_code=400,
+        detail="La empresa no tiene certificado en el Gateway: súbelo o envía el XML ya firmado.",
+    )
+
+
 @router.post("/documents/emit", response_model=EmitDocumentResponse, tags=["Documents"])
 async def emit_document(
     body: EmitDocumentRequest,
@@ -873,13 +931,11 @@ async def emit_document(
             signed_xml = raw_xml
             digest_value = extract_digest_from_signed_xml(signed_xml)
         else:
-            pfx_bytes = decrypt_bytes(issuer.pfx_content_enc)
-            pfx_pwd = decrypt_secret(issuer.pfx_password_enc) or ""
+            pfx_bytes, pfx_pwd = _signing_pfx(issuer)
             signed_xml, digest_value = sign_ubl_xml(raw_xml, pfx_bytes, pfx_pwd)
     else:
         unsigned_xml = build_ubl21_xml(body, issuer, totals)
-        pfx_bytes = decrypt_bytes(issuer.pfx_content_enc)
-        pfx_pwd = decrypt_secret(issuer.pfx_password_enc) or ""
+        pfx_bytes, pfx_pwd = _signing_pfx(issuer)
         signed_xml, digest_value = sign_ubl_xml(unsigned_xml, pfx_bytes, pfx_pwd)
 
     xml_path = save_artifact_file(body.issuer_ruc, body.issue_date, xml_filename, signed_xml)

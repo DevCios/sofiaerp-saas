@@ -43,9 +43,9 @@ def validate_emit_request(req: EmitDocumentRequest, issuer: Issuer) -> dict:
 
     # 1. Validación de certificado vigente y protección Producción vs Beta
     if not req.already_signed:
-        if not issuer.pfx_content_enc:
+        if not issuer.pfx_content_enc and not issuer.is_beta:
             errors.append(f"La empresa RUC {issuer.ruc} no tiene un certificado digital (.pfx) configurado.")
-        else:
+        elif issuer.pfx_content_enc:
             if not issuer.is_beta and issuer.cert_is_demo:
                 errors.append("No se puede emitir en Producción Real con un certificado DEMO BETA. Sube el .pfx oficial.")
             if issuer.cert_expires_at and issuer.cert_expires_at < datetime.now(timezone.utc):

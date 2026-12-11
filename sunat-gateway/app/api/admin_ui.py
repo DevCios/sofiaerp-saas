@@ -602,61 +602,88 @@ PANEL_HTML = r"""<!DOCTYPE html>
     <!-- TAB 5: EMPRESAS Y CERTIFICADOS -->
     <div id="tab-issuers" class="hidden">
       <div class="card">
-        <h3>Registrar o Actualizar Empresa Emisora (RUC)</h3>
-        <div class="form-grid">
-          <div><label>RUC (11 dígitos)</label><input id="issRuc" placeholder="20600994345" maxlength="11" /></div>
-          <div><label>Razón Social</label><input id="issName" placeholder="MI EMPRESA S.A.C." /></div>
-          <div><label>Dirección Fiscal</label><input id="issAddr" placeholder="AV. JAVIER PRADO 123, LIMA" /></div>
-          <div><label>Ubigeo (6 dígitos)</label><input id="issUbigeo" value="150101" maxlength="6" /></div>
-          <div>
-            <label>Entorno SUNAT</label>
-            <select id="issBeta">
-              <option value="true">SUNAT Beta (Pruebas MODDATOS)</option>
-              <option value="false">SUNAT Producción Real</option>
-            </select>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+          <h3 style="margin:0">Empresas</h3>
+          <button class="btn" onclick="openIssuer('register')">+ Registrar empresa</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>RUC</th><th>Razón Social</th><th>Entorno</th><th>Certificado</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="issuersTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de empresa: registrar, editar, pruebas, producción y series -->
+    <div id="issModal" class="cmd-backdrop hidden" style="padding-top:5vh">
+      <div class="cmd-box" style="max-width:520px;padding:22px 24px;border-radius:14px;max-height:88vh;overflow-y:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+          <h3 id="issTitle" style="margin:0;font-size:17px"></h3>
+          <button class="tb-icon-btn" onclick="closeIssuer()">✕</button>
+        </div>
+        <p id="issHelp" style="font-size:13px;color:var(--muted);margin-top:0"></p>
+
+        <div data-modes="register">
+          <label>RUC (11 dígitos)</label>
+          <div style="display:flex;gap:8px;margin-bottom:10px">
+            <input id="issRuc" placeholder="20600994345" maxlength="11" />
+            <button class="btn btn-sm btn-sec" onclick="searchIssuerRuc()" style="white-space:nowrap">Buscar en SUNAT</button>
           </div>
+        </div>
+
+        <div class="form-grid" data-modes="register edit">
+          <div><label>Razón Social</label><input id="issName" /></div>
+          <div><label>Dirección Fiscal</label><input id="issAddr" /></div>
+          <div><label>Ubigeo (6 dígitos)</label><input id="issUbigeo" maxlength="6" /></div>
           <div>
             <label>Régimen Tributario</label>
             <select id="issNrus">
-              <option value="false">General / MYPE / RER (Facturas + Boletas)</option>
-              <option value="true">Nuevo RUS — NRUS (Solo Boletas sin IGV)</option>
+              <option value="false">General / MYPE / RER</option>
+              <option value="true">Nuevo RUS (solo boletas sin IGV)</option>
             </select>
           </div>
+        </div>
+
+        <div class="form-grid" data-modes="edit" style="margin-top:12px">
           <div>
             <label>Política de Envío</label>
             <select id="issPolicy">
               <option value="INSTANT_WITH_RETRY">Inmediato + Reintentos Inteligentes</option>
               <option value="SCHEDULED_NIGHT">Ventana Nocturna (01:00 - 05:00 Lima)</option>
+              <option value="HYBRID_BOLETA_SUMMARY">Boletas por resumen diario</option>
             </select>
           </div>
-          <div>
-            <label>Modo de Firma Digital</label>
-            <select id="issSigningMode">
-              <option value="tenant_local">Híbrido SOFIA ERP (firma local en Tenant Odoo)</option>
-              <option value="gateway_vault">Bóveda API SUNAT (subir .pfx o Demo Beta)</option>
-            </select>
-          </div>
-          <div><label>Usuario SOL (opcional en Beta)</label><input id="issSolUser" placeholder="MODDATOS o RUC+USER" /></div>
-          <div><label>Clave SOL (opcional en Beta)</label><input id="issSolPass" type="password" placeholder="Clave SOL" /></div>
-          <div><label>Certificado .pfx (solo si firma en Gateway)</label><input id="issPfxFile" type="file" accept=".pfx,.p12" /></div>
-          <div><label>Contraseña .pfx</label><input id="issPfxPass" type="password" placeholder="Clave del certificado" /></div>
-          <div><label>Correo para Alertas</label><input id="issAlertEmail" type="email" placeholder="facturacion@empresa.com" /></div>
+          <div><label>Correo para Alertas</label><input id="issAlertEmail" type="email" /></div>
         </div>
-        <div style="margin-top:14px">
-          <button class="btn" onclick="saveIssuer()">Guardar Empresa</button>
-          <span id="issMsg" style="margin-left:12px;font-size:12px;color:var(--ok)"></span>
-        </div>
-      </div>
 
-      <div class="card">
-        <h3>Empresas Registradas</h3>
-        <div style="overflow-x:auto">
-          <table>
-            <thead>
-              <tr><th>RUC</th><th>Razón Social</th><th>Entorno</th><th>Modo de Firma</th><th>Política</th><th>Certificado</th><th>SOL</th><th>Acciones</th></tr>
-            </thead>
-            <tbody id="issuersTable"></tbody>
-          </table>
+        <div data-modes="prod" style="margin-bottom:12px">
+          <label>¿Quién firma los comprobantes?</label>
+          <select id="issSigningMode" onchange="toggleIssuerCert()">
+            <option value="tenant_local">Mi SOFIA ERP (el certificado se queda en Odoo)</option>
+            <option value="gateway_vault">API SUNAT (subo mi certificado aquí)</option>
+          </select>
+        </div>
+
+        <div id="issCertBox" class="form-grid" data-modes="beta prod">
+          <div><label>Certificado .pfx / .p12</label><input id="issPfxFile" type="file" accept=".pfx,.p12" /></div>
+          <div><label>Clave del certificado</label><input id="issPfxPass" type="password" autocomplete="new-password" /></div>
+        </div>
+
+        <div class="form-grid" data-modes="prod" style="margin-top:12px">
+          <div><label>Usuario SOL secundario</label><input id="issSolUser" autocomplete="off" /></div>
+          <div><label>Clave SOL</label><input id="issSolPass" type="password" autocomplete="new-password" /></div>
+        </div>
+
+        <div data-modes="series" id="issSeries" style="overflow-x:auto"></div>
+
+        <div id="issMsg" style="margin-top:10px;font-size:13px"></div>
+        <div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:14px">
+          <button class="btn btn-sec btn-sm" onclick="closeIssuer()">Cerrar</button>
+          <button id="issBackBtn" class="btn btn-sec btn-sm" onclick="saveIssuer(true)">Volver a pruebas</button>
+          <button id="issSaveBtn" class="btn btn-sm" onclick="saveIssuer()"></button>
         </div>
       </div>
     </div>
@@ -1762,18 +1789,26 @@ async function refreshAll() {
   ).join('');
   if (issuers.some(i => i.ruc === prev)) sel.value = prev;
 
-  document.getElementById('issuersTable').innerHTML = issuers.map(i => `
+  ISSUERS = Object.fromEntries(issuers.map(i => [i.ruc, i]));
+  document.getElementById('issuersTable').innerHTML = issuers.map(i => {
+    const ruc = esc(i.ruc);
+    const cert = i.has_certificate && !i.cert_is_demo
+      ? `<span class="badge b-ok">Propio (${esc(i.cert_days_left)}d)</span>`
+      : (i.is_beta ? '<span class="badge b-warn">De prueba</span>' : '<span class="badge b-info">En Odoo</span>');
+    const action = (mode, label) => `<button class="btn btn-sm btn-sec" onclick="openIssuer('${mode}', '${ruc}')">${label}</button>`;
+    return `
     <tr>
-      <td><code>${esc(i.ruc)}</code></td>
+      <td><code>${ruc}</code></td>
       <td>${esc(i.business_name)} ${i.is_nrus ? '<span class="badge b-info" style="margin-left:4px">NRUS</span>' : ''}</td>
-      <td>${i.is_beta ? '<span class="badge b-warn">BETA</span>' : '<span class="badge b-ok">PRODUCCIÓN</span>'}</td>
-      <td>${i.signing_mode === 'tenant_local' ? '<span class="badge b-info">Tenant Odoo (.pfx local)</span>' : '<span class="badge b-ok">Bóveda Gateway</span>'}</td>
-      <td><code>${esc(i.dispatch_policy)}</code></td>
-      <td>${i.has_certificate ? (i.cert_is_demo ? '<span class="badge b-warn">DEMO</span>' : `<span class="badge b-ok">OK (${esc(i.cert_days_left)}d)</span>`) : '<span class="badge b-info">En Tenant</span>'}</td>
-      <td>${i.has_sol ? '<span class="badge b-ok">OK</span>' : '<span class="badge b-err">Falta</span>'}</td>
-      <td>${i.is_beta ? `<button class="btn btn-sm btn-err" onclick="purgeBeta('${esc(i.ruc)}')">Limpiar Beta</button>` : '<span style="font-size:11px;color:var(--muted)">Protegido</span>'}</td>
-    </tr>
-  `).join('') || '<tr><td colspan="8" style="color:var(--muted);text-align:center">Registra o sincroniza tu primera empresa desde SOFIA ERP.</td></tr>';
+      <td>${i.is_beta ? '<span class="badge b-warn">PRUEBAS</span>' : '<span class="badge b-ok">PRODUCCIÓN</span>'}</td>
+      <td>${cert}</td>
+      <td><div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${action('beta', 'Pruebas')} ${action('prod', 'Producción')} ${action('series', 'Series')} ${action('edit', 'Editar')}
+        ${i.is_beta ? `<button class="btn btn-sm btn-err" onclick="purgeBeta('${ruc}')">Borrar pruebas</button>` : ''}
+        <button class="btn btn-sm btn-err" onclick="removeIssuer('${ruc}')">Eliminar</button>
+      </div></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center">Registra tu primera empresa o sincronízala desde SOFIA ERP.</td></tr>';
 
   document.getElementById('clientsTable').innerHTML = clients.map(c => `
     <tr>
@@ -1801,39 +1836,156 @@ function fileToBase64(file) {
   });
 }
 
-async function saveIssuer() {
-  const msg = document.getElementById('issMsg');
-  msg.textContent = 'Guardando...';
+let ISSUERS = {};
+let ISSUER_MODE = 'register';
+let ISSUER_RUC = null;
+
+function issEl(id) { return document.getElementById(id); }
+
+function issuerMessage(text, isError) {
+  issEl('issMsg').textContent = text;
+  issEl('issMsg').style.color = isError ? '#DC2626' : 'var(--muted)';
+}
+
+function toggleIssuerCert() {
+  // En producción el certificado solo se pide si firma API SUNAT
+  const hide = ISSUER_MODE === 'prod' && issEl('issSigningMode').value === 'tenant_local';
+  issEl('issCertBox').style.display = (['beta', 'prod'].includes(ISSUER_MODE) && !hide) ? '' : 'none';
+}
+
+function openIssuer(mode, ruc) {
+  const i = ISSUERS[ruc] || {};
+  ISSUER_MODE = mode;
+  ISSUER_RUC = ruc || null;
+  document.querySelectorAll('#issModal [data-modes]').forEach(el => {
+    el.style.display = el.dataset.modes.split(' ').includes(mode) ? '' : 'none';
+  });
+  const texts = {
+    register: ['Registrar empresa', 'Empiezas en pruebas (SUNAT beta): no necesitas usuario SOL ni certificado.', 'Registrar'],
+    edit: ['Editar empresa · ' + ruc, '', 'Guardar'],
+    beta: ['Configurar pruebas · ' + ruc, 'En pruebas no necesitas usuario SOL. Sin certificado propio firmamos con uno de prueba; súbelo solo si quieres comprobarlo antes de producción.', i.is_beta ? 'Guardar' : null],
+    prod: ['Configurar producción · ' + ruc, 'Los comprobantes tendrán validez tributaria. SUNAT exige un usuario SOL secundario con permiso de emisión electrónica.', i.is_beta ? 'Activar producción' : 'Guardar cambios'],
+    series: ['Series · ' + ruc, 'Series ya usadas y el último número emitido en cada entorno.', null],
+  }[mode];
+  issEl('issTitle').textContent = texts[0];
+  issEl('issHelp').textContent = texts[1];
+  issEl('issSaveBtn').textContent = texts[2] || '';
+  issEl('issSaveBtn').style.display = texts[2] ? '' : 'none';
+  issEl('issBackBtn').style.display = (mode === 'beta' && !i.is_beta) ? '' : 'none';
+  issEl('issRuc').value = '';
+  issEl('issName').value = i.business_name || '';
+  issEl('issAddr').value = i.address || '';
+  issEl('issUbigeo').value = i.ubigeo || '150101';
+  issEl('issNrus').value = String(!!i.is_nrus);
+  issEl('issPolicy').value = i.dispatch_policy || 'INSTANT_WITH_RETRY';
+  issEl('issAlertEmail').value = i.alert_email || '';
+  issEl('issSigningMode').value = i.has_certificate && !i.cert_is_demo ? 'gateway_vault' : 'tenant_local';
+  ['issPfxFile', 'issPfxPass', 'issSolUser', 'issSolPass'].forEach(id => { issEl(id).value = ''; });
+  const savedSol = i.has_sol && !i.is_beta;
+  issEl('issSolUser').placeholder = savedSol ? 'Sin cambios' : 'Ej. USUARIO1';
+  issEl('issSolPass').placeholder = savedSol ? 'Sin cambios' : '';
+  issuerMessage('');
+  toggleIssuerCert();
+  issEl('issModal').classList.remove('hidden');
+  if (mode === 'series') loadSeries(ruc);
+}
+
+function closeIssuer() { issEl('issModal').classList.add('hidden'); }
+
+async function searchIssuerRuc() {
+  const ruc = issEl('issRuc').value.trim();
+  if (!/^\d{11}$/.test(ruc)) return issuerMessage('El RUC tiene 11 dígitos.', true);
+  issuerMessage('Buscando...');
   try {
-    const fileInput = document.getElementById('issPfxFile');
-    let pfx_base64 = null;
-    if (fileInput.files && fileInput.files[0]) pfx_base64 = await fileToBase64(fileInput.files[0]);
-    const isBeta = document.getElementById('issBeta').value === 'true';
-    const tenantLocal = document.getElementById('issSigningMode').value === 'tenant_local';
-    await api('/issuers', {
-      method: 'POST',
-      body: JSON.stringify({
-        ruc: document.getElementById('issRuc').value.trim(),
-        business_name: document.getElementById('issName').value.trim(),
-        address: document.getElementById('issAddr').value.trim() || null,
-        ubigeo: document.getElementById('issUbigeo').value.trim() || '150101',
-        is_beta: isBeta,
-        is_nrus: document.getElementById('issNrus').value === 'true',
-        dispatch_policy: document.getElementById('issPolicy').value,
-        sol_username: document.getElementById('issSolUser').value.trim() || null,
-        sol_password: document.getElementById('issSolPass').value || null,
-        pfx_base64,
-        pfx_password: document.getElementById('issPfxPass').value || null,
-        tenant_local_signing: tenantLocal && !pfx_base64,
-        generate_demo_cert: isBeta && !tenantLocal && !pfx_base64,
-        alert_email: document.getElementById('issAlertEmail').value.trim() || null
-      })
-    });
-    msg.textContent = 'Empresa guardada correctamente.';
+    const d = await api('/lookup/ruc/' + ruc);
+    issEl('issName').value = d.business_name || '';
+    issEl('issAddr').value = d.address || '';
+    if (d.ubigeo) issEl('issUbigeo').value = d.ubigeo;
+    issuerMessage('RUC encontrado.');
+  } catch (e) {
+    issuerMessage('No se pudo consultar; completa los datos a mano. ' + e.message, true);
+  }
+}
+
+async function saveIssuer(backToBeta) {
+  const mode = ISSUER_MODE;
+  const i = ISSUERS[ISSUER_RUC] || {};
+  const body = {
+    ruc: ISSUER_RUC || issEl('issRuc').value.trim(),
+    business_name: i.business_name,
+    address: i.address || null,
+    ubigeo: i.ubigeo || '150101',
+    is_nrus: !!i.is_nrus,
+    dispatch_policy: i.dispatch_policy || 'INSTANT_WITH_RETRY',
+    night_window_start: i.night_window_start ?? 1,
+    night_window_end: i.night_window_end ?? 5,
+    alert_email: i.alert_email || null,
+    is_beta: ISSUER_RUC ? i.is_beta : true,
+    tenant_local_signing: !i.has_certificate,
+  };
+  try {
+    if (mode === 'register' || mode === 'edit') {
+      if (!/^\d{11}$/.test(body.ruc)) return issuerMessage('El RUC tiene 11 dígitos.', true);
+      if (mode === 'register' && ISSUERS[body.ruc]) return issuerMessage('Ese RUC ya está registrado.', true);
+      body.business_name = issEl('issName').value.trim();
+      body.address = issEl('issAddr').value.trim() || null;
+      body.ubigeo = issEl('issUbigeo').value.trim() || '150101';
+      body.is_nrus = issEl('issNrus').value === 'true';
+      if (mode === 'edit') {
+        body.dispatch_policy = issEl('issPolicy').value;
+        body.alert_email = issEl('issAlertEmail').value.trim() || null;
+      }
+    } else {
+      const file = issEl('issPfxFile').files[0];
+      const signsHere = mode === 'beta' || issEl('issSigningMode').value === 'gateway_vault';
+      if (file && signsHere) {
+        body.pfx_base64 = await fileToBase64(file);
+        body.pfx_password = issEl('issPfxPass').value;
+      }
+      if (mode === 'prod') {
+        body.is_beta = false;
+        body.tenant_local_signing = !signsHere;
+        body.sol_username = issEl('issSolUser').value.trim() || null;
+        body.sol_password = issEl('issSolPass').value || null;
+        if (i.is_beta && !confirm('Los siguientes comprobantes tendrán validez tributaria. ¿Activar producción?')) return;
+      }
+      if (backToBeta) {
+        if (!confirm('La empresa dejará de emitir comprobantes con validez. ¿Volver a pruebas?')) return;
+        body.is_beta = true;
+      }
+    }
+    issuerMessage('Guardando...');
+    await api('/issuers', { method: 'POST', body: JSON.stringify(body) });
+    closeIssuer();
     refreshAll();
   } catch (e) {
-    msg.style.color = '#f87171';
-    msg.textContent = e.message;
+    issuerMessage(e.message, true);
+  }
+}
+
+async function loadSeries(ruc) {
+  const box = issEl('issSeries');
+  box.textContent = 'Cargando...';
+  try {
+    const rows = await api(`/issuers/${encodeURIComponent(ruc)}/series`);
+    const types = { '01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', '08': 'Nota de débito', 'RA': 'Baja', 'RC': 'Resumen' };
+    box.innerHTML = rows.length
+      ? '<table><thead><tr><th>Documento</th><th>Serie</th><th>Entorno</th><th>Último número</th></tr></thead><tbody>'
+        + rows.map(r => `<tr><td>${esc(types[r.doc_type] || r.doc_type)}</td><td><code>${esc(r.serie)}</code></td><td>${r.is_beta ? 'Pruebas' : 'Producción'}</td><td>${esc(r.last_number ?? '-')}</td></tr>`).join('')
+        + '</tbody></table>'
+      : 'Todavía no hay series: aparecen al emitir el primer comprobante.';
+  } catch (e) {
+    box.textContent = e.message;
+  }
+}
+
+async function removeIssuer(ruc) {
+  if (!confirm(`¿Eliminar la empresa ${ruc}? Solo es posible si no tiene documentos.`)) return;
+  try {
+    await api(`/issuers/${encodeURIComponent(ISSUERS[ruc].id)}/permanent`, { method: 'DELETE' });
+    refreshAll();
+  } catch (e) {
+    alert(e.message);
   }
 }
 

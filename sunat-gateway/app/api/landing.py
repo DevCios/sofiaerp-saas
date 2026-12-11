@@ -116,7 +116,7 @@ footer{border-top:1px solid var(--border);padding:28px 0;font-size:13px;color:va
   <h2>Cómo funciona</h2>
   <p class="muted">Primero pruebas en SUNAT beta, después pasas a producción.</p>
   <div class="grid">
-    <article class="card"><span class="step">1</span><h3>Registra tu RUC</h3><p>Crea tu cuenta, añade tu empresa con su usuario SOL y sube tu certificado digital. Con SOFIA ERP, el certificado se queda en tu Odoo.</p></article>
+    <article class="card"><span class="step">1</span><h3>Registra tu RUC</h3><p>Crea tu cuenta, añade tu empresa y prueba al instante. Para producción necesitas tu usuario SOL secundario y tu certificado digital; con SOFIA ERP, el certificado se queda en tu Odoo.</p></article>
     <article class="card"><span class="step">2</span><h3>Envía tu venta</h3><p>Mandas los datos en JSON y armamos el XML UBL 2.1, lo firmamos y lo enviamos. También puedes enviar tu propio XML ya firmado.</p></article>
     <article class="card"><span class="step">3</span><h3>Recibe la respuesta</h3><p>Consulta el estado, descarga el XML y el CDR, o deja que un webhook firmado avise a tu sistema.</p></article>
   </div>
