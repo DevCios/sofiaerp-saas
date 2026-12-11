@@ -26,7 +26,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.login_guard import LoginGuard, client_ip
 from app.core.security import create_workspace_user_jwt, hash_password, verify_password
-from app.models import BillingOrder, GatewayUser, Issuer, Workspace, WorkspaceInvitation, WorkspaceMember
+from app.models import ApiClient, BillingOrder, GatewayUser, Issuer, Workspace, WorkspaceInvitation, WorkspaceMember
 
 router = APIRouter(prefix="/api/v1", tags=["Workspaces & Billing"])
 settings = get_settings()
@@ -179,7 +179,7 @@ async def apply_paid_order_upgrade(db: AsyncSession, order: BillingOrder, mp_pay
     locked = (
         await db.execute(select(BillingOrder).where(BillingOrder.id == order.id).with_for_update())
     ).scalar_one_or_none()
-    if not locked or locked.status == "PAID":
+    if not locked or locked.status in ("PAID", "REFUNDED", "DISPUTED"):
         return
     now = datetime.now(timezone.utc)
     locked.status = "PAID"
@@ -868,6 +868,14 @@ async def remove_workspace_member(
     target_ws_id = mem.workspace_id
     await db.delete(mem)
     await db.flush()
+    # Revocar los conectores de IA que esa persona autorizó en este workspace
+    removed = await db.get(GatewayUser, target_user_id)
+    if removed:
+        await db.execute(
+            update(ApiClient)
+            .where(ApiClient.workspace_id == target_ws_id, ApiClient.description == f"oauth:{removed.email}")
+            .values(is_active=False)
+        )
     # Evitar que _ensure_user_memberships reactive al usuario eliminado como owner
     target_user = await db.get(GatewayUser, target_user_id)
     if target_user and target_user.workspace_id == target_ws_id:
@@ -1303,10 +1311,15 @@ async def billing_sofia_pay_events(request: Request, db: AsyncSession = Depends(
     elif event_type in ("payment.refunded", "payment.disputed"):
         order.status = "REFUNDED" if event_type == "payment.refunded" else "DISPUTED"
         ws = await db.get(Workspace, order.workspace_id)
-        if ws and ws.plan_name == order.plan_name:
+        if ws and ws.plan_name == order.plan_code:
             ws.plan_name = "FREE"
-            ws.monthly_quota = 50
+            ws.monthly_quota = PLANS_CATALOG["FREE"]["monthly_quota"]
             ws.plan_expires_at = None
+            await db.execute(
+                update(Issuer)
+                .where(Issuer.workspace_id == ws.id)
+                .values(plan_name="FREE", monthly_quota=ws.monthly_quota)
+            )
         await db.commit()
         _logger.warning("Gateway SOFIA PAY: orden %s marcada %s; workspace revertido a FREE", order.id, order.status)
     elif event_type in ("payment.cancelled", "payment.rejected") and order.status == "PENDING":

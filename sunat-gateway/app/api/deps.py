@@ -36,6 +36,26 @@ async def get_gateway_admin(
     return payload
 
 
+async def _oauth_client(db: AsyncSession, payload: dict) -> ApiClient:
+    """El acceso OAuth vale mientras siga activa la credencial de la que nació (revocable desde el panel)."""
+    source = await db.get(ApiClient, payload["akid"]) if payload.get("akid") else None
+    if not source or not source.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Acceso revocado. Vuelve a conectar el asistente.")
+    rucs = payload.get("allowed_rucs")
+    if source.allowed_rucs is not None:
+        rucs = [r for r in (source.allowed_rucs if rucs is None else rucs) if r in source.allowed_rucs]
+    # Objeto temporal (no se guarda): la credencial, limitada además a los RUC elegidos al autorizar
+    return ApiClient(
+        id=source.id,
+        workspace_id=source.workspace_id,
+        name=source.name,
+        key_prefix=source.key_prefix,
+        key_hash="",
+        is_active=True,
+        allowed_rucs=rucs,
+    )
+
+
 async def get_api_client_or_admin(
     authorization: Optional[str] = Header(default=None),
     x_api_key: Optional[str] = Header(default=None),
@@ -57,17 +77,7 @@ async def get_api_client_or_admin(
                 return None, admin
             oauth_payload = verify_mcp_oauth_jwt(candidate)
             if oauth_payload:
-                # Cliente virtual OAuth 2.1 con aislamiento estricto de allowed_rucs
-                virtual_client = ApiClient(
-                    id=None,
-                    workspace_id=oauth_payload.get("workspace_id"),
-                    name=f"OAuth MCP ({oauth_payload.get('sub', 'ai')})",
-                    key_prefix="oauth_mcp",
-                    key_hash="",
-                    is_active=True,
-                    allowed_rucs=oauth_payload.get("allowed_rucs"),
-                )
-                return virtual_client, oauth_payload
+                return await _oauth_client(db, oauth_payload), oauth_payload
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token JWT inválido o expirado.")
 
     if not raw_key:

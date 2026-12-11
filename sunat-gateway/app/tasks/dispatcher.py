@@ -9,6 +9,7 @@ import httpx
 
 from app.core.config import get_settings
 from app.core.database import SyncSessionLocal
+from app.core.net import resolves_to_public_host
 from app.core.security import decrypt_secret, sign_webhook_payload
 from app.models import (
     ApiClient,
@@ -46,6 +47,10 @@ def _next_retry_time(attempt_count: int, night_start: int) -> datetime:
     if target_lima <= now_lima:
         target_lima += timedelta(days=1)
     return target_lima.astimezone(timezone.utc)
+
+
+def _doc_is_beta(doc: Document, issuer: Issuer) -> bool:
+    return issuer.is_beta if doc.is_beta is None else doc.is_beta
 
 
 def _apply_sunat_result(db, doc: Document, issuer: Issuer, resp, action_name: str):
@@ -141,7 +146,7 @@ def dispatch_document_task(document_id: str, force: bool = False):
                     ticket=doc.sunat_ticket,
                     sol_username=sol_user,
                     sol_password=sol_pass,
-                    is_beta=issuer.is_beta,
+                    is_beta=_doc_is_beta(doc, issuer),
                 )
                 _apply_sunat_result(db, doc, issuer, resp, "getStatus")
             else:
@@ -151,7 +156,7 @@ def dispatch_document_task(document_id: str, force: bool = False):
                     xml_bytes=xml_bytes,
                     sol_username=sol_user,
                     sol_password=sol_pass,
-                    is_beta=issuer.is_beta,
+                    is_beta=_doc_is_beta(doc, issuer),
                 )
                 _apply_sunat_result(db, doc, issuer, resp, "sendSummary")
             return {"document_id": doc.id, "status": doc.status.value, "sunat_code": doc.sunat_code, "ticket": doc.sunat_ticket}
@@ -162,7 +167,7 @@ def dispatch_document_task(document_id: str, force: bool = False):
             xml_bytes=xml_bytes,
             sol_username=sol_user,
             sol_password=sol_pass,
-            is_beta=issuer.is_beta,
+            is_beta=_doc_is_beta(doc, issuer),
         )
         _apply_sunat_result(db, doc, issuer, resp, "sendBill")
         return {"document_id": doc.id, "status": doc.status.value, "sunat_code": doc.sunat_code}
@@ -189,7 +194,7 @@ def recover_cdr_task(document_id: str):
             correlativo=doc.correlativo,
             sol_username=sol_user,
             sol_password=sol_pass,
-            is_beta=issuer.is_beta,
+            is_beta=_doc_is_beta(doc, issuer),
         )
         _apply_sunat_result(db, doc, issuer, resp, "getStatusCdr")
         return {"document_id": doc.id, "status": doc.status.value, "sunat_code": doc.sunat_code}
@@ -234,6 +239,9 @@ def send_webhook_task(document_id: str, event_type: str):
         resp_text = None
         delivered = False
         try:
+            # Se comprueba de nuevo al enviar: el DNS puede haber cambiado desde que se registró la URL
+            if not resolves_to_public_host(urlsplit(client.webhook_url).hostname or ""):
+                raise ValueError("El destino del webhook no es un servidor público.")
             with httpx.Client(timeout=10) as http_client:
                 r = http_client.post(client.webhook_url, content=body_bytes, headers=headers)
                 http_status = r.status_code

@@ -22,6 +22,7 @@ from app.api.deps import (
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.login_guard import LoginGuard, client_ip
+from app.core.net import resolves_to_public_host
 from app.core.security import (
     create_admin_jwt,
     create_workspace_user_jwt,
@@ -604,7 +605,8 @@ async def purge_issuer_beta_documents(
             detail="Por seguridad tributaria, solo se pueden limpiar documentos cuando la empresa está en modo BETA.",
         )
 
-    docs_res = await db.execute(select(Document).where(Document.issuer_ruc == ruc))
+    # Solo documentos emitidos en BETA: los de producción nunca se borran, aunque la empresa vuelva a beta
+    docs_res = await db.execute(select(Document).where(Document.issuer_ruc == ruc, Document.is_beta.is_(True)))
     docs = docs_res.scalars().all()
     doc_ids = [d.id for d in docs]
     removed_files = 0
@@ -691,6 +693,8 @@ def _validate_webhook_url_ssrf(webhook_url: Optional[str]) -> Optional[str]:
             raise HTTPException(status_code=400, detail="webhook_url no puede apuntar a direcciones IP privadas.")
     except ValueError:
         pass
+    if not resolves_to_public_host(host):
+        raise HTTPException(status_code=400, detail="webhook_url debe apuntar a un servidor público de Internet.")
     return url
 
 
@@ -913,6 +917,7 @@ async def emit_document(
             dispatch_now = False
 
     doc = Document(
+        is_beta=issuer.is_beta,
         issuer_id=issuer.id,
         client_id=api_client.id if api_client else None,
         issuer_ruc=body.issuer_ruc,

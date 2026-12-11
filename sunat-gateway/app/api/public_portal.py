@@ -126,7 +126,7 @@ async def public_consult_document(
         "issuer_ruc": issuer.ruc,
         "issuer_name": issuer.business_name,
         "issuer_address": issuer.address,
-        "is_beta": issuer.is_beta,
+        "is_beta": issuer.is_beta if doc.is_beta is None else doc.is_beta,
         "doc_type": doc.doc_type,
         "doc_type_label": doc_type_labels.get(doc.doc_type, doc.doc_type),
         "number": f"{doc.serie}-{doc.correlativo}",

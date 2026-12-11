@@ -1175,6 +1175,10 @@ Auth Header: Authorization: Bearer sk_live_TU_API_KEY</pre>
 let TOKEN = localStorage.getItem('sofia_gw_token') || '';
 let ISSUERS_CACHE = [];
 
+// Todo dato (nombres, mensajes, correos...) pasa por esc() antes de insertarse como HTML
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"'`]/g, ch => '&#' + ch.charCodeAt(0) + ';');
+}
 async function api(path, opts = {}) {
   const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
   if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
@@ -1337,7 +1341,7 @@ async function submitInviteMember() {
     });
     const box = document.getElementById('invResultBox');
     box.classList.remove('hidden');
-    box.innerHTML = `<strong>Invitación creada para ${res.email}.</strong> Comparte este enlace:<br><code style="word-break:break-all">${res.invite_url}</code> <button class="btn btn-sm btn-teal" style="margin-left:6px" onclick="copyText('${res.invite_url}', this)">Copiar</button>`;
+    box.innerHTML = `<strong>Invitación creada para ${esc(res.email)}.</strong> Comparte este enlace:<br><code style="word-break:break-all">${esc(res.invite_url)}</code> <button class="btn btn-sm btn-teal" style="margin-left:6px" onclick="copyText('${esc(res.invite_url)}', this)">Copiar</button>`;
     refreshAll();
   } catch (e) {
     alert(e.message);
@@ -1534,13 +1538,13 @@ async function refreshScopedData() {
   document.getElementById('logsTable').innerHTML = (logs || []).map(l => `
     <tr>
       <td style="font-size:12px;color:var(--muted)">${(l.created_at || '').slice(0,19).replace('T',' ')}</td>
-      <td><span class="badge ${l.source === 'MCP' ? 'b-info' : 'b-ok'}">${l.source}</span></td>
-      <td><code>${l.action}</code></td>
-      <td><code>${l.issuer_ruc || '-'}</code></td>
-      <td style="font-size:12px">${l.client_label || '-'}</td>
-      <td><span class="badge ${l.status_code < 400 ? 'b-ok' : 'b-err'}">${l.status_code}</span></td>
-      <td style="font-size:12px">${l.latency_ms} ms</td>
-      <td style="font-size:12px;color:var(--muted);max-width:240px">${l.error_summary || 'OK'}</td>
+      <td><span class="badge ${l.source === 'MCP' ? 'b-info' : 'b-ok'}">${esc(l.source)}</span></td>
+      <td><code>${esc(l.action)}</code></td>
+      <td><code>${esc(l.issuer_ruc || '-')}</code></td>
+      <td style="font-size:12px">${esc(l.client_label || '-')}</td>
+      <td><span class="badge ${l.status_code < 400 ? 'b-ok' : 'b-err'}">${esc(l.status_code)}</span></td>
+      <td style="font-size:12px">${esc(l.latency_ms)} ms</td>
+      <td style="font-size:12px;color:var(--muted);max-width:240px">${esc(l.error_summary || 'OK')}</td>
     </tr>
   `).join('') || '<tr><td colspan="8" style="color:var(--muted);text-align:center">Sin registros de API o MCP aún. Prueba un tool desde Conectores IA.</td></tr>';
 
@@ -1551,64 +1555,64 @@ async function refreshScopedData() {
 
   document.getElementById('docsTable').innerHTML = docs.map(d => `
     <tr>
-      <td><code>${d.issuer_ruc}</code></td>
-      <td><strong>${d.doc_type}</strong> ${d.number}</td>
-      <td>${d.issue_date}</td>
-      <td>${d.currency} ${d.total_amount.toFixed(2)}</td>
+      <td><code>${esc(d.issuer_ruc)}</code></td>
+      <td><strong>${esc(d.doc_type)}</strong> ${esc(d.number)}</td>
+      <td>${esc(d.issue_date)}</td>
+      <td>${esc(d.currency)} ${d.total_amount.toFixed(2)}</td>
       <td>${statusBadge(d.status)}</td>
-      <td style="max-width:260px;font-size:12px;color:var(--muted)">${d.sunat_code ? `[${d.sunat_code}] ` : ''}${d.sunat_message || ''}</td>
-      <td>${d.attempt_count}</td>
+      <td style="max-width:260px;font-size:12px;color:var(--muted)">${d.sunat_code ? `[${esc(d.sunat_code)}] ` : ''}${esc(d.sunat_message || '')}</td>
+      <td>${esc(d.attempt_count)}</td>
       <td class="row-actions">
-        <button class="btn btn-sm btn-sec" onclick="retryDoc('${d.id}')">Reintentar</button>
-        <button class="btn btn-sm btn-sec" onclick="recoverCdr('${d.id}')">CDR 1033</button>
-        <button class="btn btn-sm btn-sec" onclick="downloadFile('${d.id}','xml')">XML</button>
-        ${d.has_cdr ? `<button class="btn btn-sm" onclick="downloadFile('${d.id}','cdr')">CDR</button>` : ''}
+        <button class="btn btn-sm btn-sec" onclick="retryDoc('${esc(d.id)}')">Reintentar</button>
+        <button class="btn btn-sm btn-sec" onclick="recoverCdr('${esc(d.id)}')">CDR 1033</button>
+        <button class="btn btn-sm btn-sec" onclick="downloadFile('${esc(d.id)}','xml')">XML</button>
+        ${d.has_cdr ? `<button class="btn btn-sm" onclick="downloadFile('${esc(d.id)}','cdr')">CDR</button>` : ''}
       </td>
     </tr>
   `).join('') || '<tr><td colspan="8" style="color:var(--muted);text-align:center">Sin comprobantes registrados aún.</td></tr>';
 
   document.getElementById('summariesTable').innerHTML = summaries.map(s => `
     <tr>
-      <td><code>${s.issuer_ruc}</code></td>
-      <td><strong>${s.number}</strong></td>
-      <td>${s.issue_date}</td>
-      <td><code>${s.sunat_ticket || '-'}</code></td>
+      <td><code>${esc(s.issuer_ruc)}</code></td>
+      <td><strong>${esc(s.number)}</strong></td>
+      <td>${esc(s.issue_date)}</td>
+      <td><code>${esc(s.sunat_ticket || '-')}</code></td>
       <td>${statusBadge(s.status)}</td>
-      <td style="max-width:260px;font-size:12px;color:var(--muted)">${s.sunat_code ? `[${s.sunat_code}] ` : ''}${s.sunat_message || ''}</td>
-      <td>${s.attempt_count}</td>
+      <td style="max-width:260px;font-size:12px;color:var(--muted)">${s.sunat_code ? `[${esc(s.sunat_code)}] ` : ''}${esc(s.sunat_message || '')}</td>
+      <td>${esc(s.attempt_count)}</td>
       <td class="row-actions">
-        <button class="btn btn-sm btn-sec" onclick="retryDoc('${s.id}')">Consultar / Reenviar</button>
-        <button class="btn btn-sm btn-sec" onclick="downloadFile('${s.id}','xml')">XML</button>
-        ${s.has_cdr ? `<button class="btn btn-sm" onclick="downloadFile('${s.id}','cdr')">CDR</button>` : ''}
+        <button class="btn btn-sm btn-sec" onclick="retryDoc('${esc(s.id)}')">Consultar / Reenviar</button>
+        <button class="btn btn-sm btn-sec" onclick="downloadFile('${esc(s.id)}','xml')">XML</button>
+        ${s.has_cdr ? `<button class="btn btn-sm" onclick="downloadFile('${esc(s.id)}','cdr')">CDR</button>` : ''}
       </td>
     </tr>
   `).join('') || '<tr><td colspan="8" style="color:var(--muted);text-align:center">Sin Resúmenes Diarios (RC) ni Comunicaciones de Baja (RA).</td></tr>';
 
   document.getElementById('contTable').innerHTML = conts.map(c => `
     <tr>
-      <td><code>${c.issuer_ruc}</code></td>
-      <td><strong>${c.doc_type}</strong> ${c.number}</td>
-      <td>${c.issue_date}</td>
+      <td><code>${esc(c.issuer_ruc)}</code></td>
+      <td><strong>${esc(c.doc_type)}</strong> ${esc(c.number)}</td>
+      <td>${esc(c.issue_date)}</td>
       <td>${statusBadge(c.status)}</td>
-      <td>${c.attempt_count}</td>
-      <td>${c.hours_left !== null ? `<span class="badge ${c.hours_left < 24 ? 'b-err' : 'b-warn'}">${c.hours_left}h</span>` : '-'}</td>
-      <td style="max-width:260px;font-size:12px;color:var(--muted)">${c.sunat_message || ''}</td>
+      <td>${esc(c.attempt_count)}</td>
+      <td>${c.hours_left !== null ? `<span class="badge ${c.hours_left < 24 ? 'b-err' : 'b-warn'}">${esc(c.hours_left)}h</span>` : '-'}</td>
+      <td style="max-width:260px;font-size:12px;color:var(--muted)">${esc(c.sunat_message || '')}</td>
       <td class="row-actions">
-        <button class="btn btn-sm btn-sec" onclick="retryDoc('${c.id}')">Reenviar</button>
-        <button class="btn btn-sm btn-sec" onclick="recoverCdr('${c.id}')">Consultar CDR</button>
+        <button class="btn btn-sm btn-sec" onclick="retryDoc('${esc(c.id)}')">Reenviar</button>
+        <button class="btn btn-sm btn-sec" onclick="recoverCdr('${esc(c.id)}')">Consultar CDR</button>
       </td>
     </tr>
   `).join('') || '<tr><td colspan="8" style="color:var(--muted);text-align:center">Sin contingencias ni colas pendientes.</td></tr>';
 
   document.getElementById('obsTable').innerHTML = obs.map(o => `
     <tr>
-      <td><code>${o.issuer_ruc}</code></td>
-      <td><strong>${o.doc_type}</strong> ${o.number}</td>
-      <td>${o.issue_date}</td>
+      <td><code>${esc(o.issuer_ruc)}</code></td>
+      <td><strong>${esc(o.doc_type)}</strong> ${esc(o.number)}</td>
+      <td>${esc(o.issue_date)}</td>
       <td>${statusBadge(o.status)}</td>
-      <td><code>${o.sunat_code || '-'}</code></td>
-      <td style="font-size:12px;color:var(--muted)">${o.sunat_message || ''} ${(o.sunat_notes || []).join(' | ')}</td>
-      <td><button class="btn btn-sm btn-sec" onclick="downloadFile('${o.id}','xml')">XML</button></td>
+      <td><code>${esc(o.sunat_code || '-')}</code></td>
+      <td style="font-size:12px;color:var(--muted)">${esc(o.sunat_message || '')} ${esc((o.sunat_notes || []).join(' | '))}</td>
+      <td><button class="btn btn-sm btn-sec" onclick="downloadFile('${esc(o.id)}','xml')">XML</button></td>
     </tr>
   `).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">Sin observaciones ni rechazos SUNAT.</td></tr>';
 }
@@ -1632,11 +1636,11 @@ async function refreshAll() {
   if (Array.isArray(aiConns)) {
     document.getElementById('aiConnectionsTable').innerHTML = aiConns.map(c => `
       <tr>
-        <td><strong>${c.app_name}</strong></td>
-        <td><span class="badge ${c.kind === 'oauth' ? 'b-info' : 'b-ok'}">${c.auth_type}</span></td>
-        <td><code>${c.detail}</code></td>
+        <td><strong>${esc(c.app_name)}</strong></td>
+        <td><span class="badge ${c.kind === 'oauth' ? 'b-info' : 'b-ok'}">${esc(c.auth_type)}</span></td>
+        <td><code>${esc(c.detail)}</code></td>
         <td style="font-size:12px;color:var(--muted)">${(c.connected_at || '').slice(0, 10)}</td>
-        <td><button class="btn btn-sm btn-err" onclick="disconnectAiConnection('${c.kind}', '${c.id}')">Desconectar</button></td>
+        <td><button class="btn btn-sm btn-err" onclick="disconnectAiConnection('${esc(c.kind)}', '${esc(c.id)}')">Desconectar</button></td>
       </tr>
     `).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px">Aún no hay asistentes de IA conectados. Haz clic en <strong>Conectar</strong> arriba en Claude o ChatGPT.</td></tr>';
   }
@@ -1666,28 +1670,28 @@ async function refreshAll() {
         <tr>
           <td>
             <div style="display:flex;align-items:center;gap:10px">
-              <span class="tb-avatar" style="background:var(--o20-primary-soft);color:var(--o20-primary)">${initials}</span>
+              <span class="tb-avatar" style="background:var(--o20-primary-soft);color:var(--o20-primary)">${esc(initials)}</span>
               <div>
-                <strong>${m.full_name}</strong> ${m.is_me ? '<span class="badge b-info" style="margin-left:4px">Tú</span>' : ''}
-                <div style="font-size:11.5px;color:var(--muted)">${m.email}</div>
+                <strong>${esc(m.full_name)}</strong> ${m.is_me ? '<span class="badge b-info" style="margin-left:4px">Tú</span>' : ''}
+                <div style="font-size:11.5px;color:var(--muted)">${esc(m.email)}</div>
               </div>
             </div>
           </td>
           <td><strong>${roleLabel(m.role)}</strong></td>
           <td style="font-size:12px;color:var(--muted)">${(m.joined_at || '').slice(0, 10)}</td>
-          <td>${(team.can_manage && m.role !== 'owner' && !m.is_me) ? `<button class="btn btn-sm btn-err" onclick="removeMember('${m.id}')">Quitar</button>` : '<span style="font-size:12px;color:var(--muted)">—</span>'}</td>
+          <td>${(team.can_manage && m.role !== 'owner' && !m.is_me) ? `<button class="btn btn-sm btn-err" onclick="removeMember('${esc(m.id)}')">Quitar</button>` : '<span style="font-size:12px;color:var(--muted)">—</span>'}</td>
         </tr>
       `;
     }).join('');
 
     document.getElementById('teamInvitesTable').innerHTML = (team.invitations || []).map(inv => `
       <tr>
-        <td><strong>${inv.email}</strong></td>
+        <td><strong>${esc(inv.email)}</strong></td>
         <td><span class="badge b-info">${roleLabel(inv.role)}</span></td>
-        <td><code style="font-size:11.5px">${inv.invite_url}</code></td>
+        <td><code style="font-size:11.5px">${esc(inv.invite_url)}</code></td>
         <td class="row-actions">
-          <button class="btn btn-sm btn-sec" onclick="copyText('${inv.invite_url}', this)">Copiar enlace</button>
-          ${team.can_manage ? `<button class="btn btn-sm btn-err" onclick="revokeInvite('${inv.id}')">Revocar</button>` : ''}
+          <button class="btn btn-sm btn-sec" onclick="copyText('${esc(inv.invite_url)}', this)">Copiar enlace</button>
+          ${team.can_manage ? `<button class="btn btn-sm btn-err" onclick="revokeInvite('${esc(inv.id)}')">Revocar</button>` : ''}
         </td>
       </tr>
     `).join('') || '<tr><td colspan="4" style="color:var(--muted);text-align:center">Sin invitaciones pendientes.</td></tr>';
@@ -1695,22 +1699,22 @@ async function refreshAll() {
 
   if (Array.isArray(workspaces)) {
     document.getElementById('wsMenuList').innerHTML = workspaces.map(w => `
-      <button type="button" class="sb-ws-opt" onclick="switchWorkspace('${w.id}')">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${w.name}</span>
-        ${w.is_current ? '<span style="color:var(--o20-teal);font-weight:700">✓</span>' : `<span style="font-size:10.5px;color:#9CA3AF">${w.plan_name}</span>`}
+      <button type="button" class="sb-ws-opt" onclick="switchWorkspace('${esc(w.id)}')">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w.name)}</span>
+        ${w.is_current ? '<span style="color:var(--o20-teal);font-weight:700">✓</span>' : `<span style="font-size:10.5px;color:#9CA3AF">${esc(w.plan_name)}</span>`}
       </button>
     `).join('') || '<div style="padding:6px 8px;font-size:12px;color:#9CA3AF">Sin workspaces creados</div>';
 
     document.getElementById('workspacesTable').innerHTML = workspaces.map(w => `
       <tr>
         <td>
-          <strong>${w.name}</strong> ${w.is_current ? '<span class="badge b-info" style="margin-left:6px">Actual</span>' : ''}
-          <div style="font-size:11.5px;color:var(--muted)"><code>${w.slug}</code></div>
+          <strong>${esc(w.name)}</strong> ${w.is_current ? '<span class="badge b-info" style="margin-left:6px">Actual</span>' : ''}
+          <div style="font-size:11.5px;color:var(--muted)"><code>${esc(w.slug)}</code></div>
         </td>
         <td><span class="badge ${w.source === 'sofia_erp' ? 'b-info' : 'b-ok'}">${w.source === 'sofia_erp' ? 'SOFIA ERP' : 'Externo'}</span></td>
-        <td><strong>${w.plan_name}</strong></td>
+        <td><strong>${esc(w.plan_name)}</strong></td>
         <td>${(w.monthly_quota || 0).toLocaleString()} / mes</td>
-        <td>${w.is_current ? '<span style="font-size:12px;color:var(--muted)">En uso</span>' : `<button class="btn btn-sm btn-sec" onclick="switchWorkspace('${w.id}')">Cambiar →</button>`}</td>
+        <td>${w.is_current ? '<span style="font-size:12px;color:var(--muted)">En uso</span>' : `<button class="btn btn-sm btn-sec" onclick="switchWorkspace('${esc(w.id)}')">Cambiar →</button>`}</td>
       </tr>
     `).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center">Aún no hay workspaces. Crea uno con "+ Nuevo workspace".</td></tr>';
   }
@@ -1731,7 +1735,7 @@ async function refreshAll() {
       wsBadge.textContent = me.workspace.name;
       if (sbAvatar) sbAvatar.textContent = (me.workspace.name[0] || 'W').toUpperCase();
       if (userAvatar) userAvatar.textContent = (firstName[0] || 'U').toUpperCase();
-      document.getElementById('heroGreeting').innerHTML = `${salute}, <span style="color:var(--muted);font-weight:500">${firstName}</span>`;
+      document.getElementById('heroGreeting').innerHTML = `${salute}, <span style="color:var(--muted);font-weight:500">${esc(firstName)}</span>`;
       document.getElementById('heroSub').textContent = `Facturación electrónica SUNAT & Remote MCP · Plan ${me.workspace.plan_name} (${me.workspace.monthly_quota} ops/mes).`;
     }
   }
@@ -1741,42 +1745,42 @@ async function refreshAll() {
   document.getElementById('ordersTable').innerHTML = (orders || []).map(o => `
     <tr>
       <td style="font-size:12px;color:var(--muted)">${(o.created_at || '').slice(0,19).replace('T',' ')}</td>
-      <td><strong>${o.plan_code}</strong></td>
+      <td><strong>${esc(o.plan_code)}</strong></td>
       <td>${o.quota_granted.toLocaleString()} / mes</td>
       <td>S/ ${o.amount_pen.toFixed(2)}</td>
-      <td><span class="badge ${o.status === 'PAID' ? 'b-ok' : (o.status === 'PENDING' ? 'b-warn' : 'b-err')}">${o.status}</span></td>
-      <td><code>${o.mp_payment_id || '-'}</code></td>
+      <td><span class="badge ${o.status === 'PAID' ? 'b-ok' : (o.status === 'PENDING' ? 'b-warn' : 'b-err')}">${esc(o.status)}</span></td>
+      <td><code>${esc(o.mp_payment_id || '-')}</code></td>
     </tr>
   `).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">Sin pagos registrados aún.</td></tr>';
 
   const sel = document.getElementById('globalRucFilter');
   const prev = sel.value;
   sel.innerHTML = '<option value="">Todas las Empresas (Vista Global)</option>' + issuers.map(i =>
-    `<option value="${i.ruc}">${i.ruc} — ${i.business_name} [${i.is_beta ? 'BETA' : 'PROD'}]</option>`
+    `<option value="${esc(i.ruc)}">${esc(i.ruc)} — ${esc(i.business_name)} [${i.is_beta ? 'BETA' : 'PROD'}]</option>`
   ).join('');
   if (issuers.some(i => i.ruc === prev)) sel.value = prev;
 
   document.getElementById('issuersTable').innerHTML = issuers.map(i => `
     <tr>
-      <td><code>${i.ruc}</code></td>
-      <td>${i.business_name} ${i.is_nrus ? '<span class="badge b-info" style="margin-left:4px">NRUS</span>' : ''}</td>
+      <td><code>${esc(i.ruc)}</code></td>
+      <td>${esc(i.business_name)} ${i.is_nrus ? '<span class="badge b-info" style="margin-left:4px">NRUS</span>' : ''}</td>
       <td>${i.is_beta ? '<span class="badge b-warn">BETA</span>' : '<span class="badge b-ok">PRODUCCIÓN</span>'}</td>
       <td>${i.signing_mode === 'tenant_local' ? '<span class="badge b-info">Tenant Odoo (.pfx local)</span>' : '<span class="badge b-ok">Bóveda Gateway</span>'}</td>
-      <td><code>${i.dispatch_policy}</code></td>
-      <td>${i.has_certificate ? (i.cert_is_demo ? '<span class="badge b-warn">DEMO</span>' : `<span class="badge b-ok">OK (${i.cert_days_left}d)</span>`) : '<span class="badge b-info">En Tenant</span>'}</td>
+      <td><code>${esc(i.dispatch_policy)}</code></td>
+      <td>${i.has_certificate ? (i.cert_is_demo ? '<span class="badge b-warn">DEMO</span>' : `<span class="badge b-ok">OK (${esc(i.cert_days_left)}d)</span>`) : '<span class="badge b-info">En Tenant</span>'}</td>
       <td>${i.has_sol ? '<span class="badge b-ok">OK</span>' : '<span class="badge b-err">Falta</span>'}</td>
-      <td>${i.is_beta ? `<button class="btn btn-sm btn-err" onclick="purgeBeta('${i.ruc}')">Limpiar Beta</button>` : '<span style="font-size:11px;color:var(--muted)">Protegido</span>'}</td>
+      <td>${i.is_beta ? `<button class="btn btn-sm btn-err" onclick="purgeBeta('${esc(i.ruc)}')">Limpiar Beta</button>` : '<span style="font-size:11px;color:var(--muted)">Protegido</span>'}</td>
     </tr>
   `).join('') || '<tr><td colspan="8" style="color:var(--muted);text-align:center">Registra o sincroniza tu primera empresa desde SOFIA ERP.</td></tr>';
 
   document.getElementById('clientsTable').innerHTML = clients.map(c => `
     <tr>
-      <td><strong>${c.name}</strong><div style="font-size:11px;color:var(--muted)">${c.description || ''}</div></td>
-      <td><code>${c.key_prefix}...</code></td>
-      <td>${c.allowed_rucs ? c.allowed_rucs.join(', ') : 'Todos'}</td>
-      <td style="font-size:12px">${c.webhook_url || '-'}</td>
+      <td><strong>${esc(c.name)}</strong><div style="font-size:11px;color:var(--muted)">${esc(c.description || '')}</div></td>
+      <td><code>${esc(c.key_prefix)}...</code></td>
+      <td>${esc(c.allowed_rucs ? c.allowed_rucs.join(', ') : 'Todos')}</td>
+      <td style="font-size:12px">${esc(c.webhook_url || '-')}</td>
       <td style="font-size:12px;color:var(--muted)">${c.last_used_at ? c.last_used_at.slice(0,19).replace('T',' ') : 'Nunca'}</td>
-      <td>${c.is_active ? `<button class="btn btn-sm btn-err" onclick="revokeClient('${c.id}')">Revocar</button>` : '<span class="badge b-err">Revocada</span>'}</td>
+      <td>${c.is_active ? `<button class="btn btn-sm btn-err" onclick="revokeClient('${esc(c.id)}')">Revocar</button>` : '<span class="badge b-err">Revocada</span>'}</td>
     </tr>
   `).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">Sin API Keys creadas.</td></tr>';
 
@@ -1846,7 +1850,7 @@ async function createClient() {
   });
   const box = document.getElementById('newKeyBox');
   box.classList.remove('hidden');
-  box.innerHTML = `<strong>API Key creada (cópiala ahora, no se volverá a mostrar):</strong><br><code style="font-size:14px;color:#017E84;background:#FFFFFF">${res.api_key}</code>`;
+  box.innerHTML = `<strong>API Key creada (cópiala ahora, no se volverá a mostrar):</strong><br><code style="font-size:14px;color:#017E84;background:#FFFFFF">${esc(res.api_key)}</code>`;
   refreshAll();
 }
 
@@ -2071,22 +2075,22 @@ function renderPlansGrid() {
     } else if (isCustom) {
       btnHtml = `<a href="mailto:ventas@sofiaerp.com?subject=Plan%20A%20Medida%20API%20SUNAT" class="btn btn-sm btn-sec" style="width:100%;margin:12px 0 8px 0;text-align:center;text-decoration:none;display:block">Contactar ventas</a>`;
     } else {
-      btnHtml = `<button class="btn btn-sm ${p.code === 'PRO' ? 'btn-teal' : ''}" style="width:100%;margin:12px 0 8px 0" onclick="startPlanCheckout('${p.code}')">${isCurrent ? 'Renovar con Mercado Pago' : 'Mejorar'}</button>`;
+      btnHtml = `<button class="btn btn-sm ${p.code === 'PRO' ? 'btn-teal' : ''}" style="width:100%;margin:12px 0 8px 0" onclick="startPlanCheckout('${esc(p.code)}')">${isCurrent ? 'Renovar con Mercado Pago' : 'Mejorar'}</button>`;
     }
 
-    const feats = (p.features || []).map(f => `<div class="plan-feat">${f}</div>`).join('');
+    const feats = (p.features || []).map(f => `<div class="plan-feat">${esc(f)}</div>`).join('');
     return `
       <div class="plan-card ${isCurrent ? 'plan-current' : ''}">
         <div class="plan-head ${headCls}">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <span style="font-size:14px;font-weight:700">${p.name}</span>
+            <span style="font-size:14px;font-weight:700">${esc(p.name)}</span>
             ${isCurrent ? '<span class="badge b-ok">Actual</span>' : (p.code === 'PRO' ? '<span class="badge b-nav">Recomendado</span>' : '')}
           </div>
           ${priceHtml}
         </div>
         <div class="plan-body">
           ${btnHtml}
-          <div style="font-size:12.5px;font-weight:700;color:var(--text);padding:6px 0 8px 0;border-bottom:1px solid #F3F4F6">${p.headline || ''}</div>
+          <div style="font-size:12.5px;font-weight:700;color:var(--text);padding:6px 0 8px 0;border-bottom:1px solid #F3F4F6">${esc(p.headline || '')}</div>
           ${feats}
         </div>
       </div>

@@ -198,6 +198,8 @@ class Document(Base):
     issuer_id: Mapped[str] = mapped_column(String(36), ForeignKey("issuers.id"), index=True, nullable=False)
     client_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("api_clients.id"), nullable=True)
 
+    # Entorno SUNAT en el que se emitió. NULL = anterior a este dato (al borrar se trata como producción)
+    is_beta: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     issuer_ruc: Mapped[str] = mapped_column(String(11), index=True, nullable=False)
     doc_type: Mapped[str] = mapped_column(String(2), index=True, nullable=False)  # 01, 03, 07, 08, 09, 31, RA, RC
     serie: Mapped[str] = mapped_column(String(10), nullable=False)
@@ -319,6 +321,8 @@ class OAuthAuthCode(Base):
     code_challenge_method: Mapped[str] = mapped_column(String(16), default="S256", nullable=False)
     subject: Mapped[str] = mapped_column(String(160), nullable=False)
     allowed_rucs: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # Credencial revocable de la que depende el acceso concedido
+    api_client_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

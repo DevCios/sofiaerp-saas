@@ -167,6 +167,7 @@ def create_mcp_oauth_jwt(
     client_id: str,
     allowed_rucs: Optional[list[str]] = None,
     ttl_days: int = 30,
+    api_client_id: Optional[str] = None,
 ) -> str:
     """Emite un access_token OAuth 2.1 JWT acotado a MCP y opcionalmente a una lista de RUCs."""
     now = datetime.now(timezone.utc)
@@ -175,6 +176,7 @@ def create_mcp_oauth_jwt(
         "cid": client_id,
         "scope": "mcp:sunat",
         "allowed_rucs": allowed_rucs,
+        "akid": api_client_id,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(days=ttl_days)).timestamp()),
     }

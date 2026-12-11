@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     RUC_CACHE_TTL_DAYS: int = 7
     DNI_CACHE_TTL_DAYS: int = 30
 
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT == "production"
+
     def get_insecure_secret_warnings(self) -> list[str]:
         """Detecta secretos por defecto o débiles en entorno de producción."""
         warnings: list[str] = []

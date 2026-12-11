@@ -15,13 +15,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.core.login_guard import LoginGuard, client_ip
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_actor_workspace_id, get_gateway_admin
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import create_mcp_oauth_jwt, hash_api_key, verify_password, verify_pkce_s256
+from app.core.security import create_mcp_oauth_jwt, generate_api_key, hash_api_key, verify_password, verify_pkce_s256
 from app.models import ApiClient, GatewayUser, Issuer, OAuthAuthCode, OAuthClient, Workspace
 
 router = APIRouter(tags=["OAuth 2.1 MCP"])
@@ -262,6 +262,8 @@ async def oauth_authorize_submit(
 
     subject: Optional[str] = None
     allowed_rucs: Optional[list[str]] = None
+    source_client: Optional[ApiClient] = None
+    workspace_id: Optional[str] = None
 
     if api_key.strip():
         kh = hash_api_key(api_key.strip())
@@ -269,6 +271,7 @@ async def oauth_authorize_submit(
         ac = res.scalar_one_or_none()
         if ac:
             subject = ac.name
+            source_client = ac
             if ac.allowed_rucs is not None:
                 allowed_rucs = list(ac.allowed_rucs)
             elif ac.workspace_id:
@@ -296,6 +299,7 @@ async def oauth_authorize_submit(
                 ws = await db.get(Workspace, gw_user.workspace_id)
                 if ws and ws.is_active:
                     subject = gw_user.email
+                    workspace_id = ws.id
                     ws_rows = await db.execute(
                         select(Issuer.ruc).where(Issuer.workspace_id == ws.id, Issuer.is_active.is_(True))
                     )
@@ -341,9 +345,25 @@ async def oauth_authorize_submit(
             raise HTTPException(status_code=403, detail="La credencial no tiene permiso sobre el RUC elegido.")
         allowed_rucs = [clean_ruc]
 
+    if source_client is None:
+        # Con correo y contraseña se crea una credencial propia del conector, visible y revocable en el panel.
+        # Su clave es aleatoria y nunca se entrega: solo sirve para poder cortar el acceso.
+        _raw, _prefix, key_hash = generate_api_key("sk_conn_")
+        source_client = ApiClient(
+            workspace_id=workspace_id,
+            name=f"Conector IA: {client.client_name}"[:120],
+            description=f"oauth:{subject}",
+            key_prefix="oauth_mcp",
+            key_hash=key_hash,
+            allowed_rucs=allowed_rucs,
+        )
+        db.add(source_client)
+        await db.flush()
+
     code = secrets.token_urlsafe(32)
     db.add(
         OAuthAuthCode(
+            api_client_id=source_client.id,
             code=code,
             client_id=client_id,
             redirect_uri=redirect_uri,
@@ -409,6 +429,7 @@ async def oauth_token_exchange(
         client_id=auth_code.client_id,
         allowed_rucs=auth_code.allowed_rucs,
         ttl_days=30,
+        api_client_id=auth_code.api_client_id,
     )
     return {
         "access_token": access_token,
@@ -455,7 +476,7 @@ async def list_ai_connections(
                 "id": c.id,
                 "kind": "api_key",
                 "app_name": c.name,
-                "auth_type": "API Key (Bearer)",
+                "auth_type": "OAuth 2.1 (conector IA)" if c.key_prefix == "oauth_mcp" else "API Key (Bearer)",
                 "detail": c.key_prefix + "...",
                 "connected_at": c.created_at.isoformat(),
             }
@@ -474,6 +495,11 @@ async def delete_oauth_connection(
     oc = await db.get(OAuthClient, client_id)
     if not oc:
         raise HTTPException(status_code=404, detail="Conexión OAuth no encontrada.")
+    # Cortar también los accesos ya concedidos a través de este conector
+    granted = select(OAuthAuthCode.api_client_id).where(OAuthAuthCode.client_id == client_id)
+    await db.execute(
+        update(ApiClient).where(ApiClient.id.in_(granted), ApiClient.key_prefix == "oauth_mcp").values(is_active=False)
+    )
     await db.delete(oc)
     await db.commit()
     return {"disconnected": True}

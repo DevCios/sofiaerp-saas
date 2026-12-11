@@ -35,6 +35,14 @@ async def lifespan(_app: FastAPI):
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         # Migraciones idempotentes sin downtime para bases existentes
+        await conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_beta BOOLEAN"))
+        # Documentos anteriores: son beta solo si todos sus envíos fueron al servidor beta de SUNAT
+        await conn.execute(text(
+            "UPDATE documents d SET is_beta = TRUE WHERE d.is_beta IS NULL "
+            "AND EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.document_id = d.id AND a.endpoint_url LIKE '%e-beta%') "
+            "AND NOT EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.document_id = d.id AND a.endpoint_url NOT LIKE '%e-beta%')"
+        ))
+        await conn.execute(text("ALTER TABLE oauth_auth_codes ADD COLUMN IF NOT EXISTS api_client_id VARCHAR(36)"))
         await conn.execute(text("ALTER TABLE issuers ADD COLUMN IF NOT EXISTS is_nrus BOOLEAN NOT NULL DEFAULT FALSE"))
         await conn.execute(text("ALTER TABLE issuers ADD COLUMN IF NOT EXISTS plan_name VARCHAR(40) NOT NULL DEFAULT 'STARTER'"))
         await conn.execute(text("ALTER TABLE issuers ADD COLUMN IF NOT EXISTS monthly_quota INTEGER NOT NULL DEFAULT 500"))
