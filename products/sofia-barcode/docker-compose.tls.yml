@@ -1,0 +1,12 @@
+# Servidor propio: este NGINX publica 80 y 443 y termina HTTPS.
+services:
+  nginx:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./nginx/https.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/proxy.inc:/etc/nginx/proxy.inc:ro
+      - ./nginx/headers.inc:/etc/nginx/headers.inc:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro

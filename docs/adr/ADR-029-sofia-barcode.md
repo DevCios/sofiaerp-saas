@@ -21,3 +21,5 @@ Aceptado.
 ## Reglas de consumo
 Cada código único nuevo de un usuario consume una unidad. Repetirlo o volver a
 descargarlo no consume. Todo se valida en el backend.
+Cada código único nuevo de un usuario consume una unidad. La vista previa es una imagen
+marcada que un lector no puede leer, para que no reemplace a la descarga.

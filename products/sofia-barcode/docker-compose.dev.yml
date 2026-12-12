@@ -1,0 +1,7 @@
+# Desarrollo local: http://localhost:8090 con pagos de prueba.
+services:
+  backend:
+    environment:
+      ENVIRONMENT: development
+      PUBLIC_URL: http://localhost:8090
+      PAYMENTS_SANDBOX: "true"

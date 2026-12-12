@@ -1,0 +1,32 @@
+# Bloque para el NGINX de SOFIA ERP (infrastructure/docker/nginx/conf.d/).
+# Copiar como barcode.sofiaerp.com.conf solo cuando exista un certificado que cubra el dominio.
+
+server {
+    listen 80;
+    server_name barcode.sofiaerp.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name barcode.sofiaerp.com;
+
+    ssl_certificate /etc/letsencrypt/live/sofiaerp.com-0001/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/sofiaerp.com-0001/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 6m;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    location / {
+        # En variable: si BARCODE está apagado, el NGINX de SOFIA arranca igual
+        set $barcode http://barcode-nginx:80;
+        proxy_pass $barcode;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 180s;
+    }
+}

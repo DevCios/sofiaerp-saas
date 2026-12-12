@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+
+/* Paleta oficial Odoo 20 (docs/design-system-odoo20.md) */
+@theme {
+  --color-nav: #66598f;
+  --color-primary: #714b67;
+  --color-primary-dark: #5c3d54;
+  --color-teal: #017e84;
+  --color-bg: #f6f7f9;
+  --color-ink: #1f2937;
+  --color-muted: #545d6b;
+  --color-rule: #dde1e7;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+body { background: var(--color-bg); color: var(--color-ink); }
+:focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; }
+h1, h2, h3 { font-stretch: 85%; letter-spacing: -0.01em; }
+
+@layer components {
+  .btn { @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-primary bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-ghost { @apply border-rule bg-white text-ink hover:border-primary hover:bg-white; }
+  .btn-sm { @apply min-h-8 px-2.5 py-1 text-xs; }
+  .field { @apply block text-sm font-medium text-ink; }
+  .input { @apply mt-1 block min-h-10 w-full rounded-md border border-rule bg-white px-3 py-2 text-sm font-normal text-ink; }
+  .sheet { @apply rounded-lg border border-rule bg-white p-5; }
+  .link { @apply font-medium text-teal underline underline-offset-2; }
+  .data { @apply w-full text-left text-sm; }
+  .data th { @apply border-b border-rule px-3 py-2 font-semibold text-muted; }
+  .data td { @apply border-b border-rule px-3 py-2 align-middle; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

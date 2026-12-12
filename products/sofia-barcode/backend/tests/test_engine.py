@@ -1,5 +1,8 @@
 import io
+import shutil
+import subprocess
 import os
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -7,6 +10,7 @@ from PIL import Image
 from app.barcode_engine.formats import FORMATS, BarcodeError, gtin_check_digit, normalize
 from app.barcode_engine.formula import generate, segments
 from app.barcode_engine.render import RenderOptions, to_png, to_svg
+from app.services.exports import Sheet, labels_pdf
 
 SAMPLES = {"ean13": "750103131130", "ean8": "9638507", "upca": "03600029145", "itf14": "1001234500001",
            "code128": "SOFIA-2026/a", "code39": "SOFIA 39", "codabar": "A12345B"}
@@ -77,3 +81,17 @@ def test_svg_and_contrast():
     assert svg.startswith("<svg") and "4006381333931" in svg
     with pytest.raises(ValueError):
         RenderOptions(color="#EEEEEE")
+
+
+@pytest.mark.skipif(not shutil.which("pdftoppm"), reason="pdftoppm no instalado")
+@pytest.mark.parametrize("key", list(FORMATS))
+def test_printed_labels_can_be_read(key, tmp_path):
+    """Se rasteriza la hoja A4 a 300 dpi, como la imprimiría una impresora, y se lee con zbar."""
+    pyzbar = pytest.importorskip("pyzbar.pyzbar")
+    code = normalize(key, SAMPLES[key])
+    item = SimpleNamespace(format=key, code=code, label="Producto de prueba")
+    (tmp_path / "hoja.pdf").write_bytes(labels_pdf([item], Sheet(), RenderOptions()))
+    subprocess.run(["pdftoppm", "-r", "300", "-png", "-singlefile", "hoja.pdf", "hoja"], cwd=tmp_path, check=True)
+    found = [d.data.decode() for d in pyzbar.decode(Image.open(tmp_path / "hoja.png"))]
+    assert found, f"{key}: no se pudo leer la etiqueta impresa"
+    assert found[0].lstrip("0") == code.lstrip("0")

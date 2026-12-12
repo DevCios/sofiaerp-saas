@@ -1,0 +1,12 @@
+# Detrás del NGINX de SOFIA ERP (mismo servidor): el borde llega a "barcode-nginx" por su red pública.
+services:
+  nginx:
+    networks:
+      app:
+      edge:
+        aliases: [barcode-nginx]
+
+networks:
+  edge:
+    external: true
+    name: ${SOFIA_EDGE_NETWORK:?Define SOFIA_EDGE_NETWORK en .env}
