@@ -11,9 +11,9 @@ PANEL_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>API SUNAT — Pasarela Resiliente SUNAT</title>
+  <title>Ingresar a API SUNAT</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
   <style>
     :root {
       /* Sistema de Diseño Oficial SOFIA / Odoo 20 */
@@ -37,7 +37,7 @@ PANEL_HTML = r"""<!DOCTYPE html>
       --info: #5B4B8A;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+    body { margin: 0; font-family: 'IBM Plex Sans', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
     a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--o20-teal); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
     .hidden { display: none !important; }
@@ -54,7 +54,6 @@ PANEL_HTML = r"""<!DOCTYPE html>
     .sidebar.collapsed { margin-left: -244px; }
     .sb-top { padding: 12px 12px 8px 12px; }
     .sb-brand { display: flex; align-items: center; gap: 9px; padding: 2px 6px 10px 6px; font-weight: 700; font-size: 15px; color: var(--text); letter-spacing: -0.01em; }
-    .sb-brand-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--o20-primary); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; }
     .sb-ws-wrap { position: relative; margin-bottom: 8px; }
     .sb-ws-box {
       width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -109,20 +108,8 @@ PANEL_HTML = r"""<!DOCTYPE html>
     .plan-card.plan-current { border: 2px solid var(--o20-primary); }
     .plan-head { border-radius: 12px; padding: 18px 16px 20px 16px; min-height: 126px; display: flex; flex-direction: column; justify-content: space-between; }
     .plan-head-light { background: #F9FAFB; border: 1px solid #EEF0F4; color: var(--text); }
-    .plan-head-dark {
-      background-color: #16111F;
-      background-image:
-        linear-gradient(90deg, #16111F 0%, rgba(102,89,143,.45) 58%, rgba(113,75,103,.75) 100%),
-        repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0px, rgba(255,255,255,.06) 2px, rgba(1,126,132,.08) 2px, rgba(0,0,0,.28) 16px);
-      color: #FFFFFF;
-    }
-    .plan-head-teal {
-      background-color: #121C22;
-      background-image:
-        linear-gradient(90deg, #121C22 0%, rgba(1,126,132,.50) 60%, rgba(113,75,103,.72) 100%),
-        repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0px, rgba(255,255,255,.06) 2px, rgba(1,126,132,.10) 2px, rgba(0,0,0,.28) 16px);
-      color: #FFFFFF;
-    }
+    .plan-head-dark { background: #4A4168; color: #FFFFFF; }
+    .plan-head-teal { background: var(--o20-primary); color: #FFFFFF; }
     .plan-price { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
     .plan-price small { font-size: 12.5px; font-weight: 500; opacity: .78; }
     .plan-body { padding: 14px 8px 6px 8px; flex: 1; display: flex; flex-direction: column; }
@@ -145,9 +132,9 @@ PANEL_HTML = r"""<!DOCTYPE html>
     .sb-bottom { padding: 10px 12px; border-top: 1px solid var(--border); background: #FAFAFC; }
     .sb-upgrade-btn {
       width: 100%; border: none; border-radius: 9px; padding: 9px 12px; cursor: pointer;
-      background: linear-gradient(135deg, #241930 0%, #66598F 58%, #714B67 100%);
+      background: var(--o20-primary);
       color: #FFFFFF; font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px;
-      margin-bottom: 6px; box-shadow: 0 3px 10px rgba(102,89,143,.22); transition: filter .15s;
+      margin-bottom: 6px; transition: filter .15s;
     }
     .sb-upgrade-btn:hover { filter: brightness(1.08); }
     .sub-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -182,24 +169,15 @@ PANEL_HTML = r"""<!DOCTYPE html>
     }
 
     /* Banner Hero Oscuro Acanalado en Paleta Odoo 20 (Morado #66598F / #714B67 + Teal #017E84) */
-    .ai-hero-ribbed {
-      position: relative; overflow: hidden; border-radius: 16px; padding: 28px 30px; margin-bottom: 24px;
-      background-color: #16111F;
-      background-image:
-        linear-gradient(90deg, #16111F 0%, #1C1528 38%, rgba(102,89,143,0.42) 72%, rgba(113,75,103,0.68) 100%),
-        repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 2px, rgba(1,126,132,0.08) 2px, rgba(0,0,0,0.28) 18px);
-      color: #FFFFFF; box-shadow: 0 10px 28px rgba(36,25,48,.16);
-    }
-    .ai-hero-badges { display: flex; gap: 8px; margin-bottom: 18px; }
-    .ai-hero-badge { width: 34px; height: 34px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; }
+    .ai-hero-ribbed { border: 1px solid var(--border); border-left: 4px solid var(--o20-primary); border-radius: 8px; padding: 18px 22px; margin-bottom: 24px; background: #FFFFFF; }
     .ai-hero-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
-    .ai-hero-ribbed h2 { margin: 0 0 8px 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: #FFFFFF; line-height: 1.2; }
-    .ai-hero-ribbed p { margin: 0; font-size: 13.5px; color: rgba(255,255,255,.78); max-width: 520px; line-height: 1.5; }
+    .ai-hero-ribbed h2 { margin: 0 0 8px 0; font-size: 18px; font-weight: 600; color: var(--text); line-height: 1.3; }
+    .ai-hero-ribbed p { margin: 0; font-size: 13.5px; color: var(--muted); max-width: 520px; line-height: 1.5; }
     .ai-hero-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .ai-hero-link { color: rgba(255,255,255,.92); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .ai-hero-link { color: var(--o20-teal); font-size: 13px; font-weight: 600; text-decoration: none; }
     .ai-hero-link:hover { text-decoration: underline; }
-    .ai-hero-btn { background: #FFFFFF; color: #1F2937; border: none; border-radius: 9px; padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer; }
-    .ai-hero-btn:hover { background: #F3F4F6; }
+    .ai-hero-btn { background: var(--o20-primary); color: #FFFFFF; border: none; border-radius: 9px; padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .ai-hero-btn:hover { background: var(--o20-primary-h); }
 
     /* Command Palette Modal (Ctrl K) */
     .cmd-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
@@ -224,7 +202,7 @@ PANEL_HTML = r"""<!DOCTYPE html>
     .kpi-teal { background: #EBF8F6; border-color: #C4E8E2; }
     .kpi-peach { background: #FEF3E8; border-color: #F7D8BA; }
     .kpi-rose { background: #FDF0F0; border-color: #F6CECE; }
-    .kpi .lbl { color: #4B5563; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .kpi .lbl { color: #4B5563; font-size: 11px; font-weight: 700; }
     .kpi .val { font-size: 28px; font-weight: 700; margin-top: 6px; color: var(--text); }
     .kpi .sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; font-weight: 500; }
 
@@ -241,7 +219,7 @@ PANEL_HTML = r"""<!DOCTYPE html>
     thead tr { background: var(--card2); }
     th, td { padding: 10px 10px; border-bottom: 1px solid #EEF0F4; text-align: left; }
     tbody tr:hover { background: #F9FAFB; }
-    th { color: #4B5563; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; }
+    th { color: #4B5563; font-weight: 600; font-size: 11.5px; }
     code { background: #F3F4F6; color: #374151; padding: 2px 5px; border-radius: 4px; font-size: 12px; }
     input, select, textarea { background: #FFFFFF; border: 1px solid #D1D5DB; color: var(--text); padding: 8px 10px; border-radius: 6px; width: 100%; font-size: 13px; transition: border-color .15s, box-shadow .15s; }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o20-primary); box-shadow: 0 0 0 3px rgba(113,75,103,.12); }
@@ -262,9 +240,8 @@ PANEL_HTML = r"""<!DOCTYPE html>
     .btn-err:hover { background: #B91C1C; }
 
     /* Login Card */
-    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(180deg, #F4F1FB 0%, #F6F7F9 100%); }
-    .login-box { max-width: 400px; width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 30px; box-shadow: 0 10px 25px rgba(102,89,143,.10); }
-    .login-logo { width: 46px; height: 46px; border-radius: 10px; background: var(--o20-primary); color: #FFFFFF; font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px auto; }
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--bg); }
+    .login-box { max-width: 400px; width: 100%; background: var(--card); border: 1px solid #CBD0DA; border-top: 4px solid var(--o20-navbar); border-radius: 8px; padding: 30px; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .sunat-pill { display: flex; gap: 8px; align-items: center; font-size: 12px; flex-wrap: wrap; }
     pre { background: #1F2937; border: 1px solid var(--border); padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 12px; color: #E5E7EB; }
@@ -274,12 +251,11 @@ PANEL_HTML = r"""<!DOCTYPE html>
 
 <div id="loginView" class="login-wrap">
   <div class="login-box">
-    <div class="login-logo">A</div>
-    <h2 style="margin:0 0 4px 0;text-align:center;color:var(--text)">API SUNAT</h2>
-    <p style="color:var(--muted);font-size:12.5px;text-align:center;margin:0 0 18px 0">API &amp; Pasarela Resiliente SUNAT · Remote MCP</p>
+    <h1 style="margin:0 0 4px 0;font-size:24px">API SUNAT</h1>
+    <p style="color:var(--muted);font-size:14px;margin:0 0 18px 0">Ingresa a tu consola de facturación.</p>
     <div style="display:flex;gap:6px;background:#F3F4F6;padding:4px;border-radius:8px;margin-bottom:16px">
-      <button id="btnModeLogin" class="btn btn-sm" style="flex:1" onclick="setAuthMode('login')">Iniciar Sesión</button>
-      <button id="btnModeRegister" class="btn btn-sm btn-sec" style="flex:1;border:none;background:transparent" onclick="setAuthMode('register')">Crear Cuenta</button>
+      <button id="btnModeLogin" class="btn btn-sm" style="flex:1" onclick="setAuthMode('login')">Iniciar sesión</button>
+      <button id="btnModeRegister" class="btn btn-sm btn-sec" style="flex:1;border:none;background:transparent" onclick="setAuthMode('register')">Crear cuenta</button>
       <button id="btnModeSofia" class="btn btn-sm btn-sec" style="flex:1;border:none;background:transparent" onclick="setAuthMode('sofia')">SOFIA ERP</button>
     </div>
 
@@ -292,7 +268,7 @@ PANEL_HTML = r"""<!DOCTYPE html>
         <label>Contraseña</label>
         <input id="loginPass" type="password" placeholder="Contraseña" />
       </div>
-      <button class="btn" style="width:100%;padding:10px" onclick="doLogin()">Ingresar a la Consola</button>
+      <button class="btn" style="width:100%;padding:10px" onclick="doLogin()">Ingresar a la consola</button>
     </div>
 
     <div id="formSofia" class="hidden">
@@ -335,13 +311,13 @@ PANEL_HTML = r"""<!DOCTYPE html>
         <label>Contraseña (mín. 8 caracteres)</label>
         <input id="regPass" type="password" placeholder="••••••••" />
       </div>
-      <button class="btn btn-teal" style="width:100%;padding:10px" onclick="doRegister()">Crear Workspace Gratis (50 ops/mes)</button>
+      <button class="btn btn-teal" style="width:100%;padding:10px" onclick="doRegister()">Crear workspace gratis (50 operaciones al mes)</button>
     </div>
 
     <p id="loginErr" style="color:var(--err);font-size:12px;margin-top:10px;text-align:center"></p>
     <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);text-align:center;display:flex;justify-content:center;gap:14px;flex-wrap:wrap">
-      <a href="/docs-portal" style="font-size:12.5px;font-weight:600;color:var(--o20-primary);text-decoration:none">Documentación API &amp; MCP</a>
-      <a href="/consulta" style="font-size:12.5px;font-weight:600;color:var(--o20-teal);text-decoration:none">Consulta Pública →</a>
+      <a href="/docs-portal" style="font-size:12.5px;font-weight:600;color:var(--o20-primary);text-decoration:none">Documentación</a>
+      <a href="/consulta" style="font-size:12.5px;font-weight:600;color:var(--o20-teal);text-decoration:none">Consultar comprobante</a>
     </div>
   </div>
 </div>
@@ -351,7 +327,6 @@ PANEL_HTML = r"""<!DOCTYPE html>
   <aside id="consoleSidebar" class="sidebar">
     <div class="sb-top">
       <div class="sb-brand">
-        <span class="sb-brand-mark">A</span>
         <span>API SUNAT</span>
       </div>
 
@@ -465,17 +440,13 @@ PANEL_HTML = r"""<!DOCTYPE html>
 
         <!-- Banner Hero Acanalado en Colores Odoo 20 -->
         <div class="ai-hero-ribbed">
-          <div class="ai-hero-badges">
-            <span class="ai-hero-badge" style="background:#714B67;color:#FFFFFF" title="Claude MCP">✦</span>
-            <span class="ai-hero-badge" style="background:#FFFFFF;color:#017E84" title="ChatGPT / OpenAPI">◎</span>
-          </div>
           <div class="ai-hero-row">
             <div>
               <h2>Conecta Claude o ChatGPT<br/>a API SUNAT</h2>
               <p>Emite facturas, boletas y notas, calcula IGV y consulta su estado en SUNAT directamente desde tu asistente de IA favorito.</p>
             </div>
             <div class="ai-hero-cta">
-              <a href="/docs-portal" target="_blank" class="ai-hero-link">Ver documentación ↗</a>
+              <a href="/docs-portal" target="_blank" class="ai-hero-link">Ver documentación</a>
               <button class="ai-hero-btn" onclick="openTab('connectors')">Conectar</button>
             </div>
           </div>

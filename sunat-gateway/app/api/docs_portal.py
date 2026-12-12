@@ -6,6 +6,8 @@ Sigue el Design System oficial SOFIA / Odoo 20 y carga dinámicamente /openapi-a
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
+from app.api.web_theme import BASE_CSS, FONTS, SITE_FOOTER, site_header
+
 router = APIRouter()
 
 DOCS_PORTAL_HTML = r"""<!DOCTYPE html>
@@ -14,72 +16,50 @@ DOCS_PORTAL_HTML = r"""<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Documentación — API SUNAT API &amp; MCP</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<!--FONTS-->
   <style>
-    :root {
-      --o20-navbar: #66598F;
-      --o20-primary: #714B67;
-      --o20-teal: #017E84;
-      --bg: #F6F7F9;
-      --card: #FFFFFF;
-      --border: #E2E5EC;
-      --text: #1F2937;
-      --muted: #6B7280;
-    }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:'Inter', system-ui, sans-serif; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; }
-    header { background:var(--o20-navbar); color:#FFFFFF; position:sticky; top:0; z-index:40; box-shadow:0 1px 3px rgba(17,24,39,.14); }
-    .nav { max-width:1320px; margin:0 auto; padding:0 24px; min-height:56px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
-    .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:15px; color:#FFFFFF; text-decoration:none; }
-    .brand-mark { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,.20); display:inline-flex; align-items:center; justify-content:center; font-weight:800; }
-    .nav-tabs { display:flex; gap:6px; }
-    .nav-tab { background:transparent; border:none; color:rgba(255,255,255,.82); padding:7px 14px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; }
-    .nav-tab.active, .nav-tab:hover { background:rgba(255,255,255,.18); color:#FFFFFF; }
-    .btn-link { background:#FFFFFF; color:var(--o20-primary); padding:6px 12px; border-radius:6px; font-size:12.5px; font-weight:700; text-decoration:none; }
-
-    .layout { max-width:1320px; margin:0 auto; display:grid; grid-template-columns:240px 1fr; gap:24px; padding:24px; }
-    @media (max-width: 900px) { .layout { grid-template-columns:1fr; } .sidebar { display:none; } }
-    .sidebar { position:sticky; top:76px; align-self:start; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
-    .side-group { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:14px 0 6px 8px; }
-    .side-group:first-child { margin-top:0; }
-    .side-link { display:block; padding:7px 10px; border-radius:7px; color:#374151; text-decoration:none; font-size:13px; font-weight:500; }
-    .side-link:hover { background:#F4F1FB; color:var(--o20-primary); }
-
-    .content { min-width:0; }
-    .doc-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:26px 28px; margin-bottom:20px; box-shadow:0 1px 2px rgba(16,24,40,.03); }
-    h1 { margin:0 0 8px 0; font-size:24px; letter-spacing:-0.02em; }
-    h2 { margin:22px 0 8px 0; font-size:17px; color:var(--o20-primary); }
-    p, li { font-size:14px; line-height:1.65; color:#374151; }
-    code { background:#F3F4F6; color:#374151; padding:2px 6px; border-radius:5px; font-size:12.5px; }
-    pre { background:#1F2937; color:#E5E7EB; padding:15px 16px; border-radius:10px; overflow-x:auto; font-size:12.5px; line-height:1.55; position:relative; }
-    .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; }
-    .b-get { background:#D9F2EE; color:#0F766E; }
-    .b-post { background:#EAE6F8; color:#5B4B8A; }
-    .ep-box { border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:12px; background:#FAFBFC; }
-    .hidden { display:none !important; }
+/*BASE*/
+    .subnav{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+    .subnav .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 20px}
+    .nav-tabs{display:flex;flex-wrap:wrap;gap:22px}
+    .nav-tab{background:none;border:0;border-bottom:3px solid transparent;padding:13px 0 10px;color:var(--muted);font:500 14.5px var(--sans);cursor:pointer}
+    .nav-tab:hover{color:var(--text)}
+    .nav-tab.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+    .subnav a{font-size:14px}
+    .layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px;padding-top:32px}
+    .sidebar{position:sticky;top:72px;align-self:start}
+    .side-group{font-size:13.5px;font-weight:600;margin:20px 0 6px}
+    .side-group:first-child{margin-top:0}
+    .side-link{display:block;padding:5px 0;color:var(--muted);text-decoration:none;font-size:14px}
+    .side-link:hover{color:var(--primary);text-decoration:underline}
+    .content{max-width:760px}
+    h1{font-size:30px;margin-bottom:12px}
+    h2{font-size:19px;margin:30px 0 8px}
+    p,li{font-size:15.5px;line-height:1.7}
+    ul{padding-left:20px}
+    li{margin-bottom:6px}
+    code{background:#ECEDF2;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+    pre{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:16px;margin-top:8px;overflow-x:auto;font:13px/1.65 var(--mono)}
+    .badge{display:inline-block;padding:2px 8px;border-radius:4px;font:500 12px var(--mono)}
+    .b-get{background:var(--teal-soft);color:#0F766E} .b-post{background:var(--soft);color:#4C3D7A}
+    .ep-box{border-top:1px solid var(--rule);padding:14px 0}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{display:none}}
   </style>
 </head>
 <body>
-  <header>
-    <div class="nav">
-      <a class="brand" href="/docs-portal">
-        <span class="brand-mark">A</span>
-        <span>API SUNAT <span style="opacity:.75;font-weight:400">· Docs</span></span>
-      </a>
+<!--HEADER-->
+  <div class="subnav">
+    <div class="wrap">
       <div class="nav-tabs">
         <button class="nav-tab active" onclick="switchDocTab('guide', this)">Guía</button>
-        <button class="nav-tab" onclick="switchDocTab('examples', this)">Ejemplos &amp; MCP</button>
+        <button class="nav-tab" onclick="switchDocTab('examples', this)">Ejemplos y MCP</button>
         <button class="nav-tab" onclick="switchDocTab('openapi', this)">Referencia API</button>
       </div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <a class="btn-link" href="/openapi-ai.json" target="_blank" style="background:rgba(255,255,255,.15);color:#FFFFFF">OpenAPI JSON</a>
-        <a class="btn-link" href="/">Consola Gateway →</a>
-      </div>
+      <a href="/openapi-ai.json" target="_blank">Descargar OpenAPI (JSON)</a>
     </div>
-  </header>
+  </div>
 
-  <div class="layout">
+  <main><div class="wrap layout">
     <aside class="sidebar">
       <div class="side-group">Primeros pasos</div>
       <a class="side-link" href="#intro" onclick="switchDocTab('guide')">Qué es API SUNAT</a>
@@ -93,11 +73,10 @@ DOCS_PORTAL_HTML = r"""<!DOCTYPE html>
       <a class="side-link" href="#ref-api" onclick="switchDocTab('openapi')">Endpoints OpenAPI 3.1</a>
     </aside>
 
-    <main class="content">
+    <div class="content">
       <!-- TAB GUIA -->
       <section id="sec-guide">
-        <div class="doc-card" id="intro">
-          <span class="badge b-post" style="margin-bottom:10px">UBL 2.1 · XMLDSig · Anti-1033 · Remote MCP</span>
+        <div class="doc" id="intro">
           <h1>Documentación de API SUNAT</h1>
           <p>
             <strong>API SUNAT</strong> es una pasarela resiliente de facturación electrónica para Perú (SUNAT).
@@ -121,7 +100,7 @@ DOCS_PORTAL_HTML = r"""<!DOCTYPE html>
 
       <!-- TAB EJEMPLOS & MCP -->
       <section id="sec-examples" class="hidden">
-        <div class="doc-card" id="mcp-claude">
+        <div class="doc" id="mcp-claude">
           <h1>Conectar Claude, ChatGPT y Cursor (MCP)</h1>
           <p>API SUNAT expone un servidor <strong>Remote MCP (Streamable HTTP)</strong> en <code>https://apisunat.pro/mcp</code> con 6 herramientas fiscales.</p>
           <h2>1. Claude Code (1 comando)</h2>
@@ -150,14 +129,15 @@ OpenAPI AI URL:   https://apisunat.pro/openapi-ai.json</pre>
 
       <!-- TAB REFERENCIA OPENAPI -->
       <section id="sec-openapi" class="hidden">
-        <div class="doc-card" id="ref-api">
+        <div class="doc" id="ref-api">
           <h1>Referencia OpenAPI 3.1</h1>
           <p>Cargada en tiempo real desde <code>/openapi-ai.json</code>.</p>
           <div id="openapiList">Cargando especificación...</div>
         </div>
       </section>
-    </main>
-  </div>
+    </div>
+  </div></main>
+<!--FOOTER-->
 
 <script>
 function switchDocTab(name, btn) {
@@ -201,6 +181,14 @@ async function loadOpenApi() {
 </body>
 </html>
 """
+
+
+DOCS_PORTAL_HTML = (
+    DOCS_PORTAL_HTML.replace("<!--FONTS-->", FONTS)
+    .replace("/*BASE*/", BASE_CSS)
+    .replace("<!--HEADER-->", site_header("docs"))
+    .replace("<!--FOOTER-->", SITE_FOOTER)
+)
 
 
 @router.get("/docs-portal", response_class=HTMLResponse, include_in_schema=False)

@@ -159,12 +159,11 @@ def _render_consent_html(
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Autorizar Conector IA — API SUNAT</title>
   <style>
-    body {{ margin:0; font-family: Inter, system-ui, -apple-system, sans-serif; background: linear-gradient(180deg, #F4F1FB 0%, #F6F7F9 100%); color:#1F2937; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }}
-    .box {{ max-width:440px; width:100%; background:#FFFFFF; border:1px solid #E2E5EC; border-radius:14px; padding:28px; box-shadow:0 12px 30px rgba(102,89,143,.12); }}
-    .logo {{ width:46px; height:46px; border-radius:10px; background:#714B67; color:#FFFFFF; font-weight:800; font-size:20px; display:flex; align-items:center; justify-content:center; margin:0 auto 12px auto; }}
-    h2 {{ margin:0 0 4px 0; text-align:center; font-size:19px; }}
-    .sub {{ text-align:center; font-size:12.5px; color:#6B7280; margin:0 0 18px 0; }}
-    .pill {{ background:#EAE6F8; color:#5B4B8A; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:600; text-align:center; margin-bottom:16px; }}
+    body {{ margin:0; font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; background:#F6F7F9; color:#1F2937; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }}
+    .box {{ max-width:440px; width:100%; background:#FFFFFF; border:1px solid #E2E5EC; border-radius:8px; border-top:4px solid #66598F; padding:28px; }}
+    h2 {{ margin:0 0 4px 0; font-size:21px; }}
+    .sub {{ font-size:13.5px; color:#6B7280; margin:0 0 18px 0; }}
+    .pill {{ background:#EAE6F8; color:#5B4B8A; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:600; margin-bottom:16px; }}
     label {{ display:block; font-size:12px; font-weight:600; color:#374151; margin:10px 0 4px 0; }}
     input, select {{ width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid #D1D5DB; border-radius:6px; font-size:13px; }}
     .btn {{ width:100%; margin-top:16px; background:#714B67; color:#FFFFFF; border:none; padding:11px; border-radius:8px; font-weight:700; font-size:13.5px; cursor:pointer; }}
@@ -174,9 +173,8 @@ def _render_consent_html(
 </head>
 <body>
   <div class="box">
-    <div class="logo">A</div>
     <h2>Autorizar Conector IA</h2>
-    <p class="sub">API SUNAT · OAuth 2.1 PKCE</p>
+    <p class="sub">API SUNAT, conexión segura por OAuth 2.1</p>
     <div class="pill"><strong>{html.escape(client_name)}</strong> solicita acceso <code>mcp:sunat</code></div>
     <div style="border:1px solid #F59E0B;background:#FFF7E6;color:#7C4A03;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:14px">
       El acceso se enviará a <strong style="word-break:break-all">{html.escape(destination)}</strong>.
@@ -191,7 +189,7 @@ def _render_consent_html(
       <input type="hidden" name="code_challenge_method" value="{html.escape(code_challenge_method)}" />
 
       <label>Correo Administrador Gateway (o deja vacío si usas API Key)</label>
-      <input type="email" name="email" placeholder="admin@sofiaerp.com" />
+      <input type="email" name="email" placeholder="tu@empresa.com" />
 
       <label>Contraseña Administrador</label>
       <input type="password" name="password" placeholder="••••••••" />

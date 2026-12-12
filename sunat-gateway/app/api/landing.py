@@ -1,31 +1,37 @@
 # -*- coding: utf-8 -*-
-"""Portada pública de apisunat.pro (ADR-022). Solo anuncia funciones que el Gateway tiene hoy."""
+"""Portada pública de apisunat.pro (ADR-022 y ADR-028). Solo anuncia funciones que el Gateway tiene hoy."""
 from html import escape
 
 from app.api.billing import PLANS_CATALOG
+from app.api.web_theme import BASE_CSS, FONTS, SITE_FOOTER, site_header
 
 
-def _plan_cards() -> str:
-    cards = []
+def _plan_rows() -> str:
+    rows = []
     for code in ("FREE", "STARTER", "PRO"):
         plan = PLANS_CATALOG[code]
         price = f"{plan['price_pen']:.2f}".removesuffix(".00")
         quota = f"Hasta {plan['monthly_quota']:,} operaciones al mes" if code != "FREE" else plan["headline"]
         features = "".join(f"<li>{escape(f)}</li>" for f in plan["features"])
         button = "Empieza gratis" if code == "FREE" else f"Elegir {plan['name']}"
-        cards.append(
-            f'<article class="card plan{" featured" if code == "PRO" else ""}">'
-            f"<h3>{escape(plan['name'])}</h3>"
+        rows.append(
+            f'<article class="plan"><div><h3>{escape(plan["name"])}</h3><p class="muted">{escape(quota)}</p></div>'
+            f"<ul>{features}</ul>"
             f'<p class="price">S/ {price} <small>{escape(plan["period_label"])}</small></p>'
-            f'<p class="muted">{escape(quota)}</p><ul>{features}</ul>'
             f'<a class="btn{"" if code == "PRO" else " ghost"}" href="/app?registro=1">{escape(button)}</a>'
             "</article>"
         )
-    return "".join(cards)
+    return "".join(rows)
 
 
 def render_landing() -> str:
-    return _PAGE.replace("<!--PLANES-->", _plan_cards())
+    return (
+        _PAGE.replace("<!--FONTS-->", FONTS)
+        .replace("/*BASE*/", BASE_CSS)
+        .replace("<!--HEADER-->", site_header())
+        .replace("<!--FOOTER-->", SITE_FOOTER)
+        .replace("<!--PLANES-->", _plan_rows())
+    )
 
 
 _PAGE = r"""<!DOCTYPE html>
@@ -35,110 +41,92 @@ _PAGE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>API SUNAT: facturación electrónica por API REST y MCP</title>
 <meta name="description" content="Emite facturas, boletas y notas electrónicas a SUNAT desde tu sistema, por API REST o desde tu asistente de IA.">
+<!--FONTS-->
 <style>
-:root{--nav:#66598F;--primary:#714B67;--primary-hover:#5C3B53;--soft:#EAE6F8;--teal:#017E84;--teal-soft:#D9F2EE;
-  --bg:#F6F7F9;--surface:#fff;--border:#E2E5EC;--text:#1F2937;--muted:#6B7280}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
-a{color:var(--teal)}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-header{background:var(--nav);color:#fff;position:sticky;top:0;z-index:5}
-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
-.brand{font-weight:800;color:#fff;text-decoration:none;font-size:18px;white-space:nowrap}
-nav{display:flex;align-items:center;gap:18px}
-nav a{color:#fff;text-decoration:none;font-size:14px}
-.btn{display:inline-block;background:var(--primary);color:#fff;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:6px;border:1px solid var(--primary);text-align:center}
-.btn:hover{background:var(--primary-hover)}
-.btn.ghost{background:var(--surface);color:var(--primary)}
-.btn.ghost:hover{background:var(--soft)}
-.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-top:64px;padding-bottom:64px}
-h1{font-size:42px;line-height:1.12;letter-spacing:-.02em;margin-bottom:16px}
-h1 em{font-style:normal;color:var(--primary)}
-h2{font-size:28px;text-align:center;margin-bottom:8px}
-h3{font-size:17px;margin-bottom:6px}
-.lead{font-size:18px;color:var(--muted);margin-bottom:24px}
-.actions{display:flex;flex-wrap:wrap;gap:12px}
-.muted{color:var(--muted);font-size:14px}
-section{padding:48px 0}
-section > .wrap > .muted{text-align:center;margin-bottom:28px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;min-width:0}
-.card p{font-size:14px;color:var(--muted)}
-.step{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--primary);font-weight:800;margin-bottom:12px}
-.invoice{box-shadow:0 18px 40px rgba(102,89,143,.18)}
-.invoice .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px}
-.badge{display:inline-block;background:var(--teal-soft);color:#0F766E;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:700}
-pre{background:#1F2937;color:#E5E7EB;border-radius:10px;padding:20px;overflow-x:auto;font-size:13px;line-height:1.6;max-width:760px;margin:0 auto}
-.plan{display:flex;flex-direction:column;gap:10px}
-.plan.featured{border:2px solid var(--primary)}
-.plan ul{list-style:none;font-size:14px;flex:1}
-.plan li{padding:5px 0;border-bottom:1px solid var(--border)}
-.card .price{font-size:32px;font-weight:800;color:var(--text)}
-.card .price small{font-size:14px;font-weight:500;color:var(--muted)}
-footer{border-top:1px solid var(--border);padding:28px 0;font-size:13px;color:var(--muted)}
-@media(max-width:820px){.hero,.grid{grid-template-columns:1fr}.hero{padding-top:36px;padding-bottom:36px}h1{font-size:32px}nav .opt{display:none}}
+/*BASE*/
+.intro{padding-top:56px;padding-bottom:28px;display:grid;grid-template-columns:1.15fr .85fr;gap:24px 56px;align-items:end}
+.intro .actions{margin-top:18px}
+
+/* Intercambio: lo que envías y lo que recibes */
+.exchange{background:var(--surface);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.ex-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.ex-bar p{font-size:13.5px;color:var(--muted)}
+.switch{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.switch button{border:0;background:var(--surface);color:var(--muted);font:500 13.5px var(--sans);padding:7px 14px;cursor:pointer}
+.switch button[aria-pressed="true"]{background:var(--primary);color:#fff}
+.panes{display:grid;grid-template-columns:1fr 1fr}
+.pane{min-width:0;padding:16px}
+.pane + .pane{border-left:1px solid var(--border);background:#FBFBFD}
+.pane h2{font-size:14px;margin-bottom:10px}
+.pane pre{font:12.5px/1.65 var(--mono);white-space:pre;overflow-x:auto}
+.pane .k{color:var(--primary)} .pane .v{color:var(--teal)}
+.track{display:grid;grid-template-columns:repeat(4,1fr);list-style:none;border-top:1px solid var(--border)}
+.track li{padding:12px 16px 14px;font-size:13.5px;border-top:4px solid var(--teal);margin-top:-1px}
+.track li + li{border-left:1px solid var(--border)}
+.track strong{display:block;font-weight:600}
+.track span{color:var(--muted);font-size:13px}
+.track li.wait{border-top-color:#D97706;background:#FFF8EE}
+
+.band{padding-top:64px;display:grid;grid-template-columns:280px 1fr;gap:20px 56px}
+.band > div:first-child p{margin-top:8px}
+.steps{list-style:none;counter-reset:p}
+.steps li{counter-increment:p;display:grid;grid-template-columns:34px 1fr;padding:16px 0;border-top:1px solid var(--rule)}
+.steps li::before{content:counter(p);font:500 15px var(--mono);color:var(--primary);padding-top:1px}
+.steps h3{grid-column:2}
+.steps p{grid-column:2;font-size:14.5px;color:var(--muted);max-width:66ch}
+.facts{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
+.facts div{padding:14px 0;border-top:1px solid var(--rule)}
+.facts dt{font-weight:600}
+.facts dd{font-size:14.5px;color:var(--muted)}
+
+.prices{padding-top:64px}
+.prices > p{margin:6px 0 18px}
+.plans{background:var(--surface);border:1px solid var(--rule);border-radius:8px}
+.plan{display:grid;grid-template-columns:200px 1fr 170px 170px;gap:12px 24px;align-items:center;padding:20px}
+.plan + .plan{border-top:1px solid var(--border)}
+.plan ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;font-size:14px}
+.price{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.price small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+
+@media(max-width:900px){
+  .intro,.band{grid-template-columns:1fr}
+  .intro{padding-top:32px}
+  .band,.prices{padding-top:48px}
+  .panes{grid-template-columns:1fr}
+  .pane + .pane{border-left:0;border-bottom:1px solid var(--border);order:-1}
+  .track{grid-template-columns:1fr 1fr}
+  .plan{grid-template-columns:1fr}
+}
+@media(max-width:560px){.facts,.plan ul{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header><div class="wrap">
-  <a class="brand" href="/">API SUNAT</a>
-  <nav>
-    <a class="opt" href="#como-funciona">Cómo funciona</a>
-    <a class="opt" href="#planes">Planes</a>
-    <a class="opt" href="/docs-portal">Documentación</a>
-    <a class="opt" href="/consulta">Consultar comprobante</a>
-    <a href="/app">Ingresar</a>
-  </nav>
-</div></header>
-
+<!--HEADER-->
 <main>
-<div class="wrap hero">
+<div class="wrap intro">
+  <h1>Emite comprobantes a SUNAT desde tu propio sistema</h1>
   <div>
-    <h1>Tu sistema emite a <em>SUNAT</em> con una sola API</h1>
-    <p class="lead">Facturas, boletas y notas electrónicas desde tu aplicación, desde SOFIA ERP o desde tu asistente de IA. Con reintentos cuando SUNAT no responde y un webhook cuando contesta.</p>
+    <p class="lead">Envías la venta en JSON. Nosotros armamos el XML, lo firmamos, lo mandamos a SUNAT y te devolvemos la respuesta.</p>
     <div class="actions">
       <a class="btn" href="/app?registro=1">Empieza gratis</a>
       <a class="btn ghost" href="/docs-portal">Leer la documentación</a>
     </div>
   </div>
-  <div class="card invoice" aria-label="Ejemplo con datos ficticios">
-    <p class="muted">Ejemplo con datos ficticios</p>
-    <h3>Factura F001-00000123</h3>
-    <div class="row"><span>Cliente</span><strong>Cliente Demo S.A.C.</strong></div>
-    <div class="row"><span>Valor de venta</span><span>S/ 100.00</span></div>
-    <div class="row"><span>IGV 18%</span><span>S/ 18.00</span></div>
-    <div class="row"><span>Total</span><strong>S/ 118.00</strong></div>
-    <p style="margin-top:14px"><span class="badge">Aceptada por SUNAT</span> &nbsp;XML · CDR</p>
-  </div>
 </div>
 
-<section id="como-funciona"><div class="wrap">
-  <h2>Cómo funciona</h2>
-  <p class="muted">Primero pruebas en SUNAT beta, después pasas a producción.</p>
-  <div class="grid">
-    <article class="card"><span class="step">1</span><h3>Registra tu RUC</h3><p>Crea tu cuenta, añade tu empresa y prueba al instante. Para producción necesitas tu usuario SOL secundario y tu certificado digital; con SOFIA ERP, el certificado se queda en tu Odoo.</p></article>
-    <article class="card"><span class="step">2</span><h3>Envía tu venta</h3><p>Mandas los datos en JSON y armamos el XML UBL 2.1, lo firmamos y lo enviamos. También puedes enviar tu propio XML ya firmado.</p></article>
-    <article class="card"><span class="step">3</span><h3>Recibe la respuesta</h3><p>Consulta el estado, descarga el XML y el CDR, o deja que un webhook firmado avise a tu sistema.</p></article>
-  </div>
-</div></section>
-
-<section><div class="wrap">
-  <h2>Lo que incluye</h2>
-  <p class="muted">Funciones disponibles hoy.</p>
-  <div class="grid">
-    <article class="card"><h3>Comprobantes</h3><p>Facturas, boletas, notas de crédito y de débito, resúmenes diarios y comunicaciones de baja.</p></article>
-    <article class="card"><h3>Cola de contingencia</h3><p>Si SUNAT está caído, reintentamos el envío y recuperamos el CDR cuando el comprobante ya figura registrado.</p></article>
-    <article class="card"><h3>Consultas</h3><p>RUC, DNI y tipo de cambio para completar tus formularios.</p></article>
-    <article class="card"><h3>Asistentes de IA</h3><p>Servidor MCP para conectar Claude o ChatGPT y emitir o consultar conversando. Puedes revocar el acceso cuando quieras.</p></article>
-    <article class="card"><h3>Consulta pública</h3><p>Tus clientes verifican y descargan su comprobante en línea.</p></article>
-    <article class="card"><h3>SOFIA ERP</h3><p>Integración con Odoo: facturas desde tu ERP sin entregar el certificado a un tercero.</p></article>
-  </div>
-</div></section>
-
-<section><div class="wrap">
-  <h2>Una petición para emitir</h2>
-  <p class="muted">Tu clave va en la cabecera <code>X-API-Key</code>.</p>
-<pre>curl -X POST https://apisunat.pro/api/v1/documents/emit \
+<div class="wrap">
+  <div class="exchange">
+    <div class="ex-bar">
+      <p>Ejemplo con datos ficticios. Prueba qué pasa cuando SUNAT no contesta.</p>
+      <div class="switch" role="group" aria-label="Respuesta de SUNAT en el ejemplo">
+        <button type="button" data-case="ok" aria-pressed="true">SUNAT responde</button>
+        <button type="button" data-case="wait" aria-pressed="false">SUNAT no responde</button>
+      </div>
+    </div>
+    <div class="panes">
+      <div class="pane">
+        <h2>Tú envías</h2>
+<pre>curl https://apisunat.pro/api/v1/documents/emit \
   -H "X-API-Key: $APISUNAT_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -147,21 +135,94 @@ footer{border-top:1px solid var(--border);padding:28px 0;font-size:13px;color:va
     "serie": "F001",
     "correlativo": "123",
     "issue_date": "2026-12-11",
-    "customer": {"doc_type": "6", "doc_number": "20000000002", "name": "Cliente Demo S.A.C."},
-    "items": [{"description": "Servicio de consultoría", "quantity": 1, "unit_price_without_tax": 100}]
+    "customer": {
+      "doc_type": "6",
+      "doc_number": "20000000002",
+      "name": "Cliente Demo S.A.C."
+    },
+    "items": [{
+      "description": "Servicio de consultoría",
+      "quantity": 1,
+      "unit_price_without_tax": 100
+    }]
   }'</pre>
-</div></section>
+      </div>
+      <div class="pane" aria-live="polite">
+        <h2>Recibes</h2>
+<pre data-show="ok">{
+  <span class="k">"status"</span>: <span class="v">"ACCEPTED"</span>,
+  <span class="k">"sunat_code"</span>: <span class="v">"0"</span>,
+  <span class="k">"sunat_message"</span>: <span class="v">"La Factura número
+    F001-00000123, ha sido aceptada"</span>,
+  <span class="k">"xml_filename"</span>:
+    <span class="v">"20000000001-01-F001-00000123.xml"</span>,
+  <span class="k">"digest_value"</span>: <span class="v">"…"</span>,
+  <span class="k">"xml_url"</span>: <span class="v">"…"</span>,
+  <span class="k">"cdr_url"</span>: <span class="v">"…"</span>
+}</pre>
+<pre data-show="wait" class="hidden">{
+  <span class="k">"status"</span>: <span class="v">"RETRY_SCHEDULED"</span>,
+  <span class="k">"sunat_code"</span>: <span class="v">null</span>,
+  <span class="k">"xml_filename"</span>:
+    <span class="v">"20000000001-01-F001-00000123.xml"</span>,
+  <span class="k">"digest_value"</span>: <span class="v">"…"</span>,
+  <span class="k">"xml_url"</span>: <span class="v">"…"</span>,
+  <span class="k">"status_url"</span>: <span class="v">"…"</span>
+}</pre>
+      </div>
+    </div>
+    <ol class="track">
+      <li><strong>Recibido</strong><span>Revisamos los datos</span></li>
+      <li><strong>Firmado</strong><span>XML UBL 2.1</span></li>
+      <li><strong>Enviado</strong><span>Al servicio de SUNAT</span></li>
+      <li id="last"><strong>Aceptado</strong><span>Con su constancia CDR</span></li>
+    </ol>
+  </div>
+</div>
 
-<section id="planes"><div class="wrap">
+<section class="wrap band" id="como-funciona">
+  <div><h2>De la prueba a producción</h2><p class="muted">Primero pruebas en SUNAT beta, sin efecto tributario.</p></div>
+  <ol class="steps">
+    <li><h3>Crea tu cuenta y añade tu RUC</h3><p>Puedes emitir comprobantes de prueba de inmediato.</p></li>
+    <li><h3>Carga tus credenciales reales</h3><p>Para producción necesitas tu usuario SOL secundario y tu certificado digital. Con SOFIA ERP, el certificado se queda en tu Odoo.</p></li>
+    <li><h3>Cambia a producción y emite</h3><p>Consulta el estado, descarga el XML y el CDR, o deja que un webhook firmado avise a tu sistema.</p></li>
+  </ol>
+</section>
+
+<section class="wrap band">
+  <div><h2>Lo que incluye</h2></div>
+  <dl class="facts">
+    <div><dt>Comprobantes</dt><dd>Facturas, boletas, notas de crédito y de débito, resúmenes diarios y comunicaciones de baja.</dd></div>
+    <div><dt>Reintentos</dt><dd>Si SUNAT está caído, volvemos a enviar y recuperamos el CDR cuando el comprobante ya figura registrado.</dd></div>
+    <div><dt>XML propio</dt><dd>También puedes enviar tu XML ya firmado.</dd></div>
+    <div><dt>Consultas</dt><dd>RUC, DNI y tipo de cambio para completar tus formularios.</dd></div>
+    <div><dt>Asistentes de IA</dt><dd>Servidor MCP para emitir o consultar desde Claude o ChatGPT. Puedes revocar el acceso cuando quieras.</dd></div>
+    <div><dt>Consulta pública</dt><dd>Tus clientes verifican y descargan su comprobante en línea.</dd></div>
+  </dl>
+</section>
+
+<section class="wrap prices" id="planes">
   <h2>Planes en soles</h2>
   <p class="muted">Empieza gratis y cambia de plan cuando lo necesites.</p>
-  <div class="grid"><!--PLANES--></div>
-</div></section>
+  <div class="plans"><!--PLANES--></div>
+</section>
 </main>
-
-<footer><div class="wrap">
-  API SUNAT es un servicio independiente de SOFIA ERP. No es un sitio oficial de la SUNAT.
-  &nbsp;·&nbsp; <a href="/docs-portal">Documentación</a> &nbsp;·&nbsp; <a href="/consulta">Consultar comprobante</a>
-</div></footer>
+<!--FOOTER-->
+<script>
+(function () {
+  var buttons = document.querySelectorAll('.switch button');
+  var last = document.getElementById('last');
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var wait = b.dataset.case === 'wait';
+      buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      document.querySelectorAll('[data-show]').forEach(function (p) { p.classList.toggle('hidden', p.dataset.show !== b.dataset.case); });
+      last.classList.toggle('wait', wait);
+      last.querySelector('strong').textContent = wait ? 'Reintento programado' : 'Aceptado';
+      last.querySelector('span').textContent = wait ? 'Lo volvemos a enviar solos' : 'Con su constancia CDR';
+    });
+  });
+})();
+</script>
 </body>
 </html>"""
