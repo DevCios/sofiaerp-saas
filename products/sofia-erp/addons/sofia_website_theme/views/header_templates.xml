@@ -499,8 +499,13 @@
                     <!-- Menús -->
                     <ul class="odoo-nav-menu">
                         
-                        <!-- 1. Mega-Menú: Aplicaciones -->
-                        <li class="odoo-nav-item odoo-dropdown" id="menu-apps">
+                        <!-- 1. Planes -->
+                        <li class="odoo-nav-item">
+                            <a class="odoo-nav-link" href="/precios">Planes</a>
+                        </li>
+
+                        <!-- Mega-Menú Aplicaciones: oculto temporalmente (quitar t-if="False" para restaurarlo) -->
+                        <li t-if="False" class="odoo-nav-item odoo-dropdown" id="menu-apps">
                             <a class="odoo-nav-link" href="#">
                                 <span>Aplicaciones</span>
                                 <span class="odoo-caret"></span>
@@ -637,11 +642,6 @@
                             </div>
                         </li>
 
-                        <!-- 3. Planes -->
-                        <li class="odoo-nav-item">
-                            <a class="odoo-nav-link" href="/precios">Planes</a>
-                        </li>
-
                         <!-- 4. Ayuda / Soporte -->
                         <li class="odoo-nav-item">
                             <a class="odoo-nav-link" href="/soporte">Ayuda</a>
@@ -674,8 +674,8 @@
 
                 <!-- Drawer Móvil -->
                 <div class="sofia-mobile-drawer" id="sofiaMobileDrawer">
-                    <a href="/verticales">Verticales y Aplicaciones</a>
                     <a href="/precios">Planes y Precios</a>
+                    <a href="/verticales">Verticales</a>
                     <a href="https://apisunat.pro" target="_blank" rel="noopener">API SUNAT (Desarrolladores &amp; IA)</a>
                     <a href="https://mercadowanka.com" target="_blank" rel="noopener">Mercado Wanka (Marketplace)</a>
                     <a href="/soporte">Ayuda y Soporte</a>

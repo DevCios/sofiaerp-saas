@@ -340,7 +340,8 @@
 
         <!-- 2. Sección Siguiente (Al hacer Scroll): Suite de Aplicaciones SOFIA ERP -->
         <!-- 2. Sección Siguiente: Suite de Aplicaciones SOFIA ERP (Launchpad Odoo 20) -->
-        <section class="sofia-apps-hub-section text-center position-relative" id="suite-aplicaciones">
+        <!-- Oculta temporalmente para el paso a producción: quitar t-if="False" para restaurarla -->
+        <section t-if="False" class="sofia-apps-hub-section text-center position-relative" id="suite-aplicaciones">
             <div class="container">
                 <!-- Encabezado de la Suite -->
                 <div class="text-center max-w-2xl mx-auto mb-4">
