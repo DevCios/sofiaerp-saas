@@ -78,7 +78,7 @@ HTML_CONTENT = """<!DOCTYPE html>
             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
               <i class="fa-solid fa-envelope text-xs"></i>
             </span>
-            <input type="email" id="login-email" required value="admin@sofiaerp.com" placeholder="admin@sofiaerp.com" class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition">
+            <input type="email" id="login-email" required autocomplete="username" placeholder="tu@empresa.com" class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition">
           </div>
         </div>
 
@@ -503,6 +503,16 @@ HTML_CONTENT = """<!DOCTYPE html>
     const TOKEN_KEY = 'sofia_admin_token';
     const EMAIL_KEY = 'sofia_admin_email';
 
+    // Todo dato de la API se escapa antes de entrar al HTML: el nombre de la empresa lo escribe el comprador.
+    function esc(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    // Argumento de texto para onclick="...": literal de JavaScript y luego escapado para el atributo.
+    function arg(v) {
+      return esc(JSON.stringify(String(v ?? '')));
+    }
+
     function checkAuth() {
       const token = sessionStorage.getItem(TOKEN_KEY);
       const email = sessionStorage.getItem(EMAIL_KEY);
@@ -623,7 +633,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         }
 
         tbody.innerHTML = tenants.map(t => {
-          const domainUrl = 'https://' + t.slug + '.' + TENANT_DOMAIN;
+          const domainUrl = esc('https://' + t.slug + '.' + TENANT_DOMAIN);
           let accessBadgeClass = 'bg-slate-50 text-slate-700 border-slate-200';
           let accessDotClass = 'bg-slate-400';
           let accessText = t.status;
@@ -684,19 +694,19 @@ HTML_CONTENT = """<!DOCTYPE html>
 
           // Botones de Acción
           const domainBtn = `
-            <button onclick="openDomainsModal('${t.id}', '${t.name}', '${t.slug}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition" title="Configurar dominios propios (www.empresa.com)">
+            <button onclick="openDomainsModal(${arg(t.id)}, ${arg(t.name)}, ${arg(t.slug)})" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition" title="Configurar dominios propios (www.empresa.com)">
               <i class="fa-solid fa-globe text-[10px]"></i> Dominios
             </button>
           `;
 
           const backupBtn = `
-            <button onclick="openBackupsModal('${t.id}', '${t.name}', '${t.slug}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 transition" title="Respaldos en 1 clic y descargas .sql.gz">
+            <button onclick="openBackupsModal(${arg(t.id)}, ${arg(t.name)}, ${arg(t.slug)})" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 transition" title="Respaldos en 1 clic y descargas .sql.gz">
               <i class="fa-solid fa-database text-[10px]"></i> Backup
             </button>
           `;
 
           const supportBtn = `
-            <button onclick="handleSupportAccess('${t.id}', '${t.name}', '${t.slug}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition" title="Acceso de Superadmin sin contraseña">
+            <button onclick="handleSupportAccess(${arg(t.id)}, ${arg(t.name)}, ${arg(t.slug)})" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition" title="Acceso de Superadmin sin contraseña">
               <i class="fa-solid fa-bolt text-[10px]"></i> Soporte
             </button>
           `;
@@ -704,23 +714,23 @@ HTML_CONTENT = """<!DOCTYPE html>
           let actionButtons = '';
           if (t.status === 'ACTIVE') {
             actionButtons = `
-              <button onclick="toggleTenantStatus('${t.id}', 'SUSPENDED', '${t.name}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition" title="Cortar acceso por falta de pago">
+              <button onclick="toggleTenantStatus(${arg(t.id)}, 'SUSPENDED', ${arg(t.name)})" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition" title="Cortar acceso por falta de pago">
                 <i class="fa-solid fa-ban text-[10px]"></i> Suspender
               </button>
-              <button onclick="renewTenant('${t.id}', '${t.name}', 30)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition" title="Renovar +30 días por abono mensual recibido">
+              <button onclick="renewTenant(${arg(t.id)}, ${arg(t.name)}, 30)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition" title="Renovar +30 días por abono mensual recibido">
                 <i class="fa-solid fa-plus text-[10px]"></i> +30d
               </button>
             `;
           } else if (t.status === 'SUSPENDED') {
             actionButtons = `
-              <button onclick="renewTenant('${t.id}', '${t.name}', 30)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition" title="Reactivar servicio y extender vigencia 30 días">
+              <button onclick="renewTenant(${arg(t.id)}, ${arg(t.name)}, 30)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition" title="Reactivar servicio y extender vigencia 30 días">
                 <i class="fa-solid fa-play text-[10px]"></i> Reactivar (+30d)
               </button>
             `;
           }
 
           const deleteBtn = `
-            <button onclick="deleteTenant('${t.id}', '${t.name}', '${t.slug}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-rose-600 hover:bg-rose-600 hover:text-white border border-slate-200 hover:border-rose-600 transition" title="Eliminar definitivamente empresa, BD y archivos">
+            <button onclick="deleteTenant(${arg(t.id)}, ${arg(t.name)}, ${arg(t.slug)})" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-rose-600 hover:bg-rose-600 hover:text-white border border-slate-200 hover:border-rose-600 transition" title="Eliminar definitivamente empresa, BD y archivos">
               <i class="fa-solid fa-trash-can text-[10px]"></i>
             </button>
           `;
@@ -730,15 +740,15 @@ HTML_CONTENT = """<!DOCTYPE html>
 
           return `
             <tr class="hover:bg-slate-50/70 transition">
-              <td class="px-5 py-4 font-semibold text-slate-900">${t.name}</td>
+              <td class="px-5 py-4 font-semibold text-slate-900">${esc(t.name)}</td>
               <td class="px-5 py-4">
                 <a href="${domainUrl}" target="_blank" class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 font-medium">
-                  ${t.slug}.${TENANT_DOMAIN} <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                  ${esc(t.slug)}.${TENANT_DOMAIN} <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                 </a>
               </td>
               <td class="px-5 py-4">
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
-                  ${planDisplay} · ${cycleLabel}
+                  ${esc(planDisplay)} · ${cycleLabel}
                 </span>
               </td>
               <td class="px-5 py-4">
@@ -748,7 +758,7 @@ HTML_CONTENT = """<!DOCTYPE html>
               <td class="px-5 py-4">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${accessBadgeClass}">
                   <span class="w-1.5 h-1.5 rounded-full ${accessDotClass}"></span>
-                  ${accessText}
+                  ${esc(accessText)}
                 </span>
               </td>
               <td class="px-5 py-4 text-right">
@@ -768,7 +778,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         }).join('');
 
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-rose-500">Error al cargar clientes: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-rose-500">Error al cargar clientes: ${esc(err.message)}</td></tr>`;
       }
     }
 
@@ -973,10 +983,10 @@ HTML_CONTENT = """<!DOCTYPE html>
                 <div class="bg-white p-2.5 rounded-lg border border-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div class="overflow-x-auto">
                     <span class="text-slate-500 font-sans">1. Registro TXT:</span><br/>
-                    <strong>Host:</strong> _sofia-challenge.${d.domain}<br/>
-                    <strong>Valor:</strong> ${d.verification_token}
+                    <strong>Host:</strong> _sofia-challenge.${esc(d.domain)}<br/>
+                    <strong>Valor:</strong> ${esc(d.verification_token)}
                   </div>
-                  <button onclick="copyToClipboard('${d.verification_token}')" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-sans text-xs font-semibold rounded-lg border border-indigo-200 transition shrink-0">
+                  <button onclick="copyToClipboard(${arg(d.verification_token)})" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-sans text-xs font-semibold rounded-lg border border-indigo-200 transition shrink-0">
                     <i class="fa-regular fa-copy"></i> Copiar Token
                   </button>
                 </div>
@@ -985,14 +995,14 @@ HTML_CONTENT = """<!DOCTYPE html>
                   <strong>Host:</strong> @ o www &nbsp;|&nbsp; <strong>Destino:</strong> IP de tu VPS
                 </div>
               </div>
-              <button onclick="handleVerifyDomain('${tenantId}', '${d.id}')" class="w-full mt-2 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition text-xs flex items-center justify-center gap-1.5 shadow-2xs">
+              <button onclick="handleVerifyDomain(${arg(tenantId)}, ${arg(d.id)})" class="w-full mt-2 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition text-xs flex items-center justify-center gap-1.5 shadow-2xs">
                 <i class="fa-solid fa-rotate"></i> Comprobar Registro DNS en Internet Ahora
               </button>
             </div>
           ` : `
             <div class="mt-2 text-xs text-emerald-700 flex items-center gap-1.5 font-medium">
               <i class="fa-solid fa-shield-halved"></i> Dominio activo. Listo para abrir: 
-              <a href="https://${d.domain}" target="_blank" class="font-bold underline ml-1 inline-flex items-center gap-1 text-emerald-800">${d.domain} <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></a>
+              <a href="https://${esc(d.domain)}" target="_blank" class="font-bold underline ml-1 inline-flex items-center gap-1 text-emerald-800">${esc(d.domain)} <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></a>
             </div>
           `;
 
@@ -1000,7 +1010,7 @@ HTML_CONTENT = """<!DOCTYPE html>
             <div class="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs">
               <div class="flex items-center justify-between">
                 <div class="font-bold text-sm text-slate-900 flex items-center gap-2">
-                  <i class="fa-solid fa-link text-indigo-600"></i> ${d.domain}
+                  <i class="fa-solid fa-link text-indigo-600"></i> ${esc(d.domain)}
                 </div>
                 ${statusBadge}
               </div>
@@ -1010,7 +1020,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         }).join('');
 
       } catch (err) {
-        container.innerHTML = `<div class="p-3 text-xs text-rose-600 bg-rose-50 rounded-xl">Error al cargar dominios: ${err.message}</div>`;
+        container.innerHTML = `<div class="p-3 text-xs text-rose-600 bg-rose-50 rounded-xl">Error al cargar dominios: ${esc(err.message)}</div>`;
       }
     }
 
@@ -1158,22 +1168,22 @@ HTML_CONTENT = """<!DOCTYPE html>
                 <i class="fa-solid fa-file-zipper"></i>
               </div>
               <div>
-                <div class="font-bold text-xs text-slate-800 font-mono">${b.filename}</div>
+                <div class="font-bold text-xs text-slate-800 font-mono">${esc(b.filename)}</div>
                 <div class="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5 font-sans">
-                  <span><i class="fa-regular fa-clock text-[10px]"></i> ${b.created_at}</span>
+                  <span><i class="fa-regular fa-clock text-[10px]"></i> ${esc(b.created_at)}</span>
                   <span>·</span>
-                  <span class="font-semibold text-purple-700">${b.size_human}</span>
+                  <span class="font-semibold text-purple-700">${esc(b.size_human)}</span>
                 </div>
               </div>
             </div>
-            <button onclick="downloadBackup('${tenantId}', '${b.filename}')" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-semibold border border-purple-200 transition flex items-center gap-1.5 shadow-2xs">
+            <button onclick="downloadBackup(${arg(tenantId)}, ${arg(b.filename)})" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-semibold border border-purple-200 transition flex items-center gap-1.5 shadow-2xs">
               <i class="fa-solid fa-download"></i> Descargar
             </button>
           </div>
         `).join('');
 
       } catch (err) {
-        container.innerHTML = `<div class="p-3 text-xs text-rose-600 bg-rose-50 rounded-xl">Error al cargar respaldos: ${err.message}</div>`;
+        container.innerHTML = `<div class="p-3 text-xs text-rose-600 bg-rose-50 rounded-xl">Error al cargar respaldos: ${esc(err.message)}</div>`;
       }
     }
 
@@ -1294,14 +1304,14 @@ HTML_CONTENT = """<!DOCTYPE html>
               <div class="space-y-1">
                 <div class="flex items-center gap-2">
                   <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeColor}">
-                    <i class="fa-solid ${icon} text-[10px]"></i> ${a.level}
+                    <i class="fa-solid ${icon} text-[10px]"></i> ${esc(a.level)}
                   </span>
-                  <h4 class="font-bold text-sm text-slate-900">${a.title}</h4>
+                  <h4 class="font-bold text-sm text-slate-900">${esc(a.title)}</h4>
                 </div>
-                <p class="text-xs text-slate-600">${a.message}</p>
+                <p class="text-xs text-slate-600">${esc(a.message)}</p>
                 <div class="text-[11px] text-slate-400 mt-1">${dateStr}</div>
               </div>
-              <button onclick="handleDeleteAnnouncement('${a.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition shrink-0">
+              <button onclick="handleDeleteAnnouncement(${arg(a.id)})" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition shrink-0">
                 <i class="fa-solid fa-trash-can"></i> Retirar Aviso
               </button>
             </div>
@@ -1309,7 +1319,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         }).join('');
 
       } catch (err) {
-        container.innerHTML = `<div class="p-3 text-xs text-rose-600 bg-rose-50 rounded-xl">Error al cargar comunicados: ${err.message}</div>`;
+        container.innerHTML = `<div class="p-3 text-xs text-rose-600 bg-rose-50 rounded-xl">Error al cargar comunicados: ${esc(err.message)}</div>`;
       }
     }
 
@@ -1393,19 +1403,19 @@ HTML_CONTENT = """<!DOCTYPE html>
             <tr class="hover:bg-slate-50/70 transition border-b border-slate-100">
               <td class="px-5 py-3 font-semibold">
                 <span class="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-mono border ${actionBadge}">
-                  ${l.action}
+                  ${esc(l.action)}
                 </span>
               </td>
-              <td class="px-5 py-3 font-sans text-slate-800">${l.tenant_name} (${l.tenant_slug})</td>
-              <td class="px-5 py-3 text-slate-600">${l.ip_address || '127.0.0.1'}</td>
-              <td class="px-5 py-3 text-slate-400">${l.created_at}</td>
-              <td class="px-5 py-3 text-slate-500 max-w-xs truncate" title="${detailsStr}">${detailsStr}</td>
+              <td class="px-5 py-3 font-sans text-slate-800">${esc(l.tenant_name)} (${esc(l.tenant_slug)})</td>
+              <td class="px-5 py-3 text-slate-600">${esc(l.ip_address || '127.0.0.1')}</td>
+              <td class="px-5 py-3 text-slate-400">${esc(l.created_at)}</td>
+              <td class="px-5 py-3 text-slate-500 max-w-xs truncate" title="${esc(detailsStr)}">${esc(detailsStr)}</td>
             </tr>
           `;
         }).join('');
 
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-6 text-center text-rose-500 font-sans">Error al cargar logs: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-6 text-center text-rose-500 font-sans">Error al cargar logs: ${esc(err.message)}</td></tr>`;
       }
     }
 
