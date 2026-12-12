@@ -108,6 +108,25 @@ def to_png(key: str, code: str, opts: RenderOptions) -> bytes:
     return out.getvalue()
 
 
+def to_sample_png(key: str, code: str, opts: RenderOptions) -> bytes:
+    """Muestra para la vista previa: una banda central impide que un lector la use."""
+    sample = opts.model_copy(update={"dpi": 150, "rotate": 0})
+    img = Image.open(io.BytesIO(to_png(key, code, sample))).convert("RGB")
+    draw = ImageDraw.Draw(img)
+    w, h = img.size
+    half = max(14, round(w * 0.07))
+    draw.rectangle([w // 2 - half, 0, w // 2 + half, h], fill="#FFFFFF", outline="#B91C1C")
+    stamp = Image.new("RGBA", (h, half * 2), (0, 0, 0, 0))
+    ImageDraw.Draw(stamp).text((h / 2, half), "MUESTRA", font=_font(max(12, half)), fill="#B91C1C", anchor="mm")
+    stamp = stamp.rotate(90, expand=True)
+    img.paste(stamp, (w // 2 - half, 0), stamp)
+    if opts.rotate:
+        img = img.rotate(-opts.rotate, expand=True)
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
+
+
 def to_svg(key: str, code: str, opts: RenderOptions) -> str:
     lay = Layout(key, code, opts)
     w, h = lay.width, lay.height
