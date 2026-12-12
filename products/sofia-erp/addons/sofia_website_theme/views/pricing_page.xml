@@ -127,7 +127,7 @@
                         background-color: #64748B;
                     }
                     .price-strikethrough {
-                        color: #9CA3AF !important;
+                        color: #6B7280 !important; /* contraste AA sobre blanco (antes #9CA3AF = 2.5:1) */
                         font-weight: 600;
                     }
 

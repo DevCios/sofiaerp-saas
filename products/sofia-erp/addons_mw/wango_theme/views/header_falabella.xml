@@ -1245,7 +1245,7 @@
                         <div class="flex-grow-1 mx-4 d-none d-md-block" style="max-width: 720px;">
                             <form method="get" action="/shop" class="falabella-search-form o_wsale_products_searchbar_form o_wait_lazy_js d-flex align-items-center border rounded-pill overflow-hidden" style="border-color: #D1D5DB !important; height: 40px;" data-limit="5" data-display-image="true" data-display-description="true" data-display-price="true" data-display-extra-link="true" data-display-categories="true">
                                 <input type="search" name="search" class="search-query form-control border-0 shadow-none px-3 h-100" placeholder="Buscar productos, marcas y tiendas..." style="font-size: 0.85rem;" t-att-value="search"/>
-                                <button type="submit" class="btn border-0 shadow-none h-100 d-flex align-items-center justify-content-center px-3" style="background-color: #2563EB; color: white; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#1D4ED8'" onmouseout="this.style.backgroundColor='#2563EB'">
+                                <button type="submit" aria-label="Buscar" class="btn border-0 shadow-none h-100 d-flex align-items-center justify-content-center px-3" style="background-color: #2563EB; color: white; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#1D4ED8'" onmouseout="this.style.backgroundColor='#2563EB'">
                                     <i class="fa fa-search" style="font-size: 0.95rem;"/>
                                 </button>
                             </form>
@@ -1333,7 +1333,7 @@
                     <div class="d-block d-md-none mt-2">
                         <form method="get" action="/shop" class="falabella-search-form o_wsale_products_searchbar_form o_wait_lazy_js d-flex align-items-center border rounded-pill overflow-hidden" style="border-color: #D1D5DB !important; height: 38px;" data-limit="5" data-display-image="true" data-display-description="true" data-display-price="true" data-display-extra-link="true" data-display-categories="true">
                             <input type="search" name="search" class="search-query form-control border-0 shadow-none px-3 h-100" placeholder="Buscar productos..." style="font-size: 0.85rem;" t-att-value="search"/>
-                            <button type="submit" class="btn border-0 shadow-none h-100 px-3" style="background-color: #2563EB; color: white;">
+                            <button type="submit" aria-label="Buscar" class="btn border-0 shadow-none h-100 px-3" style="background-color: #2563EB; color: white;">
                                 <i class="fa fa-search" style="font-size: 0.9rem;"/>
                             </button>
                         </form>
@@ -1372,7 +1372,7 @@
                 <div id="wbl_sidebar" class="wbl-sidebar">
                     <div class="wbl-sidebar-header">
                         <h5 class="m-0 fw-bold"><i class="fa fa-bars me-2"/> Categorías</h5>
-                        <button id="wbl_close_sidebar" class="wbl-sidebar-close" type="button">
+                        <button id="wbl_close_sidebar" class="wbl-sidebar-close" type="button" aria-label="Cerrar menú">
                             <i class="fa fa-times"/>
                         </button>
                     </div>

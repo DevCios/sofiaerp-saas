@@ -245,6 +245,9 @@
                         color: #714B67;
                         cursor: pointer;
                     }
+                    /* Verde con contraste AA (el text-success del tema da 3.1:1) */
+                    .text-success { color: #0F766E !important; }
+
 
                     /* Íconos de Carrito Paso 2 */
                     .cart-item-avatar {
@@ -310,7 +313,7 @@
                                 </h1>
                             </div>
 
-                            <div class="row g-5">
+                            <div class="row gx-lg-5 gy-4">
                                 <!-- Columna Izquierda: Parámetros del Servicio -->
                                 <div class="col-lg-7">
                                     
@@ -453,7 +456,7 @@
                                 <span>Pago</span>
                             </div>
 
-                            <div class="row g-5">
+                            <div class="row gx-lg-5 gy-4">
                                 
                                 <!-- Columna Izquierda: Formulario de Datos Fiscales -->
                                 <div class="col-lg-7">
