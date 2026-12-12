@@ -48,7 +48,7 @@ class Tenant(Base):
 
     # Relaciones
     domains: Mapped[list["TenantDomain"]] = relationship(
-        "TenantDomain", back_populates="tenant", cascade="all, delete-orphan"
+        "TenantDomain", back_populates="tenant", cascade="all, delete-orphan", lazy="selectin"
     )
     memberships: Mapped[list["UserTenantMembership"]] = relationship(
         "UserTenantMembership", back_populates="tenant", cascade="all, delete-orphan"
