@@ -499,11 +499,6 @@
                     <!-- Menús -->
                     <ul class="odoo-nav-menu">
                         
-                        <!-- 1. Planes -->
-                        <li class="odoo-nav-item">
-                            <a class="odoo-nav-link" href="/precios">Planes</a>
-                        </li>
-
                         <!-- Mega-Menú Aplicaciones: oculto temporalmente (quitar t-if="False" para restaurarlo) -->
                         <li t-if="False" class="odoo-nav-item odoo-dropdown" id="menu-apps">
                             <a class="odoo-nav-link" href="#">
@@ -642,16 +637,21 @@
                             </div>
                         </li>
 
+                        <!-- 3. Planes -->
+                        <li class="odoo-nav-item">
+                            <a class="odoo-nav-link" href="/precios">Planes</a>
+                        </li>
+
                         <!-- 4. Ayuda / Soporte -->
                         <li class="odoo-nav-item">
                             <a class="odoo-nav-link" href="/soporte">Ayuda</a>
                         </li>
 
-                        <!-- 5. Ecosistema: API SUNAT y Mercado Wanka -->
-                        <li class="odoo-nav-item">
+                        <!-- 5. Ecosistema (API SUNAT y Mercado Wanka): oculto temporalmente, quitar t-if="False" -->
+                        <li t-if="False" class="odoo-nav-item">
                             <a class="odoo-nav-link" href="https://apisunat.pro" target="_blank" rel="noopener">API SUNAT</a>
                         </li>
-                        <li class="odoo-nav-item">
+                        <li t-if="False" class="odoo-nav-item">
                             <a class="odoo-nav-link" href="https://mercadowanka.com" target="_blank" rel="noopener">Mercado Wanka</a>
                         </li>
                     </ul>
@@ -674,10 +674,10 @@
 
                 <!-- Drawer Móvil -->
                 <div class="sofia-mobile-drawer" id="sofiaMobileDrawer">
-                    <a href="/precios">Planes y Precios</a>
                     <a href="/verticales">Verticales</a>
-                    <a href="https://apisunat.pro" target="_blank" rel="noopener">API SUNAT (Desarrolladores &amp; IA)</a>
-                    <a href="https://mercadowanka.com" target="_blank" rel="noopener">Mercado Wanka (Marketplace)</a>
+                    <a href="/precios">Planes y Precios</a>
+                    <a t-if="False" href="https://apisunat.pro" target="_blank" rel="noopener">API SUNAT (Desarrolladores &amp; IA)</a>
+                    <a t-if="False" href="https://mercadowanka.com" target="_blank" rel="noopener">Mercado Wanka (Marketplace)</a>
                     <a href="/soporte">Ayuda y Soporte</a>
                     <div class="d-flex gap-2 mt-3">
                         <a href="/login" class="btn btn-outline-secondary w-50 text-center" style="border-radius: 10px; border-bottom: 1px solid #cbd5e1;">Acceder</a>
