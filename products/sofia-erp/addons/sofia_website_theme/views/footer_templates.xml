@@ -141,31 +141,27 @@
                     <!-- 3. COLUMNAS DE NAVEGACIÓN PROFESIONALES -->
                     <div class="row g-4 mb-4">
                         <!-- Columna 1: Acerca de -->
-                        <div class="col-6 col-md-2">
+                        <div class="col-6 col-md-3">
                             <h6>SOFIA ERP</h6>
                             <ul class="footer-col-links">
                                 <li><a href="/">Inicio</a></li>
                                 <li><a href="/precios">Planes y Precios</a></li>
                                 <li><a href="/verticales">Verticales de Negocio</a></li>
-                                <li><a href="/terminos">Términos del servicio</a></li>
-                                <li><a href="/privacidad">Política de privacidad</a></li>
                             </ul>
                         </div>
 
                         <!-- Columna 2: Mi cuenta -->
-                        <div class="col-6 col-md-2">
+                        <div class="col-6 col-md-3">
                             <h6>Plataforma</h6>
                             <ul class="footer-col-links">
                                 <li><a href="/login">Iniciar sesión</a></li>
                                 <li><a href="/precios">Crear cuenta ERP</a></li>
                                 <li><a href="/soporte">Centro de ayuda</a></li>
-                                <li><a href="/libro-de-reclamaciones">Libro de Reclamaciones</a></li>
-                                <li><a href="https://api.sofiaerp.com/admin" target="_blank" rel="noopener">Admin Portal</a></li>
                             </ul>
                         </div>
 
-                        <!-- Columna 3: Ecosistema -->
-                        <div class="col-6 col-md-2">
+                        <!-- Columna 3: Ecosistema (oculta temporalmente, igual que en el menú superior: quitar t-if="False") -->
+                        <div t-if="False" class="col-6 col-md-2">
                             <h6>Ecosistema</h6>
                             <ul class="footer-col-links">
                                 <li><a href="https://apisunat.pro" target="_blank" rel="noopener">API SUNAT (Facturación)</a></li>
@@ -214,27 +210,13 @@
                     </div>
 
                     <!-- 4. LÍNEA LEGAL -->
-                    <div class="border-top pt-3 mt-4" style="border-color: #E2E5EC !important; font-size: 0.8125rem; color: #6B7280;">
-                        <div class="legal-links-row d-flex flex-wrap gap-2 gap-md-3 mb-2">
+                    <div class="border-top pt-3 mt-4 d-flex flex-column flex-md-row justify-content-between gap-2" style="border-color: #E2E5EC !important; font-size: 0.8125rem; color: #4B5563;">
+                        <div>
+                            Copyright © 2026 <t t-out="res_company.name or 'SOFIA ERP'"/>. Todos los derechos reservados.
+                        </div>
+                        <div class="legal-links-row d-flex flex-wrap gap-3">
                             <a href="/terminos">Términos del servicio</a>
-                            <span class="text-muted">·</span>
                             <a href="/privacidad">Política de privacidad (Ley 29733)</a>
-                            <span class="text-muted">·</span>
-                            <a href="/libro-de-reclamaciones">Libro de Reclamaciones</a>
-                            <span class="text-muted">·</span>
-                            <a href="/soporte">Centro de ayuda</a>
-                        </div>
-                        
-                        <div class="mb-1" style="color: #4B5563;">
-                            Copyright © 2026 <t t-out="res_company.name or 'SOFIA ERP S.A.C.'"/>. Todos los derechos reservados.
-                        </div>
-
-                        <div style="font-size: 0.78rem; color: #6B7280;">
-                            Razón Social: <t t-out="res_company.name or 'SOFIA ERP S.A.C.'"/> • 
-                            RUC: <t t-out="res_company.vat or '20600000000'"/> • 
-                            <t t-if="res_company.street"><t t-out="res_company.street"/>, </t>
-                            <t t-if="res_company.city"><t t-out="res_company.city"/>, </t>
-                            Perú.
                         </div>
                     </div>
 
