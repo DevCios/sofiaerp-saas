@@ -55,7 +55,7 @@ export default function Generate() {
 
   return (
     <>
-      <Title note="La vista previa no descuenta. Se descuenta una unidad al generar un código nuevo.">Generar código</Title>
+      <Title note="La vista previa no descuenta. Se descuenta una unidad al generar un código nuevo.">Código con imagen</Title>
       <div className="grid gap-5 xl:grid-cols-2">
         <form onSubmit={submit} className="sheet space-y-4">
           <Field label="Formato">

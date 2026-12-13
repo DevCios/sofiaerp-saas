@@ -18,7 +18,8 @@ export const usePanel = () => useContext(Context)!
 
 const MENU = [
   ['/panel', 'Dashboard'],
-  ['/panel/generar', 'Generar código'],
+  ['/panel/numeros', 'Generar números'],
+  ['/panel/generar', 'Código con imagen'],
   ['/panel/masivo', 'Generación masiva'],
   ['/panel/codigos', 'Mis códigos'],
   ['/panel/etiquetas', 'Diseñador de etiquetas'],

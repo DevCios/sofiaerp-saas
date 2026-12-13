@@ -114,6 +114,20 @@ def candidates(body: Bulk) -> list[Candidate]:
     return [Candidate(f"{body.prefix}{str(n).zfill(body.pad)}", correlative=n) for n in range(body.start, end + 1)]
 
 
+def formula_generation(db: Session, user: User, generation_id: int) -> tuple[str, list[formula.FormulaRow]] | None:
+    """Recalcula las filas de una generación por fórmula a partir de sus parámetros."""
+    gen = db.get(BarcodeGeneration, generation_id)
+    if not gen or gen.user_id != user.id:
+        raise AppError("Generación no encontrada.", 404, "no_encontrado")
+    if gen.method != "formula":
+        return None
+    p = gen.params
+    end = p["end"] if p["end"] is not None else p["start"] + p["quantity"] - 1
+    rows = formula.generate(p["start"], end, p["factor"], auto_adjust=p["auto_adjust"],
+                            pad_zeros=p["pad_zeros"], prefix=p["prefix"])
+    return p["prefix"], rows
+
+
 def run(db: Session, user: User, fmt: str, method: str, params: dict, cands: list[Candidate], dry_run: bool) -> dict:
     ratelimit.check(f"generate:{user.id}", 60)
     prepared = generation.prepare(db, fmt, cands)
@@ -197,6 +211,16 @@ def history(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
                        "new_units": g.new_units, "created_at": g.created_at} for g in rows]}
 
 
+@router.get("/generations/{generation_id}/rows")
+def generation_rows(generation_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Columnas F1, F2, P, N y código de una generación por fórmula."""
+    found = formula_generation(db, user, generation_id)
+    if not found:
+        raise AppError("Esta generación no se hizo con la fórmula.", 404, "no_encontrado")
+    return {"rows": [{"f1": r.correlative, "f2": r.factor, "p": r.product, "n": int(r.code[-1]), "code": r.code}
+                     for r in found[1]]}
+
+
 @router.post("/export")
 def export(body: Export, user: User = Depends(current_user), db: Session = Depends(get_db)):
     ratelimit.check(f"export:{user.id}", 20)
@@ -207,6 +231,10 @@ def export(body: Export, user: User = Depends(current_user), db: Session = Depen
         q.require("excel", "la exportación a Excel")
     if body.type == "zip":
         q.require(body.image, f"la descarga {body.image.upper()}")
+    if body.type == "xlsx" and body.generation_id:
+        found = formula_generation(db, user, body.generation_id)
+        if found:
+            return attachment(exports.formula_excel(found[1], found[0]), "xlsx", "codigos")
     query = select(BarcodeItem).where(BarcodeItem.user_id == user.id)
     if body.generation_id:
         query = (query.join(GenerationItem, GenerationItem.item_id == BarcodeItem.id)

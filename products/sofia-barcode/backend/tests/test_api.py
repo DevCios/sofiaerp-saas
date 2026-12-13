@@ -107,7 +107,7 @@ def test_free_limit_is_enforced_in_the_backend():
     c = client()
     preview = c.post("/api/v1/barcodes/bulk", json={"method": "formula", "factor": 300002222222, "quantity": 100,
                                                      "dry_run": True}).json()
-    assert preview["new"] == 100 and len(preview["sample"]) == 20 and used(c) == 0
+    assert preview["new"] == 100 and len(preview["sample"]) == 5 and used(c) == 0
     assert c.post("/api/v1/barcodes/bulk",
                   json={"method": "formula", "factor": 300002222222, "quantity": 100}).json()["remaining"] == 0
     r = c.post("/api/v1/barcodes", json={"format": "ean13", "value": "400638133393"})
@@ -273,3 +273,19 @@ def test_preview_cannot_replace_a_real_code():
         picture = Image.open(io.BytesIO(base64.b64decode(data.split(",")[1])))
         assert not pyzbar.decode(picture), fmt
     assert used(c) == 0
+
+
+def test_formula_rows_and_excel_with_formulas():
+    c = client()
+    upgrade(c)
+    made = c.post("/api/v1/barcodes/bulk", json={"method": "formula", "factor": 300002222222, "quantity": 5}).json()
+    gen = made["generation_id"]
+    rows = c.get(f"/api/v1/barcodes/generations/{gen}/rows").json()["rows"]
+    assert rows[0] == {"f1": 1, "f2": 300002222222, "p": "300002222222", "n": 7, "code": "3000022222227"}
+    assert rows[3]["f2"] == 30000222222 and rows[3]["code"] == "1200008888887"
+    data = c.post("/api/v1/barcodes/export", json={"type": "xlsx", "generation_id": gen}).content
+    sheet = load_workbook(io.BytesIO(data)).worksheets[0]
+    assert [x.value for x in sheet[1]] == ["F1", "F2", "P", "N", "CODIGOS"]
+    assert sheet["C2"].value == "=A2*B2" and sheet["E2"].value == "=CONCATENATE(C2,D2)"
+    assert sheet["D2"].value.startswith("=CEILING((MID(C2,1,1)*1+MID(C2,2,1)*3+")
+    assert client("dos@ejemplo.pe").get(f"/api/v1/barcodes/generations/{gen}/rows").status_code == 404

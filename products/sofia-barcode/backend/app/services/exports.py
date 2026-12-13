@@ -69,6 +69,53 @@ def check_size(kind: str, count: int) -> None:
         raise AppError(f"Máximo {LIMITS[kind]:,} por archivo {kind.upper()}. Exporta por partes.", 422, "lote_grande")
 
 
+def check_digit_formula(row: int) -> str:
+    """La misma fórmula de la columna N del Excel original."""
+    total = "+".join(f"MID(C{row},{i},1)*{1 if i % 2 else 3}" for i in range(1, 13))
+    return f"=CEILING(({total}),10)-({total})"
+
+
+def formula_excel(rows: list, prefix: str = "") -> bytes:
+    """Excel con las columnas F1, F2, P, N y CODIGOS calculadas con fórmulas."""
+    check_size("xlsx", len(rows))
+    out = io.BytesIO()
+    room = 12 - len(prefix)
+    with slot():
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "GENERADOR DE CODIGOS DE BARRAS"[:31]
+        sheet.append(["F1", "F2", "P", "N", "CODIGOS"])
+        for cell in sheet[1]:
+            cell.font = Font(bold=True)
+        for n, row in enumerate(rows, start=2):
+            product = f"A{n}*B{n}"
+            padded = f'TEXT({product},"{"0" * room}")'
+            if prefix:
+                p = f'=CONCATENATE("{prefix}",{padded})'
+            elif row.correlative * row.factor < 10 ** 11:
+                p = f"={padded}"
+            else:
+                p = f"={product}"
+            sheet.append([row.correlative, row.factor, p, check_digit_formula(n), f"=CONCATENATE(C{n},D{n})"])
+            sheet.cell(n, 2).number_format = sheet.cell(n, 3).number_format = "0"
+        for column, width in zip("ABCDE", (8, 18, 18, 6, 20)):
+            sheet.column_dimensions[column].width = width
+        sheet.freeze_panes = "A2"
+        help_sheet = book.create_sheet("Cómo se calcula")
+        for line in (
+            "F1: número correlativo.",
+            "F2: factor o base. Se le quita el último dígito cuando F1 × F2 pasaría del espacio disponible.",
+            "P: F1 × F2 (12 dígitos).",
+            "N: dígito verificador EAN-13. Cada dígito de P se multiplica por 1 y 3 alternadamente, se suman,",
+            "   y N es lo que falta para llegar al siguiente múltiplo de 10.",
+            "CODIGOS: P seguido de N (13 dígitos).",
+        ):
+            help_sheet.append([line])
+        help_sheet.column_dimensions["A"].width = 100
+        book.save(out)
+    return out.getvalue()
+
+
 def safe_name(text: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]+", "_", text)[:48] or "codigo"
 

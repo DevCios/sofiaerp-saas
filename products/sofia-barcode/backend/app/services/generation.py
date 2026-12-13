@@ -14,6 +14,7 @@ from app.services import plans, settings
 
 CHUNK = 500
 PREVIEW = 20
+SAMPLE = 5
 
 
 @dataclass
@@ -68,7 +69,7 @@ def preview(db: Session, user: User, fmt: str, prepared: Prepared) -> dict:
         "error_count": len(prepared.errors), "remaining": q.remaining, "max_batch": q.plan.max_batch,
         "enough": q.remaining is None or new <= q.remaining,
         "sample": [{"code": c, "correlative": v.correlative, "label": v.label}
-                   for c, v in list(prepared.codes.items())[:PREVIEW]],
+                   for c, v in list(prepared.codes.items())[:SAMPLE]],
     }
 
 

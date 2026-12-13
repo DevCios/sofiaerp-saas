@@ -19,7 +19,8 @@ export default function Dashboard() {
     <>
       <Title>Hola, {user.full_name.split(' ')[0]}</Title>
       <div className="flex flex-wrap gap-3">
-        <Link href="/panel/generar" className="btn">Generar código</Link>
+        <Link href="/panel/numeros" className="btn">Generar números</Link>
+        <Link href="/panel/generar" className="btn btn-ghost">Código con imagen</Link>
         <Link href="/panel/masivo" className="btn btn-ghost">Generación masiva</Link>
       </div>
 

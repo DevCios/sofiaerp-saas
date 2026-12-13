@@ -48,6 +48,9 @@ export default function History() {
                     <td>{number(g.new_units)}</td>
                     <td>
                       <Link className="link mr-3" href={`/panel/codigos?generacion=${g.id}`}>Ver códigos</Link>
+                      {g.method === 'formula' && (
+                        <Link className="link mr-3" href={`/panel/numeros?generacion=${g.id}`}>Ver cálculo</Link>
+                      )}
                       <button className="link cursor-pointer" onClick={() => setOpen(open === g.id ? null : g.id)}>Exportar</button>
                       {open === g.id && <div className="mt-2"><ExportButtons generationId={g.id} total={g.total} /></div>}
                     </td>

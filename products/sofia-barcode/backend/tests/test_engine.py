@@ -10,7 +10,7 @@ from PIL import Image
 from app.barcode_engine.formats import FORMATS, BarcodeError, gtin_check_digit, normalize
 from app.barcode_engine.formula import generate, segments
 from app.barcode_engine.render import RenderOptions, to_png, to_svg
-from app.services.exports import Sheet, labels_pdf
+from app.services.exports import Sheet, formula_excel, labels_pdf
 
 SAMPLES = {"ean13": "750103131130", "ean8": "9638507", "upca": "03600029145", "itf14": "1001234500001",
            "code128": "SOFIA-2026/a", "code39": "SOFIA 39", "codabar": "A12345B"}
@@ -95,3 +95,12 @@ def test_printed_labels_can_be_read(key, tmp_path):
     found = [d.data.decode() for d in pyzbar.decode(Image.open(tmp_path / "hoja.png"))]
     assert found, f"{key}: no se pudo leer la etiqueta impresa"
     assert found[0].lstrip("0") == code.lstrip("0")
+
+
+@pytest.mark.skipif(not os.getenv("EXCEL_REFERENCIA"), reason="EXCEL_REFERENCIA no definido")
+def test_exported_excel_has_the_original_formulas():
+    from openpyxl import load_workbook
+
+    original = load_workbook(os.environ["EXCEL_REFERENCIA"]).active
+    exported = load_workbook(io.BytesIO(formula_excel(generate(1, 472, 300002222222)))).worksheets[0]
+    assert [[c.value for c in r] for r in exported.iter_rows()] == [[c.value for c in r] for r in original.iter_rows()]

@@ -1,9 +1,11 @@
 import Link from 'next/link'
+import Calculation from '@/components/Calculation'
 import FormulaDemo from '@/components/FormulaDemo'
 import PlanList from '@/components/PlanList'
 
 const NAV = [
   ['#como-funciona', 'Cómo funciona'],
+  ['#calculo', 'El cálculo'],
   ['#formatos', 'Formatos'],
   ['#planes', 'Planes'],
   ['#preguntas', 'Preguntas'],
@@ -83,6 +85,12 @@ export default function Home() {
               ))}
             </ol>
           </div>
+        </section>
+
+        <section id="calculo" className="mx-auto max-w-4xl px-5 pt-14">
+          <h2 className="mb-2 text-3xl font-bold">Cómo se calcula cada número</h2>
+          <p className="mb-6 text-muted">La primera fila de la hoja de SOFIA ERP, paso a paso.</p>
+          <Calculation f1={1} f2="300002222222" p="300002222222" />
         </section>
 
         <section id="formatos" className="mx-auto max-w-6xl px-5 py-14">
