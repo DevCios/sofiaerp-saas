@@ -9,6 +9,14 @@ Copiar `.env.example` a `.env`. Cada variable está explicada en el archivo. En 
 `ENVIRONMENT=production` (desactiva los pagos de prueba), `PUBLIC_URL=https://barcode.sofiaerp.com`
 (la cookie de sesión pasa a ser `Secure`) y SMTP configurado para verificar correos y recuperar contraseñas.
 
+## Registro protegido con Cloudflare Turnstile
+1. En dash.cloudflare.com, abrir **Turnstile** y añadir un widget para `barcode.sofiaerp.com` (modo «Managed»).
+   No hace falta mover el DNS a Cloudflare.
+2. Copiar las dos claves en `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` del `.env` y repetir el `up -d`.
+3. Comprobar: `curl https://barcode.sofiaerp.com/api/v1/auth/config` debe devolver la clave de sitio.
+
+Con las claves vacías el registro funciona sin comprobación. Si Cloudflare no responde, no se crean cuentas.
+
 ## Modo A: en el mismo servidor que SOFIA ERP
 El NGINX de SOFIA ya ocupa los puertos 80 y 443, así que BARCODE se conecta a su red.
 

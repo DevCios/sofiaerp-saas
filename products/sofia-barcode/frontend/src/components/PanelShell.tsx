@@ -1,5 +1,6 @@
 'use client'
 
+import Logo from './Logo'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -63,9 +64,9 @@ export default function PanelShell({ children }: { children: React.ReactNode }) 
     <Context.Provider value={{ ...data, refresh, has: (f) => data.usage.plan.features.includes(f) }}>
       <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
         <aside className="bg-nav text-white">
-          <div className="flex items-center justify-between px-4 py-3">
-            <Link href="/panel" className="text-lg font-bold" style={{ fontStretch: '75%' }}>SOFIA BARCODE</Link>
-            <button onClick={logout} className="cursor-pointer text-sm underline lg:hidden">Salir</button>
+          <div className="flex items-center justify-between gap-3 bg-white px-4 py-3">
+            <Link href="/panel"><Logo className="h-7" /></Link>
+            <button onClick={logout} className="cursor-pointer text-sm text-ink underline lg:hidden">Salir</button>
           </div>
           <nav aria-label="Panel" className="flex gap-1 overflow-x-auto px-2 pb-2 lg:block lg:space-y-0.5">
             {menu.map(([href, label]) => (

@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { api } from '@/lib/api'
+import Logo from './Logo'
+import Turnstile from './Turnstile'
 import { Field, Notice } from './ui'
 
 type Mode = 'ingresar' | 'registro' | 'recuperar' | 'restablecer'
@@ -18,6 +20,8 @@ export default function AuthForm({ mode }: { mode: Mode }) {
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
+  const [captcha, setCaptcha] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -27,7 +31,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
     setBusy(true)
     try {
       if (mode === 'ingresar') await api('/auth/login', { body: data })
-      if (mode === 'registro') await api('/auth/register', { body: data })
+      if (mode === 'registro') await api('/auth/register', { body: { ...data, captcha } })
       if (mode === 'recuperar') {
         await api('/auth/forgot', { body: data })
         setDone('Si el correo tiene una cuenta, recibirás un enlace para cambiar la contraseña.')
@@ -42,6 +46,9 @@ export default function AuthForm({ mode }: { mode: Mode }) {
       }
     } catch (err) {
       setError((err as Error).message)
+      // Cada comprobación sirve una sola vez
+      setCaptcha('')
+      setAttempt((n) => n + 1)
     } finally {
       setBusy(false)
     }
@@ -49,8 +56,8 @@ export default function AuthForm({ mode }: { mode: Mode }) {
 
   return (
     <main className="mx-auto max-w-sm px-5 py-14">
-      <Link href="/" className="text-sm font-bold text-nav">SOFIA BARCODE</Link>
-      <h1 className="mt-2 mb-6 text-3xl font-bold">{TEXT[mode].title}</h1>
+      <Link href="/" className="inline-block"><Logo /></Link>
+      <h1 className="mt-6 mb-6 text-3xl font-bold">{TEXT[mode].title}</h1>
       {done ? (
         <Notice kind="ok">{done} <Link href="/ingresar" className="link">Ir a ingresar</Link></Notice>
       ) : (
@@ -70,6 +77,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
                 autoComplete={mode === 'ingresar' ? 'current-password' : 'new-password'} />
             </Field>
           )}
+          {mode === 'registro' && <Turnstile key={attempt} onToken={setCaptcha} />}
           {error && <Notice>{error}</Notice>}
           <button className="btn w-full" disabled={busy}>{busy ? 'Un momento…' : TEXT[mode].action}</button>
         </form>

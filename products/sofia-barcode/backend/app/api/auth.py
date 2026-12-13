@@ -12,7 +12,7 @@ from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.security import hash_password, new_token, token_hash, verify_password
 from app.models import EmailToken, Role, User, UserSession, now
-from app.services import audit
+from app.services import audit, turnstile
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"], dependencies=[Depends(check_csrf)])
 
@@ -21,6 +21,7 @@ class Register(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
+    captcha: str = Field("", max_length=2048)
 
 
 class Login(BaseModel):
@@ -76,10 +77,17 @@ def _consume(db: Session, token: str, purpose: str) -> User:
     return db.get(User, row.user_id)
 
 
+@router.get("/config")
+def public_config():
+    settings = get_settings()
+    return {"turnstile_site_key": settings.turnstile_site_key if settings.turnstile_enabled else None}
+
+
 @router.post("/register", status_code=201)
 def register(body: Register, request: Request, response: Response, background: BackgroundTasks,
              db: Session = Depends(get_db)):
     ratelimit.check(f"register:{ratelimit.client_ip(request)}", 5, 600)
+    turnstile.verify(body.captcha, ratelimit.client_ip(request))
     email = body.email.lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise AppError("Ya existe una cuenta con ese correo.", 409, "correo_en_uso")

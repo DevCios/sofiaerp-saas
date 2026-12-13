@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = "SOFIA BARCODE <no-reply@sofiaerp.com>"
     require_email_verification: bool | None = None  # por defecto: solo si hay SMTP
+    turnstile_site_key: str = ""
+    turnstile_secret_key: str = ""
     payments_sandbox: bool = False
     payments_sandbox_secret: str = ""
 
@@ -37,6 +39,10 @@ class Settings(BaseSettings):
         if self.require_email_verification is None:
             return bool(self.smtp_host)
         return self.require_email_verification
+
+    @property
+    def turnstile_enabled(self) -> bool:
+        return bool(self.turnstile_site_key and self.turnstile_secret_key)
 
     @property
     def sandbox_enabled(self) -> bool:

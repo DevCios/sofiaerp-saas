@@ -84,7 +84,7 @@ export default function Numbers() {
 
   return (
     <>
-      <Title note="Como en la hoja de SOFIA ERP: F1 es el correlativo, F2 el factor, P su producto, N el dígito verificador.">
+      <Title note="F1 es el correlativo, F2 el factor, P su producto, N el dígito verificador.">
         Generar números
       </Title>
 

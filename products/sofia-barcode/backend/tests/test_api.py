@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.db import Base, SessionLocal, engine
 from app.main import app
 from app.seed import seed
+from app.services import turnstile
 
 HEADERS = {"X-Requested-With": "sofia-barcode"}
 PASSWORD = "clave-segura-123"
@@ -289,3 +290,25 @@ def test_formula_rows_and_excel_with_formulas():
     assert sheet["C2"].value == "=A2*B2" and sheet["E2"].value == "=CONCATENATE(C2,D2)"
     assert sheet["D2"].value.startswith("=CEILING((MID(C2,1,1)*1+MID(C2,2,1)*3+")
     assert client("dos@ejemplo.pe").get(f"/api/v1/barcodes/generations/{gen}/rows").status_code == 404
+
+
+def test_register_requires_turnstile_when_configured(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "turnstile_site_key", "sitio")
+    monkeypatch.setattr(s, "turnstile_secret_key", "secreto")
+
+    def ask(secret, token, ip):
+        if token == "caido":
+            raise OSError("sin red")
+        return {"success": token == "bueno"}
+
+    monkeypatch.setattr(turnstile, "_ask", ask)
+    c = TestClient(app, headers=HEADERS)
+    assert c.get("/api/v1/auth/config").json() == {"turnstile_site_key": "sitio"}
+    body = {"email": "nuevo@ejemplo.pe", "password": PASSWORD, "full_name": "Nuevo"}
+    for token, status in (("", 400), ("falso", 400), ("caido", 503), ("bueno", 201)):
+        assert c.post("/api/v1/auth/register", json={**body, "captcha": token}).status_code == status, token
+
+
+def test_register_without_turnstile_keys():
+    assert TestClient(app).get("/api/v1/auth/config").json() == {"turnstile_site_key": None}

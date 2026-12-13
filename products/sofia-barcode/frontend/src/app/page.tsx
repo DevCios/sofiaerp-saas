@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Calculation from '@/components/Calculation'
 import FormulaDemo from '@/components/FormulaDemo'
+import Logo from '@/components/Logo'
 import PlanList from '@/components/PlanList'
 
 const NAV = [
@@ -32,7 +33,7 @@ const FAQ = [
   ['¿Puedo traer mi lista desde Excel?',
     'Sí. Pon el código en la columna A y, si quieres, el nombre del producto en la columna B. Verás un resumen con errores ' +
     'y repetidos antes de generar.'],
-  ['¿La fórmula es la misma de la hoja de cálculo de SOFIA ERP?',
+  ['¿La fórmula es la misma de mi hoja de cálculo?',
     'Sí: F1 × F2 más el dígito verificador EAN-13. Cuando el producto no cabe en 12 dígitos, ajusta el factor igual que ' +
     'la hoja y te lo informa, o se detiene si prefieres el modo estricto.'],
 ]
@@ -40,12 +41,12 @@ const FAQ = [
 export default function Home() {
   return (
     <>
-      <header className="bg-nav text-white">
+      <header className="border-b border-rule bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
-          <Link href="/" className="text-lg font-bold" style={{ fontStretch: '75%' }}>SOFIA BARCODE</Link>
+          <Link href="/"><Logo className="h-7 sm:h-8" /></Link>
           <nav aria-label="Principal" className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
             {NAV.map(([href, label]) => <a key={href} href={href} className="hover:underline">{label}</a>)}
-            <Link href="/ingresar" className="rounded-md border border-white/60 px-3 py-1.5 font-semibold">Ingresar</Link>
+            <Link href="/ingresar" className="btn btn-ghost">Ingresar</Link>
           </nav>
         </div>
       </header>
@@ -89,7 +90,7 @@ export default function Home() {
 
         <section id="calculo" className="mx-auto max-w-4xl px-5 pt-14">
           <h2 className="mb-2 text-3xl font-bold">Cómo se calcula cada número</h2>
-          <p className="mb-6 text-muted">La primera fila de la hoja de SOFIA ERP, paso a paso.</p>
+          <p className="mb-6 text-muted">Un ejemplo con el primer correlativo, paso a paso.</p>
           <Calculation f1={1} f2="300002222222" p="300002222222" />
         </section>
 
@@ -127,8 +128,7 @@ export default function Home() {
       </main>
 
       <footer className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 px-5 py-8 text-sm text-muted">
-        <span>SOFIA BARCODE es parte del ecosistema SOFIA ERP. No es GS1 ni asigna identificadores oficiales.</span>
-        <a className="link" href="https://sofiaerp.com">sofiaerp.com</a>
+        <span>SOFIA BARCODE no es GS1 ni asigna identificadores oficiales.</span>
       </footer>
     </>
   )
