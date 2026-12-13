@@ -56,7 +56,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
 
   return (
     <main className="mx-auto max-w-sm px-5 py-14">
-      <Link href="/" className="inline-block"><Logo /></Link>
+      <Link href="/" className="mx-auto block w-fit"><Logo className="h-10" /></Link>
       <h1 className="mt-6 mb-6 text-3xl font-bold">{TEXT[mode].title}</h1>
       {done ? (
         <Notice kind="ok">{done} <Link href="/ingresar" className="link">Ir a ingresar</Link></Notice>
